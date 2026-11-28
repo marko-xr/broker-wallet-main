@@ -840,13 +840,14 @@ void main() {
       expect(repository, isNot(contains('tokens.idToken}')));
     });
 
-    test('D4 google_sign_in stays on 6.x until the AGP upgrade', () {
-      // 7.x (Credential Manager) needs the Android Gradle plugin 8.12.1; the
-      // app is on 8.11.1, the same blocker that pins connectivity_plus.
+    test('D4 google_sign_in stays on 6.x until its own 7.x migration', () {
+      // 7.x (Credential Manager) needs the Android Gradle plugin 8.12.1. The
+      // app is on 8.13.2 since the AGP upgrade, but the 7.x migration (app
+      // nonce, new API) is a separate task, so 6.x stays pinned until then.
       final pubspec = _read('pubspec.yaml');
       expect(RegExp(r'\n  google_sign_in: \^6\.').hasMatch(pubspec), isTrue);
       expect(_read('android/settings.gradle'),
-          contains('"com.android.application" version "8.11.1"'));
+          contains('"com.android.application" version "8.13.2"'));
     });
   });
 }

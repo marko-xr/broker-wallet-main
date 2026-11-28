@@ -27,6 +27,9 @@ Never promote a status without the evidence named in this page or in a linked do
   `feature/auth-google-signin` (`cadd04f` code, `1e41c2c` device-acceptance docs), with no conflicts; its tree equals
   `1e41c2c`'s, the tested and device-verified tree. Cut each new task branch from this tip and merge accepted tasks
   back into it; `main` is not involved.
+- **Task AGP 8.13.2 (local, not pushed, not merged):** `chore/android-agp-8.13.2`, cut from the development baseline
+  `2621654`: Android Gradle plugin 8.11.1 → 8.13.2 plus a compileSdk floor for four plugin modules (see Android
+  below). `docs/ANDROID_AGP_UPGRADE.md`.
 - **Task 02A.1:** `feature/auth-google-signin` `1e41c2c` (on origin), cut from `f01bcc9`: Google sign-in for
   Android (see Authentication below). Merged into the development baseline above.
 - **Previous baseline for task 02 (task 01G; not on origin as its own branch, 2026-11-28):** `chore/task01-final-handoff`, a documentation-only commit on
@@ -138,6 +141,10 @@ them).
   LOCAL_TESTED** (01F.1, 2026-11-28): `targetSdk`/`compileSdk` 36, **debug-key signed** (no release keystore used; not
   uploadable), 16 KB alignment OK, store-compliance hook 0 critical. Not installed on any device; no release-key,
   public-release (`BW_PUBLIC_RELEASE`) or App Bundle build. Evidence and remaining findings: the 01F record.
+  **AGP 8.13.2** (`chore/android-agp-8.13.2`, 2026-11-29): debug and release APK builds PASS, LOCAL_TESTED; the
+  release APK is again **debug-key signed** (not uploadable), `targetSdk` 36, 16 KB aligned. AGP 8.13 checks AAR
+  metadata in library modules, so four plugins compile against SDK 34 through a scoped `finalizeDsl` floor. Not
+  installed on any device. `docs/ANDROID_AGP_UPGRADE.md`.
 - **Store gates open:** Apple has no identified basis for the no-IAP iPhone model (UAE); Google Play UAE billing choice
   for Tap; Sign in with Apple; export-compliance answer; R8; App Links; store privacy answers; release signing. The
   store-compliance hook scans the main checkout unless the command starts with a `cd` into a folder inside it; an
@@ -155,6 +162,9 @@ R1–R8A, offline-first performance work (`docs/PERFORMANCE_OFFLINE_FIRST_MASTER
 LOCAL_TESTED, including a debug-signed Android release APK; it is **not** PRODUCTION_READY. Two external files (a
 plaintext passphrase note and the unencrypted 01B repository snapshot) await the owner's confirmation and deletion
 approval.
+**Task AGP 8.13.2 (2026-11-29):** AGP 8.11.1 → 8.13.2 is LOCAL_TESTED on `chore/android-agp-8.13.2` (debug and
+debug-signed release APK builds, Gradle and AAR metadata checks, 26 Google sign-in tests); not installed on any
+device, not merged. It meets the AGP floor of the `google_sign_in` 7.2.x migration, which stays its own task.
 **Task 02A.1 (2026-11-28, closed):** Google sign-in for Android is LOCAL_TESTED, HOSTED_VERIFIED and DEVICE_VERIFIED
 (owner, Samsung) on `feature/auth-google-signin`. It is **not** PRODUCTION_READY: Google-only accounts cannot delete
 themselves (mandatory release blocker), and two Google test accounts now exist in production.

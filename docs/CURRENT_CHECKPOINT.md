@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-11-28 (task 02A.2, Google sign-in on iOS, source only; nothing hosted changed). This page is the one source of truth for **current status**. Keep it
+Updated 2026-11-28 (task 02A.2, Google sign-in on iOS: source and security preflight; nothing hosted changed). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -79,7 +79,7 @@ Never promote a status without the evidence named in this page or in a linked do
 | Single Active Device | Base | Yes | Yes (Worker parity 2026-10-12) | Runtime-verified on staging | Authenticated production A-B test not run |
 | Phone accounts, Model X (B1–C4) | Base (`5d15ddb`, `ceb488d`) | Yes (PGlite, Worker 359/359, Flutter 2,453) | **No** | **No** | `PHONE_AUTH_ENABLED` defaults to false. Migrations `20261122120000`, `130000`, `140000` NOT applied; no hook enabled; Worker phone routes NOT deployed. `docs/PHONE_ACCOUNT_SECURITY_DESIGN.md` |
 | Google sign-in / sign-up, Android (task 02A.1) | `feature/auth-google-signin` (`cadd04f`) | Yes (26 Google tests; 204 with related auth files, 2026-11-28) | Yes: owner set up the Google clients (debug SHA-1 only, OAuth app in Testing) and the Supabase Google provider; read-only integrity check after the device test: 2 Google test accounts, one user, profile and identity each, no duplicates or linking | Yes (owner, Samsung, 2026-11-28): new user, Sign-up screen, logout, returning login, cancel, network failure, restart, Arabic/English, second device, email/password regression | **Release blocker: Google-only accounts cannot use Delete Account** (Worker refuses, fail-closed). Off unless built with `GOOGLE_WEB_CLIENT_ID`; web reports "not available". `docs/GOOGLE_SIGN_IN_ANDROID.md` |
-| Google sign-in / sign-up, iOS (task 02A.2) | `feature/auth-google-ios` | Yes on Windows only (29 Google tests, 41 with auth boundary/contract, 2026-11-28); no iOS build | **No**: no iOS OAuth client yet; Supabase needs the iOS client ID and "Skip nonce check" (owner approval) | No (needs a Mac, Xcode and an iPhone) | Off unless built with `GOOGLE_SIGN_IN_IOS=true`; client ID and URL scheme from `ios/Flutter/GoogleSignIn.xcconfig` (empty). Release also needs Sign in with Apple (guideline 4.8) and the deletion blocker above. `docs/GOOGLE_SIGN_IN_IOS.md` |
+| Google sign-in / sign-up, iOS (task 02A.2) | `feature/auth-google-ios` (`b489557`) | Yes on Windows only (29 Google tests, 41 with auth boundary/contract, 2026-11-28); no iOS build | **No**. The iOS OAuth client exists (owner) and is configured in `ios/Flutter/GoogleSignIn.xcconfig`; `Info.plist` resolves `GIDClientID` and the reversed URL scheme for Debug, Release and Profile (simulated, not built). It is not confirmed in Supabase "Client IDs". "Skip nonce check" stays OFF (owner policy) | No (needs a Mac, Xcode and an iPhone) | **Not functional with nonce validation on**: `google_sign_in_ios` 5.9.0 cannot pass an app nonce, so Supabase rejects its tokens (fails closed). Off unless built with `GOOGLE_SIGN_IN_IOS=true`. Recommended fix: AGP upgrade, then `google_sign_in` 7.2.x with an app nonce. Release also needs Sign in with Apple (4.8) and the deletion blocker above. `docs/GOOGLE_SIGN_IN_IOS.md` |
 | Apple sign-in | None | – | – | – | Task 02B |
 
 Phone accounts need a separate Supabase staging project and a real SMS/verify provider (business licence and UAE sender
@@ -163,9 +163,12 @@ approval.
 themselves (mandatory release blocker), and two Google test accounts now exist in production.
 It is integrated into the development baseline `integration/broker-wallet-development` (merge `6d2fcf4`).
 **Task 02A.2 (2026-11-28):** Google sign-in on iOS is LOCAL_TESTED on Windows only, on `feature/auth-google-ios`; it
-was not built for iOS or run on an iPhone.
-**NEXT:** the owner creates the iOS OAuth client, approves the Supabase step (iOS client ID, "Skip nonce check") and
-runs the iPhone acceptance on a Mac (`docs/GOOGLE_SIGN_IN_IOS.md`); then web verification where it applies. Each task
-gets its own branch from the tip of `integration/broker-wallet-development`. Google-only account deletion needs its
+was not built for iOS or run on an iPhone. The preflight found that the locked SDK cannot pass Supabase nonce
+validation on iOS; "Skip nonce check" stays OFF.
+The iOS client ID is configured; iOS Google sign-in stays disabled (`GOOGLE_SIGN_IN_IOS` unset) until the nonce work.
+**NEXT:** the owner confirms the iOS client ID in Supabase "Client IDs" (no other Supabase change), then decides on
+the recommended path in `docs/GOOGLE_SIGN_IN_IOS.md`: an AGP upgrade checkpoint, then the `google_sign_in` 7.2.x
+migration with an app nonce, each re-verified on Android and iPhone. Web verification follows where it applies. Each
+task gets its own branch from the tip of `integration/broker-wallet-development`. Google-only account deletion needs its
 own design task before any release. Whether and when `main` is updated is the owner's decision; every hosted, store and payment step stays
 behind its own approval.

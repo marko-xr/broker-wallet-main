@@ -7,6 +7,10 @@
 // It is a public identifier, not a secret; never put a client secret here.
 //
 // Info.plist builds both GIDClientID and the Google URL scheme from this one
-// value, so they always match. Empty means no iOS client yet: keep the app's
-// GOOGLE_SIGN_IN_IOS build flag off until it is filled in.
-GOOGLE_IOS_CLIENT_ID_PREFIX =
+// value, so they always match.
+//
+// Security gate: the app's GOOGLE_SIGN_IN_IOS build flag stays OFF until the
+// iOS sign-in passes an app nonce (google_sign_in 7.x). The locked
+// google_sign_in_ios 5.9.0 cannot, and Supabase rejects its tokens while
+// "Skip nonce check" is off. See docs/GOOGLE_SIGN_IN_IOS.md.
+GOOGLE_IOS_CLIENT_ID_PREFIX = 285578142613-gm518n0fh4ma483gvnlvn28ah6mht6hp

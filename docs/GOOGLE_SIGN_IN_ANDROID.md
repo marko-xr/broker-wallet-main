@@ -42,7 +42,8 @@ Status (Android, debug build): **LOCAL_TESTED, HOSTED_VERIFIED, DEVICE_VERIFIED*
 ## Why `google_sign_in` 6.x
 
 `google_sign_in` 7.x uses Android Credential Manager, but `google_sign_in_android` 7.0.4+ needs the Android Gradle
-plugin 8.12.1; the app is on 8.11.1, the same blocker that pins `connectivity_plus` 6.1.5. 6.3.0 was already locked
+plugin 8.12.1; the app was on 8.11.1 (now 8.13.2: `docs/ANDROID_AGP_UPGRADE.md`), the AGP blocker that also pinned
+`connectivity_plus` 6.1.5. 6.3.0 was already locked
 and compiled into the 01F.1 release APK, so this task changes no dependency. 6.x uses Google's legacy Sign-In for
 Android API, which Google has deprecated (removal date not announced in the current English guide). Upgrading AGP and
 moving to 7.x is its own checkpoint before a public release; only `PluginGoogleIdTokenSource` would change. Guard:

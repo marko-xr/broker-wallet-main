@@ -9,6 +9,36 @@ rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
+
+// AGP 8.13.0 runs CheckAarMetadataTask in library projects too ("Run
+// CheckAarMetadataTask in library projects when building an AAR", issue
+// 231712094); AGP 8.11 checked only the app. The Flutter Gradle plugin gives
+// every plugin module the Flutter embedding, whose AndroidX libraries (core
+// 1.13.1, fragment 1.7.1, window 1.2.0, activity 1.8.1, lifecycle 2.7.0)
+// declare minCompileSdk 34. These locked plugins still compile against an older
+// SDK, so the check fails. Raise only their compile-time SDK to that required
+// level through AGP's finalizeDsl hook. Their minSdk and targetSdk, and the
+// app's own compileSdk 36, minSdk and targetSdk, do not change. Remove an entry
+// once its plugin declares 34 or later.
+def pluginCompileSdkFloor = [
+    "fluttertoast"                : 34, // 8.2.14 declares 33
+    "geocoding_android"           : 34, // 3.3.1 declares 33
+    "syncfusion_flutter_pdfviewer": 34, // 30.2.7 declares 31
+    "video_thumbnail"             : 34, // 0.5.6 declares 33
+]
+subprojects { subproject ->
+    def floor = pluginCompileSdkFloor[subproject.name]
+    if (floor != null) {
+        subproject.plugins.withId("com.android.library") {
+            subproject.extensions.getByName("androidComponents").finalizeDsl { android ->
+                if (android.compileSdk == null || android.compileSdk < floor) {
+                    android.compileSdk = floor
+                }
+            }
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(':app')
 }

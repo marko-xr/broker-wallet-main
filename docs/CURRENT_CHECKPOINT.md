@@ -20,16 +20,18 @@ Documentation map: `docs/README.md`.
 
 Never promote a status without the evidence named in this page or in a linked document.
 
-## Git map (read 2026-11-28, no fetch)
+## Git map (read 2026-11-29; remote tips read with `git ls-remote`, no fetch)
 
-- **Development baseline (from task 02A.2 on; local, not pushed):** the tip of
+- **Development baseline (local; origin is still at `2621654`):** the tip of
   `integration/broker-wallet-development`. Merge `6d2fcf4` = `chore/task01-final-handoff` `f01bcc9` +
-  `feature/auth-google-signin` (`cadd04f` code, `1e41c2c` device-acceptance docs), with no conflicts; its tree equals
-  `1e41c2c`'s, the tested and device-verified tree. Cut each new task branch from this tip and merge accepted tasks
-  back into it; `main` is not involved.
-- **Task AGP 8.13.2 (local, not pushed, not merged):** `chore/android-agp-8.13.2`, cut from the development baseline
-  `2621654`: Android Gradle plugin 8.11.1 → 8.13.2 plus a compileSdk floor for four plugin modules (see Android
-  below). `docs/ANDROID_AGP_UPGRADE.md`.
+  `feature/auth-google-signin` (`cadd04f` code, `1e41c2c` device-acceptance docs), docs `2621654`, then merge
+  `0e67110` = `2621654` + `chore/android-agp-8.13.2` `f1c8973` (AGP 8.13.2). Both merges had no conflicts; the tree of
+  `0e67110` equals `f1c8973`'s, the tested tree, and the tip adds only this page's update. Cut each new task branch
+  from this tip and merge accepted tasks back into it; `main` is not involved.
+- **Task AGP 8.13.2 (local; origin has the branch at `2621654`, `f1c8973` not pushed):** `chore/android-agp-8.13.2`,
+  cut from the development baseline `2621654`: Android Gradle plugin 8.11.1 → 8.13.2 plus a compileSdk floor for four
+  plugin modules (see Android below). `docs/ANDROID_AGP_UPGRADE.md`. Merged into the development baseline above
+  (merge `0e67110`).
 - **Task 02A.1:** `feature/auth-google-signin` `1e41c2c` (on origin), cut from `f01bcc9`: Google sign-in for
   Android (see Authentication below). Merged into the development baseline above.
 - **Previous baseline for task 02 (task 01G; not on origin as its own branch, 2026-11-28):** `chore/task01-final-handoff`, a documentation-only commit on
@@ -66,6 +68,7 @@ Never promote a status without the evidence named in this page or in a linked do
 - **Stashes (keep):** `stash@{0}` ios-notifications-implementation, `stash@{1}` iOS-branch, `stash@{2}` update-some-issues
   "UI rollback backup before restoring HEAD", `stash@{3}` toolkit-cloud-documents-readiness.
 - **Working tree:** `macos/Flutter/GeneratedPluginRegistrant.swift` shows as modified (generated; never commit it).
+  `docs/TASK_01_COMPLETE_REFERENCE_AND_TASK_02_PLAN.md` is untracked and in no commit.
 
 ## Feature status
 
@@ -144,7 +147,8 @@ them).
   **AGP 8.13.2** (`chore/android-agp-8.13.2`, 2026-11-29): debug and release APK builds PASS, LOCAL_TESTED; the
   release APK is again **debug-key signed** (not uploadable), `targetSdk` 36, 16 KB aligned. AGP 8.13 checks AAR
   metadata in library modules, so four plugins compile against SDK 34 through a scoped `finalizeDsl` floor. Not
-  installed on any device. `docs/ANDROID_AGP_UPGRADE.md`.
+  installed on any device. `docs/ANDROID_AGP_UPGRADE.md`. Merged into the development baseline (merge `0e67110`);
+  the merged tree equals `f1c8973`'s, so this build evidence covers it and was not repeated.
 - **Store gates open:** Apple has no identified basis for the no-IAP iPhone model (UAE); Google Play UAE billing choice
   for Tap; Sign in with Apple; export-compliance answer; R8; App Links; store privacy answers; release signing. The
   store-compliance hook scans the main checkout unless the command starts with a `cd` into a folder inside it; an
@@ -162,9 +166,12 @@ R1–R8A, offline-first performance work (`docs/PERFORMANCE_OFFLINE_FIRST_MASTER
 LOCAL_TESTED, including a debug-signed Android release APK; it is **not** PRODUCTION_READY. Two external files (a
 plaintext passphrase note and the unencrypted 01B repository snapshot) await the owner's confirmation and deletion
 approval.
-**Task AGP 8.13.2 (2026-11-29):** AGP 8.11.1 → 8.13.2 is LOCAL_TESTED on `chore/android-agp-8.13.2` (debug and
-debug-signed release APK builds, Gradle and AAR metadata checks, 26 Google sign-in tests); not installed on any
-device, not merged. It meets the AGP floor of the `google_sign_in` 7.2.x migration, which stays its own task.
+**Task AGP 8.13.2 (2026-11-29, integrated):** AGP 8.11.1 → 8.13.2 is LOCAL_TESTED on `chore/android-agp-8.13.2`
+(debug and debug-signed release APK builds, Gradle and AAR metadata checks, 26 Google sign-in tests); not installed on
+any device. It is integrated into the development baseline `integration/broker-wallet-development` (merge `0e67110`,
+local, not pushed). It meets the AGP floor of the `google_sign_in` 7.2.x migration, which stays its own task and is
+the next one: the 7.x migration with a secure nonce design, on its own branch from this tip. It comes before the iOS
+work named in NEXT below, because `feature/auth-google-ios` (`1e6a350`, not merged) needs that nonce.
 **Task 02A.1 (2026-11-28, closed):** Google sign-in for Android is LOCAL_TESTED, HOSTED_VERIFIED and DEVICE_VERIFIED
 (owner, Samsung) on `feature/auth-google-signin`. It is **not** PRODUCTION_READY: Google-only accounts cannot delete
 themselves (mandatory release blocker), and two Google test accounts now exist in production.

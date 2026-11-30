@@ -242,8 +242,8 @@ a security test, and is not a production security approval.
 - On Sign-up the email submit button also shows its spinner while Google runs (it reads `authVM.isLoading`); left
   as it was.
 - `google_sign_in` 7.x (task 02A): device-verified only for the cases in "Device acceptance on 7.x"; one nonce per
-  process (limitation there); airplane mode shows no message. iOS and web not implemented on this line. Tracked
-  below.
+  process (limitation there); airplane mode shows no message. Web is not implemented; iOS is task 02A.2
+  (`docs/GOOGLE_SIGN_IN_IOS.md`, off by default, not built or run on an iPhone). Tracked below.
 
 ## Open follow-ups of task 02A (recorded at integration, 2026-11-30)
 

@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-11-30 (task 02A.2 final iOS integration: `fix/ios-uiscene-xcode27`, with task 02A.2 on 7.x and the iOS UIScene change, merged into the development baseline as merge `e42e6d1`; local, nothing hosted changed). This page is the one source of truth for **current status**. Keep it
+Updated 2026-11-30 (task 02A.2 iPhone acceptance: the owner's real iPhone XS Max Google acceptance with an existing account and the active Apple Developer membership, recorded and corrected on `docs/02a2-iphone-acceptance` (cut from `f470c70`) and merged locally into the development baseline; documentation only). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -22,13 +22,19 @@ Never promote a status without the evidence named in this page or in a linked do
 
 ## Git map (read 2026-11-30; remote tips read with `git ls-remote`, no fetch)
 
-- **Development baseline (local tip; origin has it at `834fdd7`):** the tip of
+- **Task 02A.2 iPhone acceptance documentation (origin has the branch at `73683b9`; the correction commit after it
+  is local):** `docs/02a2-iphone-acceptance`, cut from the development baseline `f470c70`: `73683b9` records the
+  owner's real-iPhone Google acceptance and the Apple Developer membership status, and the next commit corrects it
+  (an existing Google account; new-user sign-up NOT VERIFIED; Profile build of `f470c70`, Xcode 27.2, iOS 18.7.9).
+  Documents only. Merged into the development baseline below (local merge commit, not pushed).
+- **Development baseline (local tip; origin has it at `f470c70`):** the tip of
   `integration/broker-wallet-development`. Merge `6d2fcf4` = `chore/task01-final-handoff` `f01bcc9` +
   `feature/auth-google-signin` (`cadd04f` code, `1e41c2c` device-acceptance docs), docs `2621654`, then merge
   `0e67110` = `2621654` + `chore/android-agp-8.13.2` `f1c8973` (AGP 8.13.2), docs `5eb1c90`, then merge `199b8dc` =
   `5eb1c90` + `feature/auth-google7-secure-nonce` `7130080` (task 02A, `google_sign_in` 7.2.0), docs `834fdd7`, then
   merge `e42e6d1` = `834fdd7` + `fix/ios-uiscene-xcode27` `a250f05` (task 02A.2 iOS on 7.x and the iOS UIScene
-  change), then a documentation commit. All merges had no conflicts; the trees of `0e67110`, `199b8dc` and `e42e6d1`
+  change), then the documentation commit `f470c70`, then a merge of `docs/02a2-iphone-acceptance` (documents only;
+  local). All merges had no conflicts; the trees of `0e67110`, `199b8dc` and `e42e6d1`
   equal those of `f1c8973`, `7130080` and `a250f05`, the tested trees, and each documentation commit on a merge
   changes only documents. Cut each new task branch from this tip and merge accepted tasks back into it; `main` is not
   involved.
@@ -45,7 +51,8 @@ Never promote a status without the evidence named in this page or in a linked do
   the development baseline `834fdd7`. Merge `f8179dd` = `834fdd7` + `feature/auth-google-ios` `1e6a350` (history
   kept; conflicts in the adapter and its test resolved for the 7.x API), then a documentation commit `a9a3027` (see
   Authentication below). Merged into the development baseline through the UIScene branch below (merge `e42e6d1`).
-- **iOS UIScene for Xcode 27 (origin has the branch at `f95d5ca`; `a250f05` is local):** `fix/ios-uiscene-xcode27`,
+- **iOS UIScene for Xcode 27 (origin has the branch at `f95d5ca`; `a250f05` is on origin through the development
+  baseline):** `fix/ios-uiscene-xcode27`,
   cut from `feature/auth-google-ios-v7` `a9a3027`: `f95d5ca` adopts the UIScene lifecycle (`Info.plist` scene
   manifest, `AppDelegate` on the implicit-engine callback), then the documentation commit `a250f05` records the
   simulator acceptance. `docs/IOS_UISCENE_MIGRATION.md`. Merged into the development baseline above (merge `e42e6d1`).
@@ -101,7 +108,7 @@ Never promote a status without the evidence named in this page or in a linked do
 | Single Active Device | Base | Yes | Yes (Worker parity 2026-10-12) | Runtime-verified on staging | Authenticated production A-B test not run |
 | Phone accounts, Model X (B1–C4) | Base (`5d15ddb`, `ceb488d`) | Yes (PGlite, Worker 359/359, Flutter 2,453) | **No** | **No** | `PHONE_AUTH_ENABLED` defaults to false. Migrations `20261122120000`, `130000`, `140000` NOT applied; no hook enabled; Worker phone routes NOT deployed. `docs/PHONE_ACCOUNT_SECURITY_DESIGN.md` |
 | Google sign-in / sign-up, Android (task 02A.1) | `feature/auth-google-signin` (`cadd04f`) | Yes (26 Google tests; 204 with related auth files, 2026-11-28) | Yes: owner set up the Google clients (debug SHA-1 only, OAuth app in Testing) and the Supabase Google provider; read-only integrity check after the device test: 2 Google test accounts, one user, profile and identity each, no duplicates or linking | Yes (owner, Samsung, 2026-11-28): new user, Sign-up screen, logout, returning login, cancel, network failure, restart, Arabic/English, second device, email/password regression | **Release blocker: Google-only accounts cannot use Delete Account** (Worker refuses, fail-closed). Off unless built with `GOOGLE_WEB_CLIENT_ID`; web reports "not available". `docs/GOOGLE_SIGN_IN_ANDROID.md` |
-| Google sign-in / sign-up, iOS (task 02A.2) | Development baseline (merge `e42e6d1`; code from `feature/auth-google-ios-v7`: `google_sign_in` 7.2.0, `google_sign_in_ios` 6.4.0, same nonce design as Android) | Yes: Windows focused auth tests 211/211 (`a9a3027`, `docs/GOOGLE_SIGN_IN_IOS.md`); Xcode 27.2 simulator build and Google sheet presentation and cancel PASS (owner, `f95d5ca`, `docs/IOS_UISCENE_MIGRATION.md`). A completed Google sign-in NOT TESTED | **No**. The iOS OAuth client exists (owner) and is configured in `ios/Flutter/GoogleSignIn.xcconfig`; `Info.plist` resolves `GIDClientID` and the reversed URL scheme for Debug, Release and Profile (build-setting expansion on Windows). It is not confirmed in Supabase "Client IDs". "Skip nonce check" stays OFF (owner policy) | **NOT TESTED** (needs an iPhone) | Off unless built with `GOOGLE_SIGN_IN_IOS=true`, which stays unset until the iPhone acceptance passes. Release also needs Sign in with Apple (4.8), the nonce security decision (FU-02A-NONCE-PER-PROCESS) and the deletion blocker above. `docs/GOOGLE_SIGN_IN_IOS.md` |
+| Google sign-in / sign-up, iOS (task 02A.2) | Development baseline (merge `e42e6d1`; code from `feature/auth-google-ios-v7`: `google_sign_in` 7.2.0, `google_sign_in_ios` 6.4.0, same nonce design as Android) | Yes: Windows focused auth tests 211/211 (`a9a3027`, `docs/GOOGLE_SIGN_IN_IOS.md`); Xcode 27.2 simulator build and Google sheet presentation and cancel PASS (owner, `f95d5ca`, `docs/IOS_UISCENE_MIGRATION.md`) | Owner-applied, not read back by an agent: the iOS OAuth client (configured in `ios/Flutter/GoogleSignIn.xcconfig`, resolved for Debug, Release and Profile) was added to Supabase Google "Client IDs" before the iPhone test (owner, 2026-11-30). "Skip nonce check" stays OFF (owner policy). The iPhone test created no account (existing Google account) | **Yes, tested scenarios only** (owner, real iPhone XS Max, iOS 18.7.9, Profile build of `f470c70` with Xcode 27.2, 2026-11-30), with an existing Google account: returning sign-in, cancel, Sign-up button, logout, restart with the session kept, second device, Arabic/English, email/password regression. **New-user sign-up NOT VERIFIED** | Off unless built with `GOOGLE_SIGN_IN_IOS=true`; the repository leaves it unset, and turning it on for iOS builds is the owner's decision. Release also needs Sign in with Apple (4.8), the nonce security decision (FU-02A-NONCE-PER-PROCESS) and the deletion blocker above. `docs/GOOGLE_SIGN_IN_IOS.md` |
 | Apple sign-in | None | – | – | – | Task 02B |
 
 Since merge `199b8dc` (2026-11-30) the development baseline runs Android Google sign-in on `google_sign_in` 7.2.0 with
@@ -116,7 +123,7 @@ registration) before any hosted step. No OTP tests on the shared project.
 | Area | Code | Local | Hosted | Device | Notes |
 |---|---|---|---|---|---|
 | Inbox, follow-up reminders, Android FCM push | Base | Yes | Yes: migrations `20261120130000` and `20261121090000` applied 2026-11-21; `push-dispatch` (nonce) deployed; scheduler active since 2026-11-21 | Yes (Samsung, groups 1–7) | Open: 5c second account, 5d second device, 6(b) Arabic visuals, production retry path |
-| iOS push (APNs) | Base (`831e7c9`) | Owner: 90 tests, Xcode build on the Mac | APNs key not uploaded | No | Blocked on the Apple Developer membership. `docs/NOTIFICATIONS_PRODUCTION_PLAN.md` |
+| iOS push (APNs) | Base (`831e7c9`) | Owner: 90 tests, Xcode build on the Mac | No APNs key recorded | No | No longer blocked on the Apple Developer membership: the organization membership is active (owner, 2026-11-30). The App ID, APNs key and Firebase steps are not recorded as done. `docs/NOTIFICATIONS_PRODUCTION_PLAN.md` |
 
 ### Subscriptions and quotas
 
@@ -154,7 +161,9 @@ them).
 
 - **Supabase** project `rbvcnvqpdqrhywcgxkne`, the only project (staging = production), Free plan, no managed backup,
   PITR off. Migration history ends at `20261121090000` (read-only check, 2026-11-26). 5 accounts; several already exceed
-  the planned Free limits.
+  the planned Free limits. Since then two old accounts were deleted around 2026-11-28; the owner explicitly confirmed
+  in chat on 2026-11-30 that the owner deleted them (which ones, and how, not recorded; not read back). The account
+  count was not re-read.
 - **Backup:** encrypted logical backup `20261126T194340Z` on the owner's drive `F:\BrokerWallet\ProductionBackups\`,
   verified by decryption, checksum and row counts. **No isolated full restore yet** (Task 01B: needs the owner's
   approval of a temporary recovery project). After any restore re-create the three `auth.users` triggers. Not in any
@@ -216,33 +225,45 @@ work `feature/auth-google-ios` `1e6a350` and adapts it to the 7.x adapter: on iO
 same process nonce as Android and no client from Dart (`GIDClientID` and the URL scheme come from one xcconfig value
 through `Info.plist`); Android is unchanged. LOCAL_TESTED: Windows 211/211 focused auth tests and scoped analyze
 clean (`a9a3027`); with the UIScene change below, the owner's Xcode 27.2 simulator build and the Google sheet
-presentation and cancel PASS (`f95d5ca`). **Real iPhone and a completed Google sign-in: NOT TESTED.** Nothing hosted
-changed; "Skip nonce check" stays OFF. iOS Google sign-in stays off (`GOOGLE_SIGN_IN_IOS` unset) until an iPhone
-acceptance passes. Details: `docs/GOOGLE_SIGN_IN_IOS.md`.
+presentation and cancel PASS (`f95d5ca`). **iPhone acceptance (owner, 2026-11-30): DEVICE_VERIFIED for the tested
+scenarios only.** Real iPhone XS Max on iOS 18.7.9, Profile build of the development baseline `f470c70` with Xcode
+27.2: the cases of owner action 4 PASS with an existing Google account, after the owner added the iOS client ID to
+Supabase "Client IDs" ("Skip nonce check" stays OFF). **New-user sign-up: NOT VERIFIED.** `GOOGLE_SIGN_IN_IOS` stays
+unset in the repository; turning it on for iOS builds is the owner's decision (owner action 5). **Not
+PRODUCTION_READY.** Details: `docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance". The documentation branch
+`docs/02a2-iphone-acceptance` (`73683b9` and its correction commit) is merged locally into
+`integration/broker-wallet-development` (merge commit, not pushed); the merge changes documents only.
+**Apple Developer (owner, 2026-11-30):** the D-U-N-S number was obtained and the Apple Developer account is open under
+the company name; the organization membership is active. The APNs steps (App ID push capability, APNs key, Firebase
+upload) are not recorded as done.
 **Final iOS integration (2026-11-30):** `fix/ios-uiscene-xcode27` `a250f05`, which contains all of
 `feature/auth-google-ios-v7`, is merged into `integration/broker-wallet-development` (merge `e42e6d1` = `834fdd7` +
-`a250f05`; local, not pushed). The baseline was an ancestor of the source, there were no conflicts, and the merge tree
-equals `a250f05`'s (`git merge-tree`), so no code changed and no check was repeated. **Not PRODUCTION_READY.**
+`a250f05`; on origin with its documentation commit `f470c70`). The baseline was an ancestor of the source, there were
+no conflicts, and the merge tree equals `a250f05`'s (`git merge-tree`), so no code changed and no check was repeated.
+**Not PRODUCTION_READY.**
 **iOS UIScene for Xcode 27 (2026-11-30, integrated):** `fix/ios-uiscene-xcode27` (cut from `a9a3027`) adopts the UIScene
 lifecycle that Xcode 27 requires: the Flutter scene manifest in `Info.plist`; plugins and the Scanner backup channel
 registered in `didInitializeImplicitFlutterEngine`; the Firebase Messaging notification-centre delegate set at launch.
 Google URL callbacks, `brokerwallet://` links and notifications were reviewed against the Flutter 3.47.2 engine and
 plugin sources. **Implementation milestone closed.** LOCAL_TESTED on the Xcode 27.2 simulator (owner, `f95d5ca`):
 build, UIScene startup, lifecycle, Google sheet presentation and cancel, and Scanner backup exclusion PASS. **Not
-DEVICE_VERIFIED:** real iPhone and APNs NOT TESTED; a completed Google sign-in NOT TESTED. **Open bug
+DEVICE_VERIFIED:** on a real iPhone only the Google cases ran (above); the other device checks and APNs NOT TESTED.
+**Open bug
 BUG-IOS-RECOVERY-COLDSTART-EXPIRED:** a cold start from an expired password-recovery link fails on the simulator; cause
 UNKNOWN, not yet compared with `a9a3027`; a separate task. Details: `docs/IOS_UISCENE_MIGRATION.md`.
 **Open iOS items after the integration (2026-11-30; `docs/GOOGLE_SIGN_IN_IOS.md`, "Open items after the integration"):**
-**BUG-IOS-RECOVERY-COLDSTART-EXPIRED** (above, cause UNKNOWN); **FU-02A2-IPHONE-ACCEPTANCE**, every real-iPhone test
-is NOT TESTED (Google sign-in cases of owner action 4 after the Supabase "Client IDs" step, the UIScene device checks,
-APNs); **FU-02A-NONCE-PER-PROCESS**, the security review of one nonce per app process, now for Android and iOS (iOS
-not re-assessed), an owner decision before any release.
-**NEXT:** the owner reviews the integration (merge `e42e6d1` and its documentation commit) and pushes
-`integration/broker-wallet-development` when satisfied. BUG-IOS-RECOVERY-COLDSTART-EXPIRED gets its own branch from
-that tip and its own task; it starts by recording the symptom and logs and comparing `a9a3027`. The real-iPhone and APNs checks follow once
-an iPhone and the Apple Developer membership are available. Before any iOS use: confirm the iOS client ID in Supabase "Client IDs" (an approved hosted step; no other
-Supabase change), then an Xcode build for the iPhone and the iPhone acceptance on a Mac (owner actions 2 and 4 in
-`docs/GOOGLE_SIGN_IN_IOS.md`). Web verification follows where it applies. Each task gets its own branch from the tip
-of `integration/broker-wallet-development`. Google-only account deletion needs its own design task before any
-release. Whether and when `main` is updated is the owner's decision; every hosted, store and payment step stays
-behind its own approval.
+**BUG-IOS-RECOVERY-COLDSTART-EXPIRED** (above, cause UNKNOWN); **FU-02A2-IPHONE-ACCEPTANCE**, existing-account Google
+cases done on the iPhone XS Max (above), still open on a real iPhone: new-user sign-up (creates a production account:
+owner approval, then an approved read-only integrity check), the UIScene device checks other than Google and APNs;
+**FU-02A-NONCE-PER-PROCESS**, the security review of one nonce per app process, now for Android and iOS (iOS not
+re-assessed), an owner decision before any release.
+**NEXT:** the owner reviews the local integration (the merge of `docs/02a2-iphone-acceptance` into
+`integration/broker-wallet-development`) and pushes `integration/broker-wallet-development` and
+`docs/02a2-iphone-acceptance` when satisfied. Then, each as its own task on a branch from that tip:
+BUG-IOS-RECOVERY-COLDSTART-EXPIRED, which starts by recording the symptom and logs and comparing `a9a3027`; the APNs
+steps of `docs/NOTIFICATIONS_PRODUCTION_PLAN.md` ("iOS / APNs checklist"), no longer blocked on the Apple membership,
+and the remaining UIScene device checks on the iPhone; iOS new-user sign-up once the owner approves creating that
+production account. The owner decides FU-02A-NONCE-PER-PROCESS and whether iOS builds turn `GOOGLE_SIGN_IN_IOS` on
+(owner action 5 in `docs/GOOGLE_SIGN_IN_IOS.md`). Web verification follows where it applies. Google-only account
+deletion needs its own design task before any release. Whether and when `main` is updated is the owner's decision;
+every hosted, store and payment step stays behind its own approval.

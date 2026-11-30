@@ -343,7 +343,11 @@ migration):
 - Tests: `test/notifications/ios_push_config_test.dart` reads the real project
   files and unit-tests the APNs wait.
 
-**BLOCKED_EXTERNAL (owner: Apple Developer membership, D-U-N-S pending):**
+**Owner steps.** This list was recorded as BLOCKED_EXTERNAL on the Apple
+Developer membership (D-U-N-S pending). On 2026-11-30 the owner confirmed that
+the D-U-N-S number was obtained and the Apple Developer account is open under
+the company name, so the organization membership is active and no longer
+blocks the list. The push steps below are not recorded as done yet:
 
 1. Apple Developer (paid organization membership):
    - App ID `com.nmodigital.brokerwallet` with **Push Notifications**.

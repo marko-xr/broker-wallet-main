@@ -5,9 +5,10 @@ code is commit `f95d5ca`. Integrated into `integration/broker-wallet-development
 `834fdd7` + `a250f05`, no conflicts, merge tree equal to `a250f05`'s); open iOS items: `docs/GOOGLE_SIGN_IN_IOS.md`,
 "Open items after the integration".
 Status: **implementation milestone closed.** LOCAL_TESTED on the Xcode 27.2 simulator (owner, see "Simulator
-acceptance" below). **Not DEVICE_VERIFIED** as a whole: on a real iPhone (XS Max, owner, reported 2026-11-30) only the
-Google sign-in cases ran, all PASS (`docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance"); the other device checks and
-APNs are NOT TESTED. One open bug, BUG-IOS-RECOVERY-COLDSTART-EXPIRED.
+acceptance" below). **Not DEVICE_VERIFIED** as a whole: on a real iPhone (XS Max, iOS 18.7.9, Profile build of
+`f470c70` with Xcode 27.2; owner, 2026-11-30) only the Google sign-in cases with an existing Google account ran, all
+PASS (`docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance"); new-user sign-up is NOT VERIFIED, and the other device
+checks and APNs are NOT TESTED. One open bug, BUG-IOS-RECOVERY-COLDSTART-EXPIRED.
 
 ## Why
 
@@ -96,7 +97,7 @@ The owner ran `f95d5ca` on the Xcode 27.2 iOS simulator. This is simulator evide
 | Google sign-in completed with an account (needs the iOS client ID in Supabase "Client IDs") | NOT TESTED |
 | `brokerwallet://` links while the app is running, and a valid recovery link | NOT REPORTED |
 | Maps, camera, photo picker, share sheet, file picker | NOT REPORTED |
-| Real iPhone (any check above) | NOT TESTED in this run. Later, on a real iPhone XS Max, the Google sign-in cases passed (owner, reported 2026-11-30; `docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance") |
+| Real iPhone (any check above) | NOT TESTED in this run. Later, on a real iPhone XS Max (iOS 18.7.9, Profile build of `f470c70`), the Google sign-in cases passed with an existing Google account (owner, 2026-11-30; `docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance") |
 | Push notifications / APNs (token, delivery, taps, `getInitialMessage`) | NOT TESTED: no APNs key (the Apple Developer organization membership is active, owner 2026-11-30) |
 
 ## Open bug: BUG-IOS-RECOVERY-COLDSTART-EXPIRED
@@ -115,9 +116,10 @@ The owner ran `f95d5ca` on the Xcode 27.2 iOS simulator. This is simulator evide
 ## Mac verification still open (owner)
 
 On the simulator, check 1 (build), 2 (startup), 3 and 6 passed, and so did the Google presentation and cancel of
-check 5. The two "no warning" points of checks 1 and 2 were not reported separately. On a real iPhone XS Max (owner,
-reported 2026-11-30) check 5 passed in full (`docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance"); the app ran on the
-device for it, but checks 2–4 and 6–8 were not reported there. Everything else is still open.
+check 5. The two "no warning" points of checks 1 and 2 were not reported separately. On a real iPhone XS Max (iOS
+18.7.9; Profile build of `f470c70` with Xcode 27.2; owner, 2026-11-30) check 5, Google sign-in and cancel, passed
+with an existing Google account (`docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance"; new-user sign-up NOT VERIFIED).
+The app ran on the device for it, but checks 2–4 and 6–8 were not reported there. Everything else is still open.
 
 1. Xcode 27.2 / `flutter build ios`: compiles, and the Flutter tool prints no UIScene migration warning.
 2. Launch on an iPhone: the app starts. The console has no "UIApplicationDelegate is setting up the UIWindow" warning.

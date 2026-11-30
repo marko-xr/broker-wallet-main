@@ -13,6 +13,7 @@ import 'package:broker_wallet/src/services/password_recovery_state_store.dart';
 import 'package:broker_wallet/src/services/app_session_check_outcome.dart';
 import 'package:broker_wallet/src/services/app_session_coordinator.dart';
 import 'package:broker_wallet/src/services/contact_phone_service.dart';
+import 'package:broker_wallet/src/services/apple_id_token_source.dart';
 import 'package:broker_wallet/src/services/google_id_token_source.dart';
 import 'package:broker_wallet/src/services/offline_pass_lifecycle.dart';
 import 'package:broker_wallet/src/services/list_refresh_signals.dart';
@@ -37,13 +38,15 @@ class SupabaseAuthRepository
         AccountExistenceProbe,
         AppSessionEvents,
         AppSessionCheckProgress,
-        GoogleRedirectSignInCapability {
+        GoogleRedirectSignInCapability,
+        AppleSignInCapability {
   SupabaseAuthRepository({
     required UserRepository userRepository,
     SupabaseClient? client,
     ContactPhoneGateway? contactPhones,
     PhoneNumberChangeGateway? phoneNumberChanges,
     GoogleIdTokenSource? googleIdTokens,
+    AppleIdTokenSource? appleIdTokens,
     bool? googleRedirectSignIn,
     @visibleForTesting Uri Function()? pageAddress,
     @visibleForTesting Future<bool> Function(Uri page)? openAuthPage,
@@ -52,6 +55,7 @@ class SupabaseAuthRepository
         _contactPhonesOverride = contactPhones,
         _phoneNumberChangesOverride = phoneNumberChanges,
         _googleIdTokensOverride = googleIdTokens,
+        _appleIdTokensOverride = appleIdTokens,
         _googleRedirect =
             googleRedirectSignIn ?? (kIsWeb && SupabaseConfig.googleSignInWeb),
         _pageAddress = pageAddress ?? _currentPage,
@@ -62,6 +66,10 @@ class SupabaseAuthRepository
   final GoogleIdTokenSource? _googleIdTokensOverride;
   late final GoogleIdTokenSource _googleIdTokens =
       _googleIdTokensOverride ?? PluginGoogleIdTokenSource();
+
+  final AppleIdTokenSource? _appleIdTokensOverride;
+  late final AppleIdTokenSource _appleIdTokens =
+      _appleIdTokensOverride ?? PluginAppleIdTokenSource();
 
   /// Whether Google sign-in goes through Google's page and back (a browser
   /// build with `GOOGLE_SIGN_IN_WEB`).
@@ -771,7 +779,7 @@ class SupabaseAuthRepository
       throw AuthFailure.fromSupabaseGoogleSignIn(e);
     }
 
-    return _authorizeGoogleSession(response.session, response.user);
+    return _authorizeProviderSession(response.session, response.user);
   }
 
   @override
@@ -848,7 +856,7 @@ class SupabaseAuthRepository
     } catch (e) {
       throw AuthFailure.fromSupabaseGoogleSignIn(e);
     }
-    return _authorizeGoogleSession(response.session, response.session.user);
+    return _authorizeProviderSession(response.session, response.session.user);
   }
 
   /// The address Google returns a browser to: this page's own origin and
@@ -867,9 +875,109 @@ class SupabaseAuthRepository
     );
   }
 
-  /// The end of every Google sign-in: a session is not access until its
-  /// Single Active Device claim succeeds.
-  Future<UserModel> _authorizeGoogleSession(
+  @override
+  bool get isAppleSignInAvailable => _appleIdTokens.isConfigured;
+
+  /// Signs in to, or creates, an account with the Apple ID the user chooses
+  /// on Apple's sheet. The Login and Sign-up buttons both come here.
+  ///
+  /// Apple only proves the Apple ID. Supabase Auth verifies the ID token
+  /// (Apple's signature and issuer, expiry, audience = the bundle ID listed
+  /// among the Apple provider's client IDs, and the nonce: its SHA-256 must be
+  /// the token's `nonce` claim) and finds or creates the user. The same Apple
+  /// ID always returns the same user (Apple's stable `sub`). An existing
+  /// account is joined by email only when the token's email is that account's
+  /// and is verified (Supabase's own linking, as for Google); an address from
+  /// Apple's "Hide My Email" relay matches no existing account, so it starts
+  /// a new one. The app never matches or merges accounts itself, and the
+  /// database creates one profile per new auth user.
+  ///
+  /// Apple sends the user's name only the first time an Apple ID authorizes
+  /// the app, and never in the ID token, so it is written into the profile
+  /// once the session is authorized, and only into a profile that has no name
+  /// yet ([_keepAppleName]).
+  ///
+  /// As for every sign-in, the session is not access: it goes through the
+  /// same `claim: true` Single Active Device authorization, and the identity
+  /// is published only once that claim succeeds. A claim that fails or is
+  /// superseded ends the local session (inside [_authorizeAndPublish]).
+  @override
+  Future<UserModel> signInWithApple() async {
+    final apple = _appleIdTokens;
+    if (!apple.isConfigured) throw AuthFailure.providerUnavailable('Apple');
+
+    final AppleIdTokens? tokens;
+    try {
+      tokens = await apple.obtain();
+    } on AppleTokenException catch (e) {
+      throw switch (e.reason) {
+        AppleTokenFailure.notConfigured =>
+          AuthFailure.providerUnavailable('Apple'),
+        AppleTokenFailure.failed => const AuthFailure(
+            code: AuthFailureCode.unknown,
+            message: 'Apple did not complete the sign-in.',
+          ),
+      };
+    } catch (_) {
+      throw const AuthFailure(
+        code: AuthFailureCode.unknown,
+        message: 'Apple did not complete the sign-in.',
+      );
+    }
+    if (tokens == null) {
+      throw const AuthFailure(
+        code: AuthFailureCode.cancelled,
+        message: 'Apple sign-in was cancelled.',
+      );
+    }
+
+    final AuthResponse response;
+    try {
+      // The raw nonce: Supabase Auth hashes it and requires the token's
+      // `nonce` claim to match. No access token: the native flow issues none,
+      // and the ID token is the proof.
+      response = await _client.auth.signInWithIdToken(
+        provider: OAuthProvider.apple,
+        idToken: tokens.idToken,
+        nonce: tokens.nonce,
+      );
+    } catch (e) {
+      throw AuthFailure.fromSupabaseAppleSignIn(e);
+    }
+
+    final user =
+        await _authorizeProviderSession(response.session, response.user);
+    return await _keepAppleName(user.uid, tokens.fullName) ?? user;
+  }
+
+  /// Writes the name Apple shared into the signed-in account's profile when
+  /// that profile has none, and returns the updated profile. Null when
+  /// nothing was written.
+  ///
+  /// Only into an empty name: an account that already has one (an email or
+  /// Google account the Apple ID joined, or a user who set it) keeps it. Only
+  /// for the account this sign-in authorized: if another sign-in replaced the
+  /// session meanwhile, nothing is written. The sign-in itself has already
+  /// succeeded, so a write that fails does not undo it; the name then stays
+  /// empty and the user can set it in Edit Profile.
+  Future<UserModel?> _keepAppleName(String uid, String? name) async {
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    try {
+      if (_client.auth.currentUser?.id != uid) return null;
+      final existing = await _userRepository.getUserById(uid);
+      if (existing == null || existing.name.trim().isNotEmpty) return null;
+      await updateUserProfile(name: trimmed);
+      return await _userRepository.getUserById(uid);
+    } catch (_) {
+      if (kDebugMode) debugPrint('[apple-sign-in] profile name not saved');
+      return null;
+    }
+  }
+
+  /// The end of every Google and Apple sign-in: a session is not access until
+  /// its Single Active Device claim succeeds.
+  Future<UserModel> _authorizeProviderSession(
     Session? session,
     User? responseUser,
   ) async {

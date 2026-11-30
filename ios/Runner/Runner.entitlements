@@ -8,5 +8,13 @@
 	     "production" from the distribution provisioning profile. -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- Sign in with Apple (task 02B). The App ID com.nmodigital.brokerwallet
+	     (team XCQ42DUUP5) must have the Sign in with Apple capability, as a
+	     primary App ID; the provisioning profile then carries this value.
+	     docs/APPLE_SIGN_IN_IOS.md, "Owner setup". -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
 </dict>
 </plist>

@@ -80,6 +80,9 @@ dependencies:
   path: ^1.9.0
   # 7.x: Credential Manager on Android and an app-supplied ID-token nonce.
   google_sign_in: ^7.2.0
+  # Sign in with Apple on iOS (task 02B): AuthenticationServices with an
+  # app-supplied ID-token nonce. 8.2.x needs Flutter 3.44 / Dart 3.12.
+  sign_in_with_apple: ^8.2.0
   fluttertoast: ^8.2.12
   shared_preferences: ^2.5.3
   flutter_secure_storage: ^10.3.1

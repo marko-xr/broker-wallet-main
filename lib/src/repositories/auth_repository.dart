@@ -296,6 +296,29 @@ GoogleRedirectSignInCapability? googleRedirectSignInOf(
   return repository as GoogleRedirectSignInCapability;
 }
 
+/// Sign in with Apple (task 02B): iOS builds only.
+///
+/// A separate capability, like [GoogleRedirectSignInCapability], so that
+/// [AuthRepository] and every backend or test double that implements it stay
+/// unchanged.
+abstract class AppleSignInCapability {
+  /// Whether this build and platform offer Sign in with Apple.
+  bool get isAppleSignInAvailable;
+
+  /// Signs in to, or creates, the account of the Apple ID the user chooses on
+  /// Apple's sheet, and authorizes that session like every sign-in, with the
+  /// Single Active Device claim before any access. Throws [AuthFailure];
+  /// closing the sheet is [AuthFailureCode.cancelled].
+  Future<UserModel> signInWithApple();
+}
+
+/// The Sign in with Apple of [repository], or null when its backend has none.
+/// The cast is explicit for the same reason as [passwordCapabilityOf].
+AppleSignInCapability? appleSignInOf(AuthRepository? repository) {
+  if (repository is! AppleSignInCapability) return null;
+  return repository as AppleSignInCapability;
+}
+
 /// Abstract repository interface for authentication operations
 /// This allows us to easily switch between different authentication backends
 /// (Firebase, Supabase, etc.) without changing business logic

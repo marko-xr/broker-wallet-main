@@ -12,12 +12,19 @@ import 'package:broker_wallet/src/constants/constants.dart';
 // Enforce LTR for phone/email/ID fields in Arabic UI (safe, minimal change).
 
 import '../../../viewmodels/Signup-Login/auth_viewmodel.dart';
+import 'package:broker_wallet/src/views/Widgets/apple_logo_icon.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
 import 'package:broker_wallet/src/views/Widgets/email_suggestion_hint.dart';
 
 class SignUpView extends StatefulWidget {
-  const SignUpView({super.key});
+  const SignUpView({
+    super.key,
+    @visibleForTesting this.appleSignInAvailable,
+  });
+
+  /// Overrides the Sign in with Apple build switch, for tests only.
+  final bool? appleSignInAvailable;
 
   @override
   State<SignUpView> createState() => _SignUpViewState();
@@ -34,7 +41,9 @@ class _SignUpViewState extends State<SignUpView> {
 
     return ChangeNotifierProvider(
       create: (context) {
-        final vm = SignUpViewModel();
+        final vm = SignUpViewModel(
+          appleSignInAvailable: widget.appleSignInAvailable,
+        );
         // Web: a Google sign-in that came back here without a session is
         // told once, after the first frame.
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -368,13 +377,37 @@ class _SignUpViewState extends State<SignUpView> {
                       child: _buildSocialButton(
                         localization.translate('google'),
                         'assets/icons/google-icon.svg',
-                        (vm.isLoading || vm.isGoogleSignInInProgress)
+                        (vm.isLoading ||
+                                vm.isGoogleSignInInProgress ||
+                                vm.isAppleSignInInProgress)
                             ? null
                             : () => vm.signUpWithGoogle(context),
                         colors,
                         busy: vm.isGoogleSignInInProgress,
                       ),
                     ),
+                    // Sign in with Apple: iOS builds with it on only. Apple's
+                    // guidelines: the same size as the other sign-in buttons,
+                    // the logo and title in one black or white colour.
+                    if (vm.isAppleSignInAvailable) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: _buildSocialButton(
+                          localization.translate('continueWithApple'),
+                          null,
+                          (vm.isLoading ||
+                                  vm.isGoogleSignInInProgress ||
+                                  vm.isAppleSignInInProgress)
+                              ? null
+                              : () => vm.signUpWithApple(context),
+                          colors,
+                          busy: vm.isAppleSignInInProgress,
+                          icon: const AppleLogoIcon(),
+                          foregroundColor: colors.onSurface,
+                        ),
+                      ),
+                    ],
                   ],
 
                   const SizedBox(height: 30),
@@ -414,19 +447,24 @@ class _SignUpViewState extends State<SignUpView> {
   }
 
   /// [busy]: the sign-in it starts is running; a progress indicator of the
-  /// icon's size takes the icon's place, so nothing moves.
+  /// icon's size takes the icon's place, so nothing moves. [icon] replaces
+  /// the SVG at [iconPath]; [foregroundColor] replaces the default label
+  /// colour.
   Widget _buildSocialButton(
     String text,
-    String iconPath,
+    String? iconPath,
     VoidCallback? onPressed,
     ColorScheme colors, {
     bool busy = false,
+    Widget? icon,
+    Color? foregroundColor,
   }) {
     return Container(
       height: AppControlSizes.standardButtonHeight,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
+          foregroundColor: foregroundColor,
           side: BorderSide(color: colors.outline.withValues(alpha: 0.3)),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(32),
@@ -445,16 +483,26 @@ class _SignUpViewState extends State<SignUpView> {
                 ),
               )
             else
-              SvgPicture.asset(
-                iconPath,
-                width: 20,
-                height: 20,
-              ),
+              icon ??
+                  SvgPicture.asset(
+                    iconPath!,
+                    width: 20,
+                    height: 20,
+                  ),
             const SizedBox(width: 8),
-            Text(
-              text,
-              style: AppTextStyles.bodyText.copyWith(
-                fontWeight: FontWeight.w500,
+            // A label that does not fit (a long title, large text, a narrow
+            // screen) scales down on one line instead of overflowing.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppTextStyles.bodyText.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
             ),
           ],

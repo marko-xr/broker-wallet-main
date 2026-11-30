@@ -320,6 +320,10 @@ migration):
     reaches our server only after sign-in and permission, as on Android.
 - `AppDelegate.swift`: unchanged. It already calls `FirebaseApp.configure()`
   once.
+  - 2026-11-30, `fix/ios-uiscene-xcode27`: with the UIScene lifecycle, plugins
+    register after launch, so the app delegate now calls
+    `FLTFirebaseMessagingPlugin.configureNotificationCenterDelegate()` before
+    launch ends. See `docs/IOS_UISCENE_MIGRATION.md`.
   - firebase_messaging 16.5.0 itself forwards the APNs token, sets the
     notification-centre delegate, and calls `registerForRemoteNotifications`
     (read in the plugin source).

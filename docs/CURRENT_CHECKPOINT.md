@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-11-30 (task 02A.2 adapted to `google_sign_in` 7.x on `feature/auth-google-ios-v7`; local, nothing hosted changed). This page is the one source of truth for **current status**. Keep it
+Updated 2026-11-30 (iOS UIScene lifecycle for Xcode 27 on `fix/ios-uiscene-xcode27`, on top of task 02A.2 on 7.x; local, nothing hosted changed). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -43,6 +43,9 @@ Never promote a status without the evidence named in this page or in a linked do
   the development baseline `834fdd7`. Merge `f8179dd` = `834fdd7` + `feature/auth-google-ios` `1e6a350` (history
   kept; conflicts in the adapter and its test resolved for the 7.x API), then a documentation commit (see
   Authentication below).
+- **iOS UIScene for Xcode 27 (local, not pushed, not merged):** `fix/ios-uiscene-xcode27`, cut from
+  `feature/auth-google-ios-v7` `a9a3027`: one commit adopting the UIScene lifecycle (`Info.plist` scene manifest,
+  `AppDelegate` on the implicit-engine callback). `docs/IOS_UISCENE_MIGRATION.md`.
 - **Task 02A.2 on 6.x (on origin at `1e6a350`, kept unchanged):** `feature/auth-google-ios`, cut from the
   development baseline `2621654`: `b489557` (iOS code on 6.x) and `1e6a350` (iOS client configured, nonce preflight).
   Superseded by the 7.x branch above; not for a separate merge.
@@ -212,8 +215,15 @@ through `Info.plist`); Android is unchanged. LOCAL_TESTED on Windows only (211/2
 clean). **Xcode build and iPhone: NOT TESTED.** Nothing hosted changed; "Skip nonce check" stays OFF. iOS Google
 sign-in stays off (`GOOGLE_SIGN_IN_IOS` unset) until an iPhone acceptance passes. Not pushed, not merged into the
 development baseline. Details: `docs/GOOGLE_SIGN_IN_IOS.md`.
-**NEXT:** the owner reviews `feature/auth-google-ios-v7` and decides whether to merge it into the development
-baseline. Before any iOS use: confirm the iOS client ID in Supabase "Client IDs" (an approved hosted step; no other
+**iOS UIScene for Xcode 27 (2026-11-30, local):** `fix/ios-uiscene-xcode27` (cut from `a9a3027`) adopts the UIScene
+lifecycle that Xcode 27 requires: the Flutter scene manifest in `Info.plist`; plugins and the Scanner backup channel
+registered in `didInitializeImplicitFlutterEngine`; the Firebase Messaging notification-centre delegate set at launch.
+Google URL callbacks, `brokerwallet://` links and notifications were reviewed against the Flutter 3.47.2 engine and
+plugin sources. CODE only: static checks on Windows; **Xcode build and iPhone NOT TESTED**. Details and the Mac
+checklist: `docs/IOS_UISCENE_MIGRATION.md`.
+**NEXT:** the owner builds `fix/ios-uiscene-xcode27` on the Mac with Xcode 27.2 and runs the checklist in
+`docs/IOS_UISCENE_MIGRATION.md`, then reviews `feature/auth-google-ios-v7` (and this branch on top of it) and decides
+whether to merge them into the development baseline. Before any iOS use: confirm the iOS client ID in Supabase "Client IDs" (an approved hosted step; no other
 Supabase change), then an Xcode build and the iPhone acceptance on a Mac (owner actions 2 and 4 in
 `docs/GOOGLE_SIGN_IN_IOS.md`). Web verification follows where it applies. Each task gets its own branch from the tip
 of `integration/broker-wallet-development`. Google-only account deletion needs its own design task before any

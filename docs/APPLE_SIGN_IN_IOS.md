@@ -3,10 +3,16 @@
 Task 02B. Written 2026-11-30 on **`feature/auth-apple-signin`**, cut from the development baseline
 `integration/broker-wallet-development` `dfba555` (on origin when the branch was cut).
 
-Status (2026-11-30): **CODE + LOCAL_TESTED (Windows). Nothing hosted changed. Not built in Xcode, not run on a
-simulator or an iPhone. Not PRODUCTION_READY** (Release blockers below). The Apple button appears only in an iOS
-build with `--dart-define=APPLE_SIGN_IN_IOS=true`; the repository leaves it unset, so every existing build, Android
-and the web are unchanged.
+Status (2026-12-01): **LOCAL_TESTED (Windows and the owner's Mac), built on the Mac (simulator, unsigned Profile,
+signed Profile) and DEVICE_VERIFIED for the tested scenarios only** (owner, real iPhone XS Max, iOS 18.7.9; "Mac and
+iPhone acceptance" below). The scenarios listed there as NOT VERIFIED were not run. **Not PRODUCTION_READY**
+(Release blockers below). Task closed and merged into `integration/broker-wallet-development` with an explicit merge
+commit (local, not pushed).
+
+**Off by default.** The Apple button appears only in an iOS build with `--dart-define=APPLE_SIGN_IN_IOS=true`; the
+repository leaves it unset, so every existing build, Android and the web are unchanged. The signed Profile build of
+the acceptance is a development test build that the owner installed on the iPhone, not an App Store or TestFlight
+release build.
 
 ## Design
 
@@ -85,6 +91,11 @@ normal sizes nothing moves or changes.
 
 ## Owner setup (each step needs the owner's own action or explicit approval)
 
+Status (2026-12-01): steps 1 and 2 are in effect. The signed Profile build carries the Sign in with Apple
+entitlement under team `XCQ42DUUP5`, and Supabase accepted Apple identity tokens for the bundle ID on the iPhone,
+which it refuses while the provider is off or the bundle ID is missing from Client IDs (both fail closed). The exact
+settings were not read back by an agent. Step 3 is not done.
+
 1. **Apple Developer (capability change):** Certificates, Identifiers & Profiles → Identifiers → App ID
    `com.nmodigital.brokerwallet` (team `XCQ42DUUP5`) → enable **Sign in with Apple** ("Enable as a primary App ID")
    → Save. Building this branch with automatic signing would otherwise make Xcode add the capability by itself; do it
@@ -96,7 +107,9 @@ normal sizes nothing moves or changes.
    `appleSignInFailed`; with the provider off it shows `appleSignInUnavailable`. Both fail closed.
 3. **Optional before a release:** register the email sending domain for Apple's private relay (FU-02B-RELAY-EMAIL).
 
-## Mac validation (owner; nothing here was run by an agent)
+## Mac validation plan (owner; nothing here was run by an agent)
+
+The plan as written before the acceptance; the results are in the next section.
 
 1. On the Mac, check out `feature/auth-apple-signin` (after the owner pushes it) and run `flutter pub get`.
 2. Xcode 27.2, `ios/Runner.xcworkspace`, Runner target → Signing & Capabilities: Team **NMO Digital
@@ -125,19 +138,65 @@ normal sizes nothing moves or changes.
    - AP11 No connection (airplane mode) → a message, no crash.
    - AP12 Regression: email/password sign-in and logout; Google on iOS if that build turns it on.
 
+## Mac and iPhone acceptance (owner, recorded 2026-12-01)
+
+Everything in this section was run and reported by the owner; no agent ran a build, a simulator, an iPhone or a
+hosted query. Only the items listed as PASS were verified.
+
+**Tests and builds on the owner's Mac** (`feature/auth-apple-signin`, code commit `25fe49e`):
+
+- Tests: 132/132 PASS (owner-reported; the file list of the Mac run is not recorded here).
+- iOS simulator build: PASS.
+- Unsigned Profile build: PASS.
+- Signed Profile build: PASS, signed with the NMO Digital team `XCQ42DUUP5` for development testing. The Mac's
+  signing set-up (team selection, provisioning resources) stays on the Mac; the repository sets no
+  `DEVELOPMENT_TEAM`.
+
+**Real iPhone** (iPhone XS Max, iOS 18.7.9, the signed Profile build above, `APPLE_SIGN_IN_IOS=true`):
+
+| Case | Result |
+|---|---|
+| AP1 Apple button on Login and Sign-up | PASS |
+| AP2 Apple's native sheet opens; Cancel returns to the screen | PASS |
+| AP4 Returning Apple sign-in reaches the same account | PASS |
+| AP5 Cold restart keeps the session | PASS |
+| AP6 Logout ends and releases the session | PASS |
+| AP9 Apple identity joins an existing account that already had Email and Google identities | PASS |
+| AP7, cross-provider form: the same account with Apple on the iPhone and Google on the Android phone; each sign-in signs the other device out, both directions | PASS |
+
+**Supabase integrity** (owner-reported read-only check after the cases above): 5 users, 5 profiles, 8 identities, of
+which one is `apple`; no duplicate users and no duplicate profiles. With one `apple` identity and AP9's link, no
+separate Apple-only user exists.
+
+**DEFERRED / NOT VERIFIED** (not run; none of them is claimed by this acceptance):
+
+- AP3 New Apple user (an Apple ID new to the app, "Share My Email"; creates a production account, so it needs the
+  owner's approval first, then a read-only integrity check).
+- AP10 "Hide My Email" (creates a separate account with a private-relay address).
+- AP7 in its same-provider form (Apple on both devices).
+- AP8 the Sign-up screen's Apple sign-in end to end (AP1 covered the button on both screens).
+- AP11 no connection (airplane mode).
+- AP12 regression on the iPhone build (email/password sign-in and logout; Google on iOS).
+- The AP1 sub-checks English/Arabic and light/dark, which were not reported separately.
+- The profile name taken from Apple (needs AP3: Apple sends the name only on an Apple ID's first authorization).
+- An App Store, TestFlight or release-configuration build.
+
 ## Release blockers
 
-- Not built in Xcode, not run on a simulator or iPhone; the owner setup steps 1–2 are not done.
-- **Apple-only accounts cannot delete themselves**, as for Google-only accounts: the Worker's Delete Account needs a
-  password re-check and refuses accounts without an email identity (`reauthentication_unsupported`, fail-closed).
-  App Store guideline 5.1.1(v) requires in-app deletion, and for Sign in with Apple also **revoking the user's Apple
-  tokens** through Apple's REST API (`/auth/revoke`), which needs a server-side Sign in with Apple key. Needs its own
-  design task together with the Google-only deletion design (FU-02B-DELETION).
+- **Apple-only Delete Account and Apple token revocation: mandatory release blockers, assigned to task 02D**
+  (Authentication End-to-End). Apple-only accounts cannot delete themselves, as for Google-only accounts: the Worker's
+  Delete Account needs a password re-check and refuses accounts without an email identity
+  (`reauthentication_unsupported`, fail-closed). App Store guideline 5.1.1(v) requires in-app deletion, and for Sign
+  in with Apple also **revoking the user's Apple tokens** through Apple's REST API (`/auth/revoke`), which needs a
+  server-side Sign in with Apple key. Designed together with the Google-only deletion (FU-02B-DELETION).
+- The scenarios listed above as DEFERRED / NOT VERIFIED, AP3 first.
+- Sign in with Apple stays off by default (`APPLE_SIGN_IN_IOS` unset in the repository). Turning it on for iOS builds,
+  and any App Store or TestFlight build, is the owner's decision.
 - App Store guideline 4.8: any iOS build that sets `GOOGLE_SIGN_IN_IOS=true` must also set `APPLE_SIGN_IN_IOS=true`.
 
 ## Open follow-ups of task 02B
 
-- **FU-02B-DELETION** (release blocker above): Apple-only Delete Account with Apple token revocation.
+- **FU-02B-DELETION** (release blocker above, task 02D): Apple-only Delete Account with Apple token revocation.
 - **FU-02B-CREDENTIAL-STATE**: Apple recommends checking `getCredentialState` at launch and signing out when the user
   stopped using their Apple ID with the app (Settings → Apple ID → Sign in with Apple). Not implemented: it adds a
   native call to the cold-start path and needs the Apple user ID kept per account; Apple's server-to-server

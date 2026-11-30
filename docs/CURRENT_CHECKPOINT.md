@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-11-30 (task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED: root cause found and fixed in code on `fix/ios-recovery-coldstart-expired`, cut from `a65d849`; LOCAL_TESTED on Windows, Mac/iPhone validation open). This page is the one source of truth for **current status**. Keep it
+Updated 2026-11-30 (task 02 closed: BUG-IOS-RECOVERY-COLDSTART-EXPIRED fixed in `d2baa7b`, owner-verified on the simulator, a real iPhone XS Max and the real Gmail recovery flow, and merged into `integration/broker-wallet-development` locally). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -22,23 +22,26 @@ Never promote a status without the evidence named in this page or in a linked do
 
 ## Git map (read 2026-11-30; remote tips read with `git ls-remote`, no fetch)
 
-- **Task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED (local, not pushed):** `fix/ios-recovery-coldstart-expired`, cut
-  from the development baseline `a65d849`: the recovery cold-start fix, its tests and these documents. Not merged.
+- **Task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED (origin has the branch at `d2baa7b`):**
+  `fix/ios-recovery-coldstart-expired`, cut from the development baseline `a65d849`: `d2baa7b` (the recovery
+  cold-start fix, its tests and documents), then a documentation commit that records the owner's acceptance (local).
+  Merged into the development baseline below (local merge commit, not pushed).
 - **Task 02A.2 iPhone acceptance documentation (origin has the branch at `73683b9`; the correction commit `539ddad`
   is on origin through the development baseline):** `docs/02a2-iphone-acceptance`, cut from the development baseline `f470c70`: `73683b9` records the
   owner's real-iPhone Google acceptance and the Apple Developer membership status, and the next commit corrects it
   (an existing Google account; new-user sign-up NOT VERIFIED; Profile build of `f470c70`, Xcode 27.2, iOS 18.7.9).
   Documents only. Merged into the development baseline below (merge `a65d849`).
-- **Development baseline (`a65d849`, on origin):** the tip of
+- **Development baseline (origin at `a65d849`; the task 02 merge on top of it is local, not pushed):** the tip of
   `integration/broker-wallet-development`. Merge `6d2fcf4` = `chore/task01-final-handoff` `f01bcc9` +
   `feature/auth-google-signin` (`cadd04f` code, `1e41c2c` device-acceptance docs), docs `2621654`, then merge
   `0e67110` = `2621654` + `chore/android-agp-8.13.2` `f1c8973` (AGP 8.13.2), docs `5eb1c90`, then merge `199b8dc` =
   `5eb1c90` + `feature/auth-google7-secure-nonce` `7130080` (task 02A, `google_sign_in` 7.2.0), docs `834fdd7`, then
   merge `e42e6d1` = `834fdd7` + `fix/ios-uiscene-xcode27` `a250f05` (task 02A.2 iOS on 7.x and the iOS UIScene
   change), then the documentation commit `f470c70`, then merge `a65d849` of `docs/02a2-iphone-acceptance` (documents
-  only). All merges had no conflicts; the trees of `0e67110`, `199b8dc` and `e42e6d1`
-  equal those of `f1c8973`, `7130080` and `a250f05`, the tested trees, and each documentation commit on a merge
-  changes only documents. Cut each new task branch from this tip and merge accepted tasks back into it; `main` is not
+  only), then the merge of `fix/ios-recovery-coldstart-expired` (task 02; `a65d849` is an ancestor of that branch,
+  so the merge tree equals the branch tip's). All merges had no conflicts; the trees of `0e67110`, `199b8dc` and
+  `e42e6d1` equal those of `f1c8973`, `7130080` and `a250f05`, the tested trees, and each documentation commit on a
+  merge changes only documents. Cut each new task branch from this tip and merge accepted tasks back into it; `main` is not
   involved.
 - **Task 02A, `google_sign_in` 7.x (on origin at `7130080`):** `feature/auth-google7-secure-nonce`, cut from
   the development baseline `5eb1c90`: 6.3.0 → 7.2.0 with an ID-token nonce (see NOW below). Merged into the
@@ -104,7 +107,7 @@ Never promote a status without the evidence named in this page or in a linked do
 | Area | Code | Local | Hosted | Device | Notes |
 |---|---|---|---|---|---|
 | Email sign-up, login, logout, session restore | Base | Yes | Yes | Yes (2026-08/09) | Supabase Auth only; Firebase Auth code removed |
-| Password change, forgot, recovery link | Base | Yes | Yes | Yes | `docs/PROJECT_STATE.md` |
+| Password change, forgot, recovery link | Base | Yes | Yes | Yes; the expired-link cold-start fix of task 02 (`d2baa7b`) on a real iPhone XS Max and the owner's real Gmail recovery flow (2026-11-30) | `docs/PROJECT_STATE.md`. Android cold start from an expired link not run. Deferred: FU-02-RECOVERY-NAVIGATION, FU-02-RECOVERY-REPEATED-LINK (`docs/IOS_UISCENE_MIGRATION.md`) |
 | Email Change (incl. Secure Email Change) | Base | Yes | Yes | Yes | |
 | Delete Account, email accounts | Base | Yes | Yes | Yes (production, 2026-09-14) | Lost-response path NOT RUN |
 | Single Active Device | Base | Yes | Yes (Worker parity 2026-10-12) | Runtime-verified on staging | Authenticated production A-B test not run |
@@ -251,29 +254,37 @@ Google URL callbacks, `brokerwallet://` links and notifications were reviewed ag
 plugin sources. **Implementation milestone closed.** LOCAL_TESTED on the Xcode 27.2 simulator (owner, `f95d5ca`):
 build, UIScene startup, lifecycle, Google sheet presentation and cancel, and Scanner backup exclusion PASS. **Not
 DEVICE_VERIFIED:** on a real iPhone only the Google cases ran (above); the other device checks and APNs NOT TESTED.
-**Task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED (2026-11-30, CODE + LOCAL_TESTED, not merged):** a cold start from an
-expired password-recovery link failed on the simulator. Root cause, from source: the link's only route into the app,
+**Task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED (2026-11-30, closed and integrated):** a cold start from an expired
+password-recovery link failed on the simulator. Root cause, from source: the link's only route into the app,
 `AuthCallbackCoordinator`, is started and reads the launching link before `runApp`, while its consumer
 `PasswordRecoveryViewModel` subscribes only when `runApp` builds the providers, so the broadcast event was dropped
-(Supabase declines error links by design). Not caused by UIScene: the Dart sources equal `a9a3027`'s; by the code
-Android loses it too. Fix on `fix/ios-recovery-coldstart-expired`: a recovery-address callback that arrives with no
-listener is held for the first one. Windows: 83/83 focused tests (9 new), scoped analyze clean. **Not
-DEVICE_VERIFIED**: Mac simulator and iPhone steps in `docs/IOS_UISCENE_MIGRATION.md`, "Bug:
-BUG-IOS-RECOVERY-COLDSTART-EXPIRED".
+(Supabase declines error links by design). Not caused by UIScene. Fix `d2baa7b` on
+`fix/ios-recovery-coldstart-expired`: a recovery-address callback that arrives with no listener is held for the
+first one. LOCAL_TESTED (Windows: 83/83 focused tests, 9 new; scoped analyze clean) and **DEVICE_VERIFIED for the
+tested scenarios** (owner, 2026-11-30): cold start from an expired link PASS on the Xcode 27.2 simulator and on a
+real iPhone XS Max; a valid link PASS against a mock server; and the owner personally ran the complete real Gmail
+recovery flow (Forgot Password, email received, link opened, password changed, sign-in with the new password):
+**OWNER-VERIFIED PASS**. Not run: an expired link at cold start on Android (same Dart path). Merged into
+`integration/broker-wallet-development` with an explicit merge commit (local, not pushed); `a65d849` is an ancestor
+of the branch, so the merge tree equals the branch tip's and no check was repeated. **Not PRODUCTION_READY.** Two
+older recovery issues the owner saw during the acceptance are **deferred follow-ups, not failures of this fix**:
+**FU-02-RECOVERY-NAVIGATION** and **FU-02-RECOVERY-REPEATED-LINK** (`docs/IOS_UISCENE_MIGRATION.md`, "Deferred
+follow-ups").
 **Open iOS items after the integration (2026-11-30; `docs/GOOGLE_SIGN_IN_IOS.md`, "Open items after the integration"):**
-**BUG-IOS-RECOVERY-COLDSTART-EXPIRED** (above, fixed in code, Mac/iPhone validation open); **FU-02A2-IPHONE-ACCEPTANCE**, existing-account Google
+BUG-IOS-RECOVERY-COLDSTART-EXPIRED is closed (above). **FU-02A2-IPHONE-ACCEPTANCE**, existing-account Google
 cases done on the iPhone XS Max (above), still open on a real iPhone: new-user sign-up (creates a production account:
 owner approval, then an approved read-only integrity check), the UIScene device checks other than Google and APNs;
 **FU-02A-NONCE-PER-PROCESS**, the security review of one nonce per app process, now for Android and iOS (iOS not
 re-assessed), an owner decision before any release.
-**NOW:** the owner builds `fix/ios-recovery-coldstart-expired` on the Mac (Xcode 27.2) and runs the simulator and
-iPhone steps of `docs/IOS_UISCENE_MIGRATION.md`, "Mac / iOS validation of the fix".
-**NEXT:** when they pass, the owner approves merging `fix/ios-recovery-coldstart-expired` into
-`integration/broker-wallet-development` and pushes it; an expired link at cold start on the Samsung is a one-step
-Android check of the same Dart path. Then, each as its own task on a branch from that tip: the APNs
-steps of `docs/NOTIFICATIONS_PRODUCTION_PLAN.md` ("iOS / APNs checklist"), no longer blocked on the Apple membership,
-and the remaining UIScene device checks on the iPhone; iOS new-user sign-up once the owner approves creating that
-production account. The owner decides FU-02A-NONCE-PER-PROCESS and whether iOS builds turn `GOOGLE_SIGN_IN_IOS` on
-(owner action 5 in `docs/GOOGLE_SIGN_IN_IOS.md`). Web verification follows where it applies. Google-only account
-deletion needs its own design task before any release. Whether and when `main` is updated is the owner's decision;
-every hosted, store and payment step stays behind its own approval.
+**NOW:** task 02 is closed. The owner reviews the local `integration/broker-wallet-development` and
+`fix/ios-recovery-coldstart-expired` and pushes them with GitHub Desktop when ready; no agent pushes.
+**NEXT:** the owner names the next main task; by the authentication roadmap that is task 02B, Sign in with Apple
+(also required by App Store guideline 4.8 for the iOS Google sign-in), on a new branch cut from the integration tip.
+Still open, each as its own task on a branch from that tip: the APNs steps of `docs/NOTIFICATIONS_PRODUCTION_PLAN.md`
+("iOS / APNs checklist"), no longer blocked on the Apple membership; the remaining UIScene device checks on the
+iPhone; iOS new-user sign-up once the owner approves creating that production account; FU-02-RECOVERY-NAVIGATION and
+FU-02-RECOVERY-REPEATED-LINK; the one-step Android check of an expired link at cold start on the Samsung. The owner
+decides FU-02A-NONCE-PER-PROCESS and whether iOS builds turn `GOOGLE_SIGN_IN_IOS` on (owner action 5 in
+`docs/GOOGLE_SIGN_IN_IOS.md`). Web verification follows where it applies. Google-only account deletion needs its own
+design task before any release. Whether and when `main` is updated is the owner's decision; every hosted, store and
+payment step stays behind its own approval.

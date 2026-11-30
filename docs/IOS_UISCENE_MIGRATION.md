@@ -8,8 +8,9 @@ Status: **implementation milestone closed.** LOCAL_TESTED on the Xcode 27.2 simu
 acceptance" below). **Not DEVICE_VERIFIED** as a whole: on a real iPhone (XS Max, iOS 18.7.9, Profile build of
 `f470c70` with Xcode 27.2; owner, 2026-11-30) only the Google sign-in cases with an existing Google account ran, all
 PASS (`docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance"); new-user sign-up is NOT VERIFIED, and the other device
-checks and APNs are NOT TESTED. BUG-IOS-RECOVERY-COLDSTART-EXPIRED: root cause found (Dart startup order, not the
-UIScene change); fix on `fix/ios-recovery-coldstart-expired`, LOCAL_TESTED on Windows, Mac/iPhone validation open.
+checks and APNs are NOT TESTED. BUG-IOS-RECOVERY-COLDSTART-EXPIRED: **closed** (task 02, 2026-11-30). The cause was
+the Dart startup order, not the UIScene change; the fix `d2baa7b` on `fix/ios-recovery-coldstart-expired` passed the
+owner's simulator and real-iPhone checks and is merged into the development baseline (see the bug section below).
 
 ## Why
 
@@ -94,7 +95,7 @@ The owner ran `f95d5ca` on the Xcode 27.2 iOS simulator. This is simulator evide
 | Lifecycle (background / foreground) | PASS |
 | Google sign-in: sheet presentation and cancellation | PASS |
 | Scanner backup exclusion (`com.example.broker_wallet/backup_exclusion`) | PASS |
-| Password-recovery link, cold start, **expired** link | **FAIL** on `f95d5ca`: BUG-IOS-RECOVERY-COLDSTART-EXPIRED below (cause found, fix awaiting Mac validation) |
+| Password-recovery link, cold start, **expired** link | **FAIL** on `f95d5ca`. Fixed in `d2baa7b` and PASS there on the simulator and a real iPhone XS Max (owner): BUG-IOS-RECOVERY-COLDSTART-EXPIRED below |
 | Google sign-in completed with an account (needs the iOS client ID in Supabase "Client IDs") | NOT TESTED |
 | `brokerwallet://` links while the app is running, and a valid recovery link | NOT REPORTED |
 | Maps, camera, photo picker, share sheet, file picker | NOT REPORTED |
@@ -103,9 +104,12 @@ The owner ran `f95d5ca` on the Xcode 27.2 iOS simulator. This is simulator evide
 
 ## Bug: BUG-IOS-RECOVERY-COLDSTART-EXPIRED
 
-Status (2026-11-30, task 02): **root cause found from source; fixed in CODE and LOCAL_TESTED on Windows** on
-`fix/ios-recovery-coldstart-expired` (cut from `a65d849`). **Not DEVICE_VERIFIED**: the Mac and iPhone checks below
-are open, and nothing was run on a Mac or an iPhone.
+Status (2026-11-30, task 02): **CLOSED.** Root cause found from source and fixed in `d2baa7b` on
+`fix/ios-recovery-coldstart-expired` (cut from `a65d849`): LOCAL_TESTED on Windows, then PASS in the owner's checks on
+the Xcode 27.2 simulator and a real iPhone XS Max, so **DEVICE_VERIFIED for the tested scenarios** ("Owner acceptance
+of the fix" below). Merged into `integration/broker-wallet-development` (local merge commit, not pushed). Not
+PRODUCTION_READY. Two older issues the owner saw during the acceptance are deferred follow-ups, not failures of this
+fix ("Deferred follow-ups" below).
 
 - **Seen:** Xcode 27.2 simulator, `f95d5ca`. Opening an **expired** password-recovery link
   (`brokerwallet://auth/reset-password`, see `docs/PROJECT_STATE.md`) while the app is not running (cold start)
@@ -180,13 +184,49 @@ Real iPhone XS Max (Profile build):
 Optional, to record the original symptom that was never captured: step 1 on a build of `a65d849`. Report the result
 of each step; the bug closes only on the owner's device result.
 
+### Owner acceptance of the fix (recorded 2026-11-30)
+
+The owner's report on `fix/ios-recovery-coldstart-expired` at `d2baa7b`. No agent saw the simulator, the device, a
+log or a hosted row. The cold-start checks were reported together, not step by step, so they are recorded as the
+groups below.
+
+| Check | Result |
+|---|---|
+| Xcode 27.2 simulator: cold start from an expired recovery link | PASS |
+| Real iPhone XS Max: cold start from an expired recovery link | PASS |
+| Valid recovery link against a mock server | PASS |
+| Complete real Gmail recovery flow: Forgot Password → email received → link opened → password changed → sign-in with the new password | **OWNER-VERIFIED PASS** (the owner, personally) |
+
+- The real Gmail flow used the shared Supabase project (staging is production): Supabase sent the email, and the
+  password of the account used was changed. That was the owner's own action; no agent made a hosted change.
+- The report did not state the iPhone build configuration or iOS version, or which device ran the Gmail flow.
+- Not run: an expired link at cold start on Android, which takes the same Dart path (a one-step check on the
+  Samsung, not a blocker).
+
+### Deferred follow-ups (older than the fix; not failures of it)
+
+During the acceptance the owner saw two issues that existed before this fix and lie outside it. They do not reopen
+this bug. Each is deferred to its own future task. The owner's exact observations are not recorded in the
+repository. The source notes below are starting points for that task, not confirmed causes.
+
+- **FU-02-RECOVERY-NAVIGATION (navigation).** A navigation issue in the recovery flow. Source note: on the dead-link
+  screen "Back to sign in" ends the recovery and signs out any local session, on both the cold and the warm path
+  ("Behaviour kept as before" above).
+- **FU-02-RECOVERY-REPEATED-LINK (repeated link).** An issue when a recovery link is opened again. Source note:
+  `AuthCallbackCoordinator._handle` ignores a link identical to the last one it handled, for the life of the app
+  process (`_lastHandled`, already present in `a65d849` and unchanged by the fix), so the same link opened twice in
+  one process is delivered once.
+
 ## Mac verification still open (owner)
 
 On the simulator, check 1 (build), 2 (startup), 3 and 6 passed, and so did the Google presentation and cancel of
 check 5. The two "no warning" points of checks 1 and 2 were not reported separately. On a real iPhone XS Max (iOS
 18.7.9; Profile build of `f470c70` with Xcode 27.2; owner, 2026-11-30) check 5, Google sign-in and cancel, passed
 with an existing Google account (`docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance"; new-user sign-up NOT VERIFIED).
-The app ran on the device for it, but checks 2–4 and 6–8 were not reported there. Everything else is still open.
+The app ran on the device for it, but checks 2–4 and 6–8 were not reported there. For check 4, an expired recovery
+link at cold start passed on the simulator and the iPhone with the fix, and so did the real Gmail recovery flow (bug
+section above); Email Change links were not reported.
+Everything else is still open.
 
 1. Xcode 27.2 / `flutter build ios`: compiles, and the Flutter tool prints no UIScene migration warning.
 2. Launch on an iPhone: the app starts. The console has no "UIApplicationDelegate is setting up the UIWindow" warning.

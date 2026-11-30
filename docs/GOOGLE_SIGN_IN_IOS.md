@@ -180,12 +180,15 @@ process's nonce is refused, not sent without one (the Android plugin does pass t
 ## Open items after the integration (recorded 2026-11-30)
 
 None of these blocked the merge into the development baseline (merge `e42e6d1`). The iPhone acceptance below
-closed the existing-account Google part of FU-02A2-IPHONE-ACCEPTANCE; nothing else here was worked on.
+closed the existing-account Google part of FU-02A2-IPHONE-ACCEPTANCE, and task 02 closed the recovery bug; nothing
+else here was worked on.
 
-- **BUG-IOS-RECOVERY-COLDSTART-EXPIRED (bug).** A cold start from an expired password-recovery link fails on the Xcode
-  27.2 simulator (`f95d5ca`). Root cause found (task 02, 2026-11-30): a Dart startup-order loss, not UIScene and not
-  Google sign-in; fixed on `fix/ios-recovery-coldstart-expired`, LOCAL_TESTED on Windows, Mac/iPhone validation open.
-  Details: `docs/IOS_UISCENE_MIGRATION.md`, "Bug: BUG-IOS-RECOVERY-COLDSTART-EXPIRED".
+- **BUG-IOS-RECOVERY-COLDSTART-EXPIRED (bug): CLOSED** (task 02, 2026-11-30). A cold start from an expired
+  password-recovery link failed on the Xcode 27.2 simulator (`f95d5ca`). The cause was a Dart startup-order loss,
+  not UIScene and not Google sign-in. The fix `d2baa7b` passed the owner's cold-start checks on the simulator and a
+  real iPhone XS Max, and the owner's complete real Gmail recovery flow; it is merged into the development
+  baseline. Two older recovery issues are deferred follow-ups (FU-02-RECOVERY-NAVIGATION,
+  FU-02-RECOVERY-REPEATED-LINK). Details: `docs/IOS_UISCENE_MIGRATION.md`, "Bug: BUG-IOS-RECOVERY-COLDSTART-EXPIRED".
 - **FU-02A2-IPHONE-ACCEPTANCE (device tests).** Existing-account part **done** (2026-11-30): the owner added the iOS
   client ID to Supabase "Client IDs" (owner action 2) and the Google sign-in cases of owner action 4 passed with an
   existing Google account on a real iPhone XS Max ("iPhone acceptance" below). Still open on a real iPhone:

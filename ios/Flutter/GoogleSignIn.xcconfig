@@ -1,0 +1,16 @@
+// Google Sign-In for iOS (task 02A.2). Included by Debug.xcconfig and
+// Release.xcconfig (Profile uses Release.xcconfig).
+//
+// GOOGLE_IOS_CLIENT_ID_PREFIX is the iOS OAuth client ID of Google Cloud
+// project broker-wallet (bundle com.nmodigital.brokerwallet) WITHOUT the
+// ".apps.googleusercontent.com" suffix, for example 285578142613-abc123.
+// It is a public identifier, not a secret; never put a client secret here.
+//
+// Info.plist builds both GIDClientID and the Google URL scheme from this one
+// value, so they always match.
+//
+// Security gate: the app's GOOGLE_SIGN_IN_IOS build flag stays OFF until an
+// iOS build has passed the iPhone acceptance. Since google_sign_in 7.x
+// (google_sign_in_ios 6.4.0) the app passes its hashed nonce to Google, so
+// Supabase can keep "Skip nonce check" off. See docs/GOOGLE_SIGN_IN_IOS.md.
+GOOGLE_IOS_CLIENT_ID_PREFIX = 285578142613-gm518n0fh4ma483gvnlvn28ah6mht6hp

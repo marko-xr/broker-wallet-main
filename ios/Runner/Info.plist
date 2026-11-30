@@ -30,6 +30,30 @@
     <string>LaunchScreen</string>
     <key>UIMainStoryboardFile</key>
     <string>Main</string>
+    <!-- UIScene lifecycle (required when building with Xcode 27 / the iOS 27
+         SDK): the same manifest the Flutter tool's UIScene migration writes.
+         https://docs.flutter.dev/release/breaking-changes/uiscenedelegate -->
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneClassName</key>
+                    <string>UIWindowScene</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>FlutterSceneDelegate</string>
+                    <key>UISceneConfigurationName</key>
+                    <string>flutter</string>
+                    <key>UISceneStoryboardFile</key>
+                    <string>Main</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
     <key>UISupportedInterfaceOrientations</key>
     <array>
         <string>UIInterfaceOrientationPortrait</string>
@@ -56,7 +80,11 @@
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>This app needs access to your location to show property locations on the map.</string>
     
-    <!-- Google Sign-In URL Scheme Configuration -->
+    <!-- Google Sign-In (task 02A.2): the client ID and its reversed URL scheme
+         both come from GOOGLE_IOS_CLIENT_ID_PREFIX in Flutter/GoogleSignIn.xcconfig,
+         so the Google SDK always finds the scheme for the client it uses. -->
+    <key>GIDClientID</key>
+    <string>$(GOOGLE_IOS_CLIENT_ID_PREFIX).apps.googleusercontent.com</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
@@ -64,7 +92,7 @@
             <string>com.googleusercontent.apps</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>com.googleusercontent.apps.460721646511-7pv4bplsdnqifr9mj4s1khvgofkf5sle</string>
+                <string>com.googleusercontent.apps.$(GOOGLE_IOS_CLIENT_ID_PREFIX)</string>
             </array>
         </dict>
         <dict>

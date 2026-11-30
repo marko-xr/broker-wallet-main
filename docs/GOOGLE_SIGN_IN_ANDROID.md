@@ -94,8 +94,7 @@ Guards: `test/auth/google_sign_in_test.dart` D4 (7.2.x and AGP 8.13.2) and D5 (o
 ## Platforms
 
 - **Android:** implemented.
-- **iOS:** reports "not available" (no picker opens). Needs an iOS OAuth client, `GIDClientID` and the reversed client
-  ID URL scheme in `Info.plist`, and Supabase "Skip nonce check" (the iOS SDK adds a nonce). Not in this task.
+- **iOS:** task 02A.2, `docs/GOOGLE_SIGN_IN_IOS.md` (off unless built with `GOOGLE_SIGN_IN_IOS=true`).
 - **Web:** reports "not available". The web plugin does not return an ID token from the app's own button.
 
 ## Owner setup (no secret goes into Git or a chat)
@@ -243,8 +242,8 @@ a security test, and is not a production security approval.
 - On Sign-up the email submit button also shows its spinner while Google runs (it reads `authVM.isLoading`); left
   as it was.
 - `google_sign_in` 7.x (task 02A): device-verified only for the cases in "Device acceptance on 7.x"; one nonce per
-  process (limitation there); airplane mode shows no message. iOS and web not implemented on this line. Tracked
-  below.
+  process (limitation there); airplane mode shows no message. Web is not implemented; iOS is task 02A.2
+  (`docs/GOOGLE_SIGN_IN_IOS.md`, off by default, not built or run on an iPhone). Tracked below.
 
 ## Open follow-ups of task 02A (recorded at integration, 2026-11-30)
 

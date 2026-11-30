@@ -28,6 +28,8 @@ Never promote a status without the evidence named in this page or in a linked do
   `0e67110` = `2621654` + `chore/android-agp-8.13.2` `f1c8973` (AGP 8.13.2). Both merges had no conflicts; the tree of
   `0e67110` equals `f1c8973`'s, the tested tree, and the tip adds only this page's update. Cut each new task branch
   from this tip and merge accepted tasks back into it; `main` is not involved.
+- **Task 02A, `google_sign_in` 7.x (local, not pushed, not merged):** `feature/auth-google7-secure-nonce`, cut from
+  the development baseline `5eb1c90`: 6.3.0 → 7.2.0 with an ID-token nonce (see NOW below).
 - **Task AGP 8.13.2 (local; origin has the branch at `2621654`, `f1c8973` not pushed):** `chore/android-agp-8.13.2`,
   cut from the development baseline `2621654`: Android Gradle plugin 8.11.1 → 8.13.2 plus a compileSdk floor for four
   plugin modules (see Android below). `docs/ANDROID_AGP_UPGRADE.md`. Merged into the development baseline above
@@ -169,9 +171,15 @@ approval.
 **Task AGP 8.13.2 (2026-11-29, integrated):** AGP 8.11.1 → 8.13.2 is LOCAL_TESTED on `chore/android-agp-8.13.2`
 (debug and debug-signed release APK builds, Gradle and AAR metadata checks, 26 Google sign-in tests); not installed on
 any device. It is integrated into the development baseline `integration/broker-wallet-development` (merge `0e67110`,
-local, not pushed). It meets the AGP floor of the `google_sign_in` 7.2.x migration, which stays its own task and is
-the next one: the 7.x migration with a secure nonce design, on its own branch from this tip. It comes before the iOS
-work named in NEXT below, because `feature/auth-google-ios` (`1e6a350`, not merged) needs that nonce.
+local, not pushed). It meets the AGP floor of the `google_sign_in` 7.2.x migration (task 02A below).
+**Task 02A (2026-11-30, `google_sign_in` 7.x):** `feature/auth-google7-secure-nonce` moves Android Google sign-in to
+`google_sign_in` 7.2.0 (Credential Manager) with an ID-token nonce: one random nonce per app process (7.x allows one
+`initialize` per process), its SHA-256 to Google, the raw value to Supabase only with a token that carries that hash;
+"Skip nonce check" stays off. LOCAL_TESTED only (208/208 focused auth tests, scoped analyze clean); not built, not on
+a device, nothing hosted changed. Design and behaviour changes: `docs/GOOGLE_SIGN_IN_ANDROID.md`. Next: the owner
+builds a debug APK with `GOOGLE_WEB_CLIENT_ID` and repeats the Android Google cases (new user, returning login,
+cancel, network failure, logout, second device) and the email regression; then the merge decision, and
+`feature/auth-google-ios` (`1e6a350`) is adapted to this adapter.
 **Task 02A.1 (2026-11-28, closed):** Google sign-in for Android is LOCAL_TESTED, HOSTED_VERIFIED and DEVICE_VERIFIED
 (owner, Samsung) on `feature/auth-google-signin`. It is **not** PRODUCTION_READY: Google-only accounts cannot delete
 themselves (mandatory release blocker), and two Google test accounts now exist in production.

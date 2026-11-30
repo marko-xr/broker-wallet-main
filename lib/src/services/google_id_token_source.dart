@@ -1,15 +1,24 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:broker_wallet/src/config/supabase_config.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
-/// The tokens Google issued for one sign-in. They are handed to Supabase Auth
-/// once and never stored or logged.
+/// What Google issued for one sign-in. It is handed to Supabase Auth once and
+/// never stored or logged.
 class GoogleIdTokens {
-  const GoogleIdTokens({required this.idToken, this.accessToken});
+  const GoogleIdTokens({required this.idToken, required this.nonce});
 
   final String idToken;
-  final String? accessToken;
+
+  /// The raw nonce. [idToken] carries its SHA-256 in its `nonce` claim, and
+  /// Supabase Auth accepts the token only together with this value.
+  final String nonce;
+
+  @override
+  String toString() => 'GoogleIdTokens(redacted)';
 }
 
 /// Why Google gave the app no ID token.
@@ -17,11 +26,9 @@ enum GoogleTokenFailure {
   /// This build or platform has no Google sign-in configuration.
   notConfigured,
 
-  /// Google could not be reached.
-  network,
-
-  /// Anything else: a refused or misconfigured client (Android
-  /// `DEVELOPER_ERROR`, a missing SHA-1), an account problem, or no ID token.
+  /// Anything else: a refused or misconfigured client, no Google account, no
+  /// connection to Google, an interrupted sheet, or a token without this
+  /// process's nonce. google_sign_in 7.x reports no separate network code.
   failed,
 }
 
@@ -48,15 +55,68 @@ abstract class GoogleIdTokenSource {
   Future<GoogleIdTokens?> obtain();
 }
 
-/// [GoogleIdTokenSource] on the `google_sign_in` plugin (6.x).
+/// The ID-token nonce of this app process.
+///
+/// google_sign_in 7.x takes the nonce only in `GoogleSignIn.initialize`, which
+/// must run exactly once per process (a second call is undefined behaviour),
+/// so the nonce is not fresh per attempt: it is made when the first Google
+/// sign-in of the process starts, and every Google sign-in of that process
+/// uses it. A new process makes a new one. That reuse is safe for the check
+/// the nonce serves:
+///
+/// - Supabase Auth keeps no record of nonces. It accepts a token when the
+///   SHA-256 (lowercase hex) of the raw nonce sent with it equals the token's
+///   `nonce` claim, so a fresh nonce per attempt would not block a replay
+///   there either. What it proves is that the sender knows a secret that only
+///   this process holds, and that holds for every attempt alike.
+/// - The raw value is 32 bytes from a secure random source, kept only in
+///   memory, never stored or logged, and sent only to Supabase Auth, over
+///   HTTPS, with a token that carries its hash. Google receives the hash only.
+/// - A token is sent only when its `nonce` claim is this hash, so a token not
+///   requested by this process, or one without a nonce, never reaches
+///   Supabase.
+@immutable
+class GoogleSignInNonce {
+  GoogleSignInNonce._(this.raw) : hashed = hash(raw);
+
+  /// A new nonce from [Random.secure].
+  factory GoogleSignInNonce.generate() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    return GoogleSignInNonce._(base64Url.encode(bytes).replaceAll('=', ''));
+  }
+
+  /// Sent to Supabase Auth only.
+  final String raw;
+
+  /// Given to Google, which puts it in the ID token's `nonce` claim.
+  final String hashed;
+
+  /// The form Supabase Auth compares: SHA-256 of the UTF-8 bytes of [raw], in
+  /// lowercase hex.
+  static String hash(String raw) => sha256.convert(utf8.encode(raw)).toString();
+
+  @override
+  String toString() => 'GoogleSignInNonce(redacted)';
+}
+
+class _Initialization {
+  const _Initialization(this.serverClientId, this.nonce);
+
+  final String serverClientId;
+  final GoogleSignInNonce nonce;
+}
+
+/// [GoogleIdTokenSource] on the `google_sign_in` plugin (7.x, Credential
+/// Manager on Android).
 ///
 /// Android only for now. iOS needs its own client ID and URL scheme, and the
 /// web plugin does not return an ID token from a button of the app's own;
 /// both report "not configured" rather than starting a flow that cannot end.
 ///
-/// The plugin's own signed-in state is not kept: Supabase holds the session.
-/// It is cleared after every attempt, so the next sign-in shows the account
-/// picker again and a different Google account can be chosen.
+/// The plugin is initialized on the first Google sign-in, never at startup,
+/// so an unconfigured build never touches it. Its own signed-in state is not
+/// kept: Supabase holds the session. It is cleared after every attempt.
 class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
   PluginGoogleIdTokenSource({
     String? webClientId,
@@ -71,11 +131,14 @@ class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
   final bool _platformSupported;
   final GoogleSignIn? _googleSignInOverride;
 
-  // Created only when used, so an unconfigured build never touches the
-  // plugin. The default scopes (`openid`, email, profile) are all an ID token
-  // for Supabase needs.
-  late final GoogleSignIn _google =
-      _googleSignInOverride ?? GoogleSignIn(serverClientId: _webClientId);
+  GoogleSignIn get _google => _googleSignInOverride ?? GoogleSignIn.instance;
+
+  /// The one `initialize` of each plugin object. In the app that object is
+  /// always `GoogleSignIn.instance`, so this is once per process however many
+  /// sources exist; concurrent sign-ins share the same call. A failed
+  /// `initialize` is kept as failed and never repeated.
+  static final Expando<Future<_Initialization>> _initializations =
+      Expando<Future<_Initialization>>('google_sign_in initialize');
 
   @override
   bool get isConfigured => _platformSupported && _webClientId.isNotEmpty;
@@ -86,59 +149,86 @@ class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
       throw const GoogleTokenException(GoogleTokenFailure.notConfigured);
     }
     final google = _google;
+    final GoogleSignInNonce nonce;
     try {
-      // `signIn` silently reuses an account that is still signed in to the
-      // plugin, so a leftover one is cleared first: the user always chooses.
-      if (google.currentUser != null) await google.signOut();
-      final account = await google.signIn();
-      if (account == null) return null;
-      final authentication = await account.authentication;
-      final idToken = authentication.idToken;
-      if (idToken == null || idToken.isEmpty) {
+      nonce = await _initialized(google);
+    } catch (_) {
+      if (kDebugMode) debugPrint('[google-sign-in] initialize -> failed');
+      // Nothing else may be called on a plugin that did not initialize.
+      throw const GoogleTokenException(GoogleTokenFailure.failed);
+    }
+    try {
+      final account = await google.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null ||
+          idToken.isEmpty ||
+          nonceClaimOf(idToken) != nonce.hashed) {
+        if (kDebugMode) debugPrint('[google-sign-in] token rejected -> failed');
         throw const GoogleTokenException(GoogleTokenFailure.failed);
       }
-      return GoogleIdTokens(
-        idToken: idToken,
-        accessToken: authentication.accessToken,
-      );
+      return GoogleIdTokens(idToken: idToken, nonce: nonce.raw);
     } on GoogleTokenException {
       rethrow;
-    } on PlatformException catch (error) {
-      if (error.code == GoogleSignIn.kSignInCanceledError) return null;
-      final reason = classify(error);
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) return null;
       if (kDebugMode) {
-        // Codes only: never a token, an account or the raw message.
-        debugPrint('[google-sign-in] ${error.code} '
-            'status=${androidStatusOf(error) ?? '-'} -> ${reason.name}');
+        // The code only: never a token, an account or the description.
+        debugPrint('[google-sign-in] ${error.code.name} -> failed');
       }
-      throw GoogleTokenException(reason);
+      throw const GoogleTokenException(GoogleTokenFailure.failed);
     } catch (_) {
       throw const GoogleTokenException(GoogleTokenFailure.failed);
     } finally {
       try {
         await google.signOut();
       } catch (_) {
-        // Nothing depends on it: the plugin state only decides whether the
-        // next sign-in shows the picker, and the next attempt clears it too.
+        // Nothing depends on it: Supabase holds the session, and the next
+        // attempt clears it too.
       }
     }
   }
 
-  /// The plugin's error codes (cancel aside) as an outcome. The Android
-  /// plugin already reports Play services `NETWORK_ERROR` as `network_error`.
-  @visibleForTesting
-  static GoogleTokenFailure classify(PlatformException error) =>
-      error.code == GoogleSignIn.kNetworkError
-          ? GoogleTokenFailure.network
-          : GoogleTokenFailure.failed;
+  Future<GoogleSignInNonce> _initialized(GoogleSignIn google) async {
+    final initialization =
+        _initializations[google] ??= _initialize(google, _webClientId);
+    final done = await initialization;
+    // Another client ID cannot be applied to an initialized plugin.
+    if (done.serverClientId != _webClientId) {
+      throw StateError('google_sign_in is initialized for another client');
+    }
+    return done.nonce;
+  }
 
-  /// The Google Play services status in an Android failure
-  /// (`ApiException: 10` is `DEVELOPER_ERROR`: the package name or SHA-1 has
-  /// no OAuth client), or null.
+  static Future<_Initialization> _initialize(
+    GoogleSignIn google,
+    String serverClientId,
+  ) async {
+    final nonce = GoogleSignInNonce.generate();
+    // Android issues the ID token to the Web client ID (its audience in
+    // Supabase); `clientId` is not used on Android. The default scopes
+    // (`openid`, email, profile) are all an ID token for Supabase needs.
+    await google.initialize(
+      serverClientId: serverClientId,
+      nonce: nonce.hashed,
+    );
+    return _Initialization(serverClientId, nonce);
+  }
+
+  /// The `nonce` claim of an ID token, read without verifying the token
+  /// (Supabase Auth verifies it). Null when there is none or the token is not
+  /// a JWT.
   @visibleForTesting
-  static int? androidStatusOf(PlatformException error) {
-    final match =
-        RegExp(r'ApiException: (\d+)').firstMatch(error.message ?? '');
-    return match == null ? null : int.tryParse(match.group(1)!);
+  static String? nonceClaimOf(String idToken) {
+    final parts = idToken.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final nonce = claims is Map<String, dynamic> ? claims['nonce'] : null;
+      return nonce is String ? nonce : null;
+    } on FormatException {
+      return null;
+    }
   }
 }

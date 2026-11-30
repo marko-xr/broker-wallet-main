@@ -684,7 +684,8 @@ class SupabaseAuthRepository
   /// picks. The Login and Sign-up buttons both come here.
   ///
   /// Google only proves the Google account. Supabase Auth verifies the ID
-  /// token (signature, expiry, audience = the configured client IDs) and finds
+  /// token (signature, expiry, audience = the configured client IDs, and the
+  /// nonce: its SHA-256 must be the token's `nonce` claim) and finds
   /// or creates the user: the same Google account always returns the same
   /// user, and an existing account is joined by email only when Google
   /// reports that email as verified (Supabase's own linking, which first
@@ -708,10 +709,6 @@ class SupabaseAuthRepository
       throw switch (e.reason) {
         GoogleTokenFailure.notConfigured =>
           AuthFailure.providerUnavailable('Google'),
-        GoogleTokenFailure.network => const AuthFailure(
-            code: AuthFailureCode.network,
-            message: 'Google could not be reached.',
-          ),
         GoogleTokenFailure.failed => const AuthFailure(
             code: AuthFailureCode.unknown,
             message: 'Google did not complete the sign-in.',
@@ -732,10 +729,14 @@ class SupabaseAuthRepository
 
     final AuthResponse response;
     try {
+      // The raw nonce: Supabase Auth hashes it and requires the token's
+      // `nonce` claim to match. No access token: the ID token is the proof,
+      // and google_sign_in 7.x issues access tokens only through a separate
+      // authorization step that the sign-in does not need.
       response = await _client.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: tokens.idToken,
-        accessToken: tokens.accessToken,
+        nonce: tokens.nonce,
       );
     } catch (e) {
       throw AuthFailure.fromSupabaseGoogleSignIn(e);

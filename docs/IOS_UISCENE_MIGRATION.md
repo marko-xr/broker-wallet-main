@@ -8,7 +8,8 @@ Status: **implementation milestone closed.** LOCAL_TESTED on the Xcode 27.2 simu
 acceptance" below). **Not DEVICE_VERIFIED** as a whole: on a real iPhone (XS Max, iOS 18.7.9, Profile build of
 `f470c70` with Xcode 27.2; owner, 2026-11-30) only the Google sign-in cases with an existing Google account ran, all
 PASS (`docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance"); new-user sign-up is NOT VERIFIED, and the other device
-checks and APNs are NOT TESTED. One open bug, BUG-IOS-RECOVERY-COLDSTART-EXPIRED.
+checks and APNs are NOT TESTED. BUG-IOS-RECOVERY-COLDSTART-EXPIRED: root cause found (Dart startup order, not the
+UIScene change); fix on `fix/ios-recovery-coldstart-expired`, LOCAL_TESTED on Windows, Mac/iPhone validation open.
 
 ## Why
 
@@ -93,25 +94,91 @@ The owner ran `f95d5ca` on the Xcode 27.2 iOS simulator. This is simulator evide
 | Lifecycle (background / foreground) | PASS |
 | Google sign-in: sheet presentation and cancellation | PASS |
 | Scanner backup exclusion (`com.example.broker_wallet/backup_exclusion`) | PASS |
-| Password-recovery link, cold start, **expired** link | **FAIL**: open bug BUG-IOS-RECOVERY-COLDSTART-EXPIRED below |
+| Password-recovery link, cold start, **expired** link | **FAIL** on `f95d5ca`: BUG-IOS-RECOVERY-COLDSTART-EXPIRED below (cause found, fix awaiting Mac validation) |
 | Google sign-in completed with an account (needs the iOS client ID in Supabase "Client IDs") | NOT TESTED |
 | `brokerwallet://` links while the app is running, and a valid recovery link | NOT REPORTED |
 | Maps, camera, photo picker, share sheet, file picker | NOT REPORTED |
 | Real iPhone (any check above) | NOT TESTED in this run. Later, on a real iPhone XS Max (iOS 18.7.9, Profile build of `f470c70`), the Google sign-in cases passed with an existing Google account (owner, 2026-11-30; `docs/GOOGLE_SIGN_IN_IOS.md`, "iPhone acceptance") |
 | Push notifications / APNs (token, delivery, taps, `getInitialMessage`) | NOT TESTED: no APNs key (the Apple Developer organization membership is active, owner 2026-11-30) |
 
-## Open bug: BUG-IOS-RECOVERY-COLDSTART-EXPIRED
+## Bug: BUG-IOS-RECOVERY-COLDSTART-EXPIRED
+
+Status (2026-11-30, task 02): **root cause found from source; fixed in CODE and LOCAL_TESTED on Windows** on
+`fix/ios-recovery-coldstart-expired` (cut from `a65d849`). **Not DEVICE_VERIFIED**: the Mac and iPhone checks below
+are open, and nothing was run on a Mac or an iPhone.
 
 - **Seen:** Xcode 27.2 simulator, `f95d5ca`. Opening an **expired** password-recovery link
   (`brokerwallet://auth/reset-password`, see `docs/PROJECT_STATE.md`) while the app is not running (cold start)
-  fails.
-- **Not recorded yet:** the exact symptom and logs; whether the same link fails on `a9a3027` (before UIScene) or on
-  Android; whether a valid link or a running app behaves correctly.
-- **Cause:** UNKNOWN. It is not attributed to the UIScene change until that comparison is made.
-- **Leads, unverified:** the cold-start path is app_links `scene(_:willConnectTo:options:)` → initial link → the
-  Supabase deep-link observer. An expired link reaches the app as an `AuthException` that Supabase re-publishes as an
-  *error on `onAuthStateChange`*, not as a thrown exception (see the known trap in `CLAUDE.md`).
-- **Scope:** a separate task and branch. Nothing in this milestone changes it.
+  fails. The exact symptom and logs were never recorded; from the code the expected symptom is that the app starts
+  as if no link was opened (Welcome or Sign In, or Home when signed in), with no "This link no longer works" screen.
+- **Root cause (startup order in Dart, proven from source):**
+  1. The launching link reaches app_links natively and is stored as its initial link (iOS: the scene's
+     `willConnectToSession` options, which Flutter 3.47.2's `FlutterPluginSceneLifeCycleDelegate` forwards, or
+     replays, to plugins; app_links registers first and returns false, so the options reach it unchanged).
+  2. Supabase's deep-link observer sees it first but, by design, `supabaseShouldExchangeAuthCallback` declines every
+     error callback. So no `AuthException` is thrown and nothing is published on `onAuthStateChange`; the lead about
+     a stream error is ruled out.
+  3. The only route into the app for that link is `AuthCallbackCoordinator`. `SupabaseBootstrapService.initialize`
+     starts it inside `initializeAppServices()`, **before `runApp`**, and it reads `getInitialLink()` right there.
+     It published the classified error on a broadcast `StreamController`.
+  4. Its only consumer for this link, `PasswordRecoveryViewModel`, subscribes in its constructor, which runs only when
+     `runApp` builds the provider tree. A broadcast stream drops an event nobody listens to, so the link was lost;
+     the coordinator's de-duplication then discarded the second copy that the stream delivers.
+- **Not caused by UIScene:** the Dart sources are identical between `a9a3027` (before UIScene) and `a65d849` (only
+  `AppDelegate.swift` and `Info.plist` differ), and the ordering dates from `861e76c` / `50cf0a9` (2026-09-12/13).
+  By the code the same loss happens on Android and on iOS before UIScene. The 2026-09-13 Android acceptance recorded
+  a valid link at cold start and reused/invalid links, not an expired link at cold start (source reading of the
+  record; not re-tested).
+- **Fix (`lib/src/services/auth_callback_coordinator.dart`):** a callback at the password-recovery address that
+  arrives while nobody listens is held (at most one) and handed to the first listener, once. Ownership is the
+  address alone, as everywhere else in recovery (no clock, no parameter). Every other callback that arrives with
+  nobody listening is still dropped, so Email Change cannot see a stale error. While a listener exists nothing is
+  held, so the warm path is unchanged. Supabase still owns every session-bearing link (valid recovery included); no
+  session, Supabase setting, route, screen or string changed. The test seam `forTesting` gained an `initialLink`.
+- **Tests (Windows, fakes only):** 9 new tests in `test/auth/password_recovery_test.dart`, group "Cold start from a
+  recovery link" (expired link signed out and signed in, link arriving on the stream first, OS duplicate claimed
+  once, first listener only, general-address callbacks still not held, valid link stays with Supabase, launch
+  without a link, live delivery after start). One focused run: `password_recovery_test.dart` 49,
+  `email_change_callback_test.dart` 22, `password_ui_test.dart` 12, **83/83 pass**; `flutter analyze` of the two
+  changed files: no issues.
+- **Behaviour kept as before, for the owner to know:** on the dead-link screen "Back to sign in" ends the recovery,
+  which signs out any local session. A user who was signed in and opens an expired recovery link therefore lands on
+  Sign In, signed out. That was already the warm-path behaviour; this fix only makes the cold start reach it.
+
+### Mac / iOS validation of the fix (owner)
+
+Build `fix/ios-recovery-coldstart-expired` at its fix commit with Xcode 27.2 (`flutter pub get` only; no dependency
+changed). On the iPhone use a **Profile** build, as for the Google acceptance: an iOS debug build cannot be cold
+started by a link without Flutter tooling attached. "Cold start" means the app was swiped away from the app
+switcher first. Expected dead-link screen: "This link no longer works", "Send a new link", "Back to sign in"
+(Arabic: "هذا الرابط لم يعد صالحًا", "إرسال رابط جديد", "العودة إلى تسجيل الدخول").
+
+Simulator:
+
+1. Signed out, cold start with the error redirect opened directly (no Supabase involved):
+   `xcrun simctl openurl booted "brokerwallet://auth/reset-password?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired"`.
+   Expect the dead-link screen after the splash and no crash; report any Welcome or Home frame seen before it. Then
+   "Back to sign in" → Sign In.
+2. The same with the parameters in the fragment (`brokerwallet://auth/reset-password#error=access_denied&error_code=otp_expired`).
+3. Signed in, cold start with the link of step 1: the dead-link screen, not Home. "Send a new link" opens the reset
+   request; "Back to sign in" lands on Sign In (signed out, see above).
+4. Warm: app open, then backgrounded; open the link of step 1 each time. The dead-link screen each time.
+5. A general-address error, cold start: `xcrun simctl openurl booted "brokerwallet://auth/callback?error=access_denied&error_code=otp_expired"`.
+   Expect the normal start with no dead-link screen (unchanged; it belongs to Email Change).
+6. Plain launch from the icon: normal Welcome/Sign In or Home; email login works.
+
+Real iPhone XS Max (Profile build):
+
+7. Forgot Password, then tap the link from the email once and complete or cancel; then swipe the app away and tap
+   the **same** link again (a used link returns the same expired error), or wait out the link lifetime. Expect the
+   dead-link screen. Repeat in Arabic.
+8. A **new** reset email, link tapped with the app swiped away: the new-password form, a valid password completes
+   and lands on Sign In; the new password signs in (valid-link regression).
+9. Plain launch, email login and logout, and the Google sign-in with the existing account if the build has
+   `GOOGLE_SIGN_IN_IOS=true` (regression).
+
+Optional, to record the original symptom that was never captured: step 1 on a build of `a65d849`. Report the result
+of each step; the bug closes only on the owner's device result.
 
 ## Mac verification still open (owner)
 

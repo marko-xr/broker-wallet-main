@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-11-30 (task 02A.2 iPhone acceptance: the owner's real iPhone XS Max Google acceptance with an existing account and the active Apple Developer membership, recorded and corrected on `docs/02a2-iphone-acceptance` (cut from `f470c70`) and merged locally into the development baseline; documentation only). This page is the one source of truth for **current status**. Keep it
+Updated 2026-11-30 (task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED: root cause found and fixed in code on `fix/ios-recovery-coldstart-expired`, cut from `a65d849`; LOCAL_TESTED on Windows, Mac/iPhone validation open). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -22,19 +22,21 @@ Never promote a status without the evidence named in this page or in a linked do
 
 ## Git map (read 2026-11-30; remote tips read with `git ls-remote`, no fetch)
 
-- **Task 02A.2 iPhone acceptance documentation (origin has the branch at `73683b9`; the correction commit after it
-  is local):** `docs/02a2-iphone-acceptance`, cut from the development baseline `f470c70`: `73683b9` records the
+- **Task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED (local, not pushed):** `fix/ios-recovery-coldstart-expired`, cut
+  from the development baseline `a65d849`: the recovery cold-start fix, its tests and these documents. Not merged.
+- **Task 02A.2 iPhone acceptance documentation (origin has the branch at `73683b9`; the correction commit `539ddad`
+  is on origin through the development baseline):** `docs/02a2-iphone-acceptance`, cut from the development baseline `f470c70`: `73683b9` records the
   owner's real-iPhone Google acceptance and the Apple Developer membership status, and the next commit corrects it
   (an existing Google account; new-user sign-up NOT VERIFIED; Profile build of `f470c70`, Xcode 27.2, iOS 18.7.9).
-  Documents only. Merged into the development baseline below (local merge commit, not pushed).
-- **Development baseline (local tip; origin has it at `f470c70`):** the tip of
+  Documents only. Merged into the development baseline below (merge `a65d849`).
+- **Development baseline (`a65d849`, on origin):** the tip of
   `integration/broker-wallet-development`. Merge `6d2fcf4` = `chore/task01-final-handoff` `f01bcc9` +
   `feature/auth-google-signin` (`cadd04f` code, `1e41c2c` device-acceptance docs), docs `2621654`, then merge
   `0e67110` = `2621654` + `chore/android-agp-8.13.2` `f1c8973` (AGP 8.13.2), docs `5eb1c90`, then merge `199b8dc` =
   `5eb1c90` + `feature/auth-google7-secure-nonce` `7130080` (task 02A, `google_sign_in` 7.2.0), docs `834fdd7`, then
   merge `e42e6d1` = `834fdd7` + `fix/ios-uiscene-xcode27` `a250f05` (task 02A.2 iOS on 7.x and the iOS UIScene
-  change), then the documentation commit `f470c70`, then a merge of `docs/02a2-iphone-acceptance` (documents only;
-  local). All merges had no conflicts; the trees of `0e67110`, `199b8dc` and `e42e6d1`
+  change), then the documentation commit `f470c70`, then merge `a65d849` of `docs/02a2-iphone-acceptance` (documents
+  only). All merges had no conflicts; the trees of `0e67110`, `199b8dc` and `e42e6d1`
   equal those of `f1c8973`, `7130080` and `a250f05`, the tested trees, and each documentation commit on a merge
   changes only documents. Cut each new task branch from this tip and merge accepted tasks back into it; `main` is not
   involved.
@@ -194,7 +196,8 @@ R1–R8A, offline-first performance work (`docs/PERFORMANCE_OFFLINE_FIRST_MASTER
 
 ## NOW / NEXT
 
-**NOW:** task 01 is handed off (`docs/TASK_01_FINAL_HANDOFF.md`). The baseline `chore/task01-final-handoff` is
+The current NOW and NEXT are the last two paragraphs of this section.
+**Task 01 (handed off):** task 01 is handed off (`docs/TASK_01_FINAL_HANDOFF.md`). The baseline `chore/task01-final-handoff` is
 LOCAL_TESTED, including a debug-signed Android release APK; it is **not** PRODUCTION_READY. Two external files (a
 plaintext passphrase note and the unencrypted 01B repository snapshot) await the owner's confirmation and deletion
 approval.
@@ -248,19 +251,26 @@ Google URL callbacks, `brokerwallet://` links and notifications were reviewed ag
 plugin sources. **Implementation milestone closed.** LOCAL_TESTED on the Xcode 27.2 simulator (owner, `f95d5ca`):
 build, UIScene startup, lifecycle, Google sheet presentation and cancel, and Scanner backup exclusion PASS. **Not
 DEVICE_VERIFIED:** on a real iPhone only the Google cases ran (above); the other device checks and APNs NOT TESTED.
-**Open bug
-BUG-IOS-RECOVERY-COLDSTART-EXPIRED:** a cold start from an expired password-recovery link fails on the simulator; cause
-UNKNOWN, not yet compared with `a9a3027`; a separate task. Details: `docs/IOS_UISCENE_MIGRATION.md`.
+**Task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED (2026-11-30, CODE + LOCAL_TESTED, not merged):** a cold start from an
+expired password-recovery link failed on the simulator. Root cause, from source: the link's only route into the app,
+`AuthCallbackCoordinator`, is started and reads the launching link before `runApp`, while its consumer
+`PasswordRecoveryViewModel` subscribes only when `runApp` builds the providers, so the broadcast event was dropped
+(Supabase declines error links by design). Not caused by UIScene: the Dart sources equal `a9a3027`'s; by the code
+Android loses it too. Fix on `fix/ios-recovery-coldstart-expired`: a recovery-address callback that arrives with no
+listener is held for the first one. Windows: 83/83 focused tests (9 new), scoped analyze clean. **Not
+DEVICE_VERIFIED**: Mac simulator and iPhone steps in `docs/IOS_UISCENE_MIGRATION.md`, "Bug:
+BUG-IOS-RECOVERY-COLDSTART-EXPIRED".
 **Open iOS items after the integration (2026-11-30; `docs/GOOGLE_SIGN_IN_IOS.md`, "Open items after the integration"):**
-**BUG-IOS-RECOVERY-COLDSTART-EXPIRED** (above, cause UNKNOWN); **FU-02A2-IPHONE-ACCEPTANCE**, existing-account Google
+**BUG-IOS-RECOVERY-COLDSTART-EXPIRED** (above, fixed in code, Mac/iPhone validation open); **FU-02A2-IPHONE-ACCEPTANCE**, existing-account Google
 cases done on the iPhone XS Max (above), still open on a real iPhone: new-user sign-up (creates a production account:
 owner approval, then an approved read-only integrity check), the UIScene device checks other than Google and APNs;
 **FU-02A-NONCE-PER-PROCESS**, the security review of one nonce per app process, now for Android and iOS (iOS not
 re-assessed), an owner decision before any release.
-**NEXT:** the owner reviews the local integration (the merge of `docs/02a2-iphone-acceptance` into
-`integration/broker-wallet-development`) and pushes `integration/broker-wallet-development` and
-`docs/02a2-iphone-acceptance` when satisfied. Then, each as its own task on a branch from that tip:
-BUG-IOS-RECOVERY-COLDSTART-EXPIRED, which starts by recording the symptom and logs and comparing `a9a3027`; the APNs
+**NOW:** the owner builds `fix/ios-recovery-coldstart-expired` on the Mac (Xcode 27.2) and runs the simulator and
+iPhone steps of `docs/IOS_UISCENE_MIGRATION.md`, "Mac / iOS validation of the fix".
+**NEXT:** when they pass, the owner approves merging `fix/ios-recovery-coldstart-expired` into
+`integration/broker-wallet-development` and pushes it; an expired link at cold start on the Samsung is a one-step
+Android check of the same Dart path. Then, each as its own task on a branch from that tip: the APNs
 steps of `docs/NOTIFICATIONS_PRODUCTION_PLAN.md` ("iOS / APNs checklist"), no longer blocked on the Apple membership,
 and the remaining UIScene device checks on the iPhone; iOS new-user sign-up once the owner approves creating that
 production account. The owner decides FU-02A-NONCE-PER-PROCESS and whether iOS builds turn `GOOGLE_SIGN_IN_IOS` on

@@ -168,20 +168,49 @@ AuthCallbackEvent describeAuthCallback(Uri uri) {
 ///
 /// It subscribes to `AppLinks()`, which is itself a singleton with one shared
 /// broadcast stream, so no second native listener is registered.
+///
+/// ## Cold start
+///
+/// [start] runs during `SupabaseBootstrapService.initialize`, before `runApp`,
+/// and reads the link the app was launched with right there. Its consumers are
+/// view models that only exist once `runApp` has built the provider tree, and
+/// a broadcast stream drops an event nobody is listening to. So a callback at
+/// the password-recovery address that arrives while nobody listens is held and
+/// handed to the first listener (BUG-IOS-RECOVERY-COLDSTART-EXPIRED: an
+/// expired recovery link that launched the app was silently lost, because
+/// Supabase declines it by design and this was its only route into the app).
+///
+/// Only that address is held. It is decided by the address alone, like every
+/// other recovery ownership decision, with no clock and no parameter, and the
+/// only other consumer, Email Change, ignores callbacks at that address. Any
+/// other callback that arrives with nobody listening is still dropped, exactly
+/// as before. While a listener exists, nothing is held at all.
 class AuthCallbackCoordinator {
-  AuthCallbackCoordinator._() : _testLinks = null;
+  AuthCallbackCoordinator._()
+      : _testLinks = null,
+        _testInitialLink = null;
 
   /// Test seam: drives the coordinator from a plain stream instead of the
-  /// platform channel.
+  /// platform channel. [initialLink] stands in for the link the app was
+  /// launched with; without it no initial link is read.
   @visibleForTesting
-  AuthCallbackCoordinator.forTesting(Stream<Uri> links) : _testLinks = links;
+  AuthCallbackCoordinator.forTesting(
+    Stream<Uri> links, {
+    Future<Uri?> Function()? initialLink,
+  })  : _testLinks = links,
+        _testInitialLink = initialLink;
 
   static final AuthCallbackCoordinator instance = AuthCallbackCoordinator._();
 
   final Stream<Uri>? _testLinks;
+  final Future<Uri?> Function()? _testInitialLink;
 
-  final StreamController<AuthCallbackEvent> _events =
-      StreamController<AuthCallbackEvent>.broadcast();
+  late final StreamController<AuthCallbackEvent> _events =
+      StreamController<AuthCallbackEvent>.broadcast(onListen: _releaseHeld);
+
+  /// A password-recovery callback that arrived while nobody was listening.
+  /// At most one: a launch carries one link, and a later one replaces it.
+  AuthCallbackEvent? _heldRecovery;
 
   StreamSubscription<Uri>? _subscription;
   bool _started = false;
@@ -204,13 +233,16 @@ class AuthCallbackCoordinator {
       onError: (Object _, StackTrace __) {},
     );
 
-    if (_testLinks != null) return;
+    final readInitialLink =
+        _testLinks == null ? AppLinks().getInitialLink : _testInitialLink;
+    if (readInitialLink == null) return;
 
-    // On Android the launching intent is replayed on `uriLinkStream`, but a
-    // cold start can deliver it before this subscription exists. Reading the
-    // initial link once closes that window; `_handle` de-duplicates the overlap.
+    // The launching link is replayed on `uriLinkStream` (Android intent; iOS
+    // scene connection or open-URL), but a cold start can deliver it before
+    // this subscription exists. Reading the initial link once closes that
+    // window; `_handle` de-duplicates the overlap.
     try {
-      final initial = await AppLinks().getInitialLink();
+      final initial = await readInitialLink();
       if (initial != null) _handle(initial);
     } catch (_) {
       // The platform channel may be unavailable; there is nothing to recover.
@@ -227,7 +259,25 @@ class AuthCallbackCoordinator {
     if (fingerprint == _lastHandled) return;
     _lastHandled = fingerprint;
 
-    if (!_events.isClosed) _events.add(describeAuthCallback(uri));
+    if (_events.isClosed) return;
+    final event = describeAuthCallback(uri);
+    if (_events.hasListener) {
+      _events.add(event);
+    } else if (event.isPasswordRecovery) {
+      // Cold start: the recovery view model is not built yet (class docs).
+      _heldRecovery = event;
+    }
+  }
+
+  /// Hands a held recovery callback to the first listener, once.
+  ///
+  /// The listener is already registered when the controller calls this, so the
+  /// event reaches it, asynchronously, like any live callback.
+  void _releaseHeld() {
+    final held = _heldRecovery;
+    if (held == null) return;
+    _heldRecovery = null;
+    _events.add(held);
   }
 
   /// Releases the subscription. Production never calls this — the coordinator is
@@ -238,6 +288,7 @@ class AuthCallbackCoordinator {
     _subscription = null;
     _started = false;
     _lastHandled = null;
+    _heldRecovery = null;
     await _events.close();
   }
 }

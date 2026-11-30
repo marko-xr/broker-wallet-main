@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-11-30 (task 02A.3 closed: Google sign-in on Flutter Web, OWNER-VERIFIED in a real browser for the tested scenarios, merged locally into `integration/broker-wallet-development`). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-01 (task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default, merged locally into `integration/broker-wallet-development`; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -20,22 +20,28 @@ Documentation map: `docs/README.md`.
 
 Never promote a status without the evidence named in this page or in a linked document.
 
-## Git map (read 2026-11-30; remote tips read with `git ls-remote`, no fetch)
+## Git map (read 2026-12-01; remote tips read with `git ls-remote`, no fetch)
 
-- **Task 02A.3, Google sign-in on Flutter Web (origin has the branch at `6d952d0`; the closeout commit is local):**
+- **Task 02B, Sign in with Apple on iOS (origin has the branch at `25fe49e`; the closeout commit is local):**
+  `feature/auth-apple-signin`, cut from the development baseline `dfba555`: `25fe49e` (the code, its tests and
+  `docs/APPLE_SIGN_IN_IOS.md`), then a closeout documentation commit (the owner's Mac and iPhone acceptance record).
+  Merged into the development baseline below (local merge commit, not pushed).
+- **Task 02A.3, Google sign-in on Flutter Web (origin has the branch at `6d952d0`; the closeout commit `4fba107` is on
+  origin through the development baseline):**
   `feature/auth-google-web`, cut from the development baseline `6b34bf3`: `6d952d0` (the code, its tests and
   `docs/GOOGLE_SIGN_IN_WEB.md`), then a closeout commit (browser acceptance record, the corrected phone-track provider
-  guard). Merged into the development baseline below (local merge commit, not pushed).
-- **Task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED (origin has the branch at `d2baa7b`):**
+  guard). Merged into the development baseline below (merge `dfba555`).
+- **Task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED (origin has the branch at `d2baa7b`; the documentation commit
+  `6931a2f` is on origin through the development baseline):**
   `fix/ios-recovery-coldstart-expired`, cut from the development baseline `a65d849`: `d2baa7b` (the recovery
-  cold-start fix, its tests and documents), then a documentation commit that records the owner's acceptance (local).
-  Merged into the development baseline below (local merge commit, not pushed).
+  cold-start fix, its tests and documents), then a documentation commit that records the owner's acceptance.
+  Merged into the development baseline below (merge `6b34bf3`).
 - **Task 02A.2 iPhone acceptance documentation (origin has the branch at `73683b9`; the correction commit `539ddad`
   is on origin through the development baseline):** `docs/02a2-iphone-acceptance`, cut from the development baseline `f470c70`: `73683b9` records the
   owner's real-iPhone Google acceptance and the Apple Developer membership status, and the next commit corrects it
   (an existing Google account; new-user sign-up NOT VERIFIED; Profile build of `f470c70`, Xcode 27.2, iOS 18.7.9).
   Documents only. Merged into the development baseline below (merge `a65d849`).
-- **Development baseline (origin at `6b34bf3`; the task 02A.3 merge on top of it is local, not pushed):** the tip of
+- **Development baseline (origin at `dfba555`; the task 02B merge on top of it is local, not pushed):** the tip of
   `integration/broker-wallet-development`. Merge `6d2fcf4` = `chore/task01-final-handoff` `f01bcc9` +
   `feature/auth-google-signin` (`cadd04f` code, `1e41c2c` device-acceptance docs), docs `2621654`, then merge
   `0e67110` = `2621654` + `chore/android-agp-8.13.2` `f1c8973` (AGP 8.13.2), docs `5eb1c90`, then merge `199b8dc` =
@@ -43,8 +49,10 @@ Never promote a status without the evidence named in this page or in a linked do
   merge `e42e6d1` = `834fdd7` + `fix/ios-uiscene-xcode27` `a250f05` (task 02A.2 iOS on 7.x and the iOS UIScene
   change), then the documentation commit `f470c70`, then merge `a65d849` of `docs/02a2-iphone-acceptance` (documents
   only), then the merge `6b34bf3` of `fix/ios-recovery-coldstart-expired` (task 02; `a65d849` is an ancestor of that
-  branch, so the merge tree equals the branch tip's), then the merge of `feature/auth-google-web` (task 02A.3;
-  `6b34bf3` is an ancestor of that branch, so the merge tree equals the branch tip's). All merges had no conflicts; the trees of `0e67110`, `199b8dc` and
+  branch, so the merge tree equals the branch tip's), then the merge `dfba555` of `feature/auth-google-web` (task 02A.3;
+  `6b34bf3` is an ancestor of that branch, so the merge tree equals the branch tip's), then the merge of
+  `feature/auth-apple-signin` (task 02B; `dfba555` is an ancestor of that branch, so the merge tree equals the branch
+  tip's). All merges had no conflicts; the trees of `0e67110`, `199b8dc` and
   `e42e6d1` equal those of `f1c8973`, `7130080` and `a250f05`, the tested trees, and each documentation commit on a
   merge changes only documents. Cut each new task branch from this tip and merge accepted tasks back into it; `main` is not
   involved.
@@ -120,7 +128,7 @@ Never promote a status without the evidence named in this page or in a linked do
 | Google sign-in / sign-up, Android (task 02A.1) | `feature/auth-google-signin` (`cadd04f`) | Yes (26 Google tests; 204 with related auth files, 2026-11-28) | Yes: owner set up the Google clients (debug SHA-1 only, OAuth app in Testing) and the Supabase Google provider; read-only integrity check after the device test: 2 Google test accounts, one user, profile and identity each, no duplicates or linking | Yes (owner, Samsung, 2026-11-28): new user, Sign-up screen, logout, returning login, cancel, network failure, restart, Arabic/English, second device, email/password regression | **Release blocker: Google-only accounts cannot use Delete Account** (Worker refuses, fail-closed). Off unless built with `GOOGLE_WEB_CLIENT_ID`; the web has its own path (Web row below). `docs/GOOGLE_SIGN_IN_ANDROID.md` |
 | Google sign-in / sign-up, iOS (task 02A.2) | Development baseline (merge `e42e6d1`; code from `feature/auth-google-ios-v7`: `google_sign_in` 7.2.0, `google_sign_in_ios` 6.4.0, same nonce design as Android) | Yes: Windows focused auth tests 211/211 (`a9a3027`, `docs/GOOGLE_SIGN_IN_IOS.md`); Xcode 27.2 simulator build and Google sheet presentation and cancel PASS (owner, `f95d5ca`, `docs/IOS_UISCENE_MIGRATION.md`) | Owner-applied, not read back by an agent: the iOS OAuth client (configured in `ios/Flutter/GoogleSignIn.xcconfig`, resolved for Debug, Release and Profile) was added to Supabase Google "Client IDs" before the iPhone test (owner, 2026-11-30). "Skip nonce check" stays OFF (owner policy). The iPhone test created no account (existing Google account) | **Yes, tested scenarios only** (owner, real iPhone XS Max, iOS 18.7.9, Profile build of `f470c70` with Xcode 27.2, 2026-11-30), with an existing Google account: returning sign-in, cancel, Sign-up button, logout, restart with the session kept, second device, Arabic/English, email/password regression. **New-user sign-up NOT VERIFIED** | Off unless built with `GOOGLE_SIGN_IN_IOS=true`; the repository leaves it unset, and turning it on for iOS builds is the owner's decision. Release also needs Sign in with Apple (4.8), the nonce security decision (FU-02A-NONCE-PER-PROCESS) and the deletion blocker above. `docs/GOOGLE_SIGN_IN_IOS.md` |
 | Google sign-in / sign-up, Web (task 02A.3) | Development baseline (merge of `feature/auth-google-web`: Supabase OAuth with PKCE, return address `/auth/google-callback`, explicit code exchange, same Single Active Device claim) | Yes (Windows, 2026-11-30): scoped analyze clean; `test/auth` and the web start-route test 779 passed, 1 failed (a pre-existing phone-track guard, corrected in the closeout commit: 1/1 PASS); 33/33 new web tests | Owner-configured for the local origin (2026-11-30): the Supabase callback added to the existing Google Web client's redirect URIs, `http://localhost:5000/auth/google-callback` in Supabase Redirect URLs; the Web client secret proven by the successful sign-ins. **Production web host not configured** | **OWNER-VERIFIED in a real browser, tested scenarios only** (owner, Chrome, `localhost:5000`, release build, existing Google account, 2026-11-30): sign-in, Sign-up with the existing account, Single Active Device both ways (web signs mobile out, mobile signs web out); agent-observed in the built-in browser: callback processed exactly once, reload and new tab keep the session, logout, cancel back to the start screen, failure message in English and Arabic. New Google user on the web NOT VERIFIED | Off unless built with `GOOGLE_SIGN_IN_WEB=true`; the repository leaves it unset. **Not PRODUCTION_READY.** `docs/GOOGLE_SIGN_IN_WEB.md` |
-| Apple sign-in | None | – | – | – | Task 02B |
+| Sign in with Apple, iOS (task 02B) | Development baseline (merge of `feature/auth-apple-signin`: `sign_in_with_apple` 8.2.0, per-attempt nonce, Supabase ID-token sign-in, same Single Active Device claim) | Yes. Windows (2026-11-30): 43/43 new tests, 7/7 mutations caught; regression 1,345/1,345; scoped analyze clean. Owner's Mac: 132/132 tests; simulator build, unsigned Profile build and signed Profile build (team `XCQ42DUUP5`) PASS | Owner-applied, not read back by an agent: Supabase accepted Apple tokens for the bundle ID on the iPhone (the provider and its Client IDs are in effect); the signed build carries the App ID capability. Owner-reported read-only integrity check: 5 users, 5 profiles, 8 identities (one `apple`), no duplicate users or profiles | **Yes, tested scenarios only** (owner, real iPhone XS Max, iOS 18.7.9, signed Profile development build, recorded 2026-12-01): AP1 button on Login/Sign-up, AP2 native sheet and cancel, AP4 returning sign-in to the same account, AP5 cold restart keeps the session, AP6 logout, AP9 Apple identity linked to an existing Email/Google account, Single Active Device Apple iPhone ↔ Google Android both ways. **NOT VERIFIED:** AP3 new Apple user, AP10 Hide My Email, AP7 same-provider, AP8, AP11, AP12 | Off unless built with `APPLE_SIGN_IN_IOS=true`; the repository leaves it unset. The signed build is for development testing, not an App Store or TestFlight build. **Mandatory release blockers for task 02D:** Apple-only Delete Account and Apple token revocation (FU-02B-DELETION). **Not PRODUCTION_READY.** `docs/APPLE_SIGN_IN_IOS.md` |
 
 Since merge `199b8dc` (2026-11-30) the development baseline runs Android Google sign-in on `google_sign_in` 7.2.0 with
 an ID-token nonce (task 02A); the Google row above records the 6.x acceptance of task 02A.1. The 7.x status and its
@@ -173,8 +181,9 @@ them).
 - **Supabase** project `rbvcnvqpdqrhywcgxkne`, the only project (staging = production), Free plan, no managed backup,
   PITR off. Migration history ends at `20261121090000` (read-only check, 2026-11-26). 5 accounts; several already exceed
   the planned Free limits. Since then two old accounts were deleted around 2026-11-28; the owner explicitly confirmed
-  in chat on 2026-11-30 that the owner deleted them (which ones, and how, not recorded; not read back). The account
-  count was not re-read.
+  in chat on 2026-11-30 that the owner deleted them (which ones, and how, not recorded; not read back). After the
+  Apple iPhone acceptance the owner reported a read-only integrity check (2026-12-01): 5 users, 5 profiles,
+  8 identities (one `apple`), no duplicate users or profiles.
 - **Backup:** encrypted logical backup `20261126T194340Z` on the owner's drive `F:\BrokerWallet\ProductionBackups\`,
   verified by decryption, checksum and row counts. **No isolated full restore yet** (Task 01B: needs the owner's
   approval of a temporary recovery project). After any restore re-create the three `auth.users` triggers. Not in any
@@ -193,7 +202,8 @@ them).
   installed on any device. `docs/ANDROID_AGP_UPGRADE.md`. Merged into the development baseline (merge `0e67110`);
   the merged tree equals `f1c8973`'s, so this build evidence covers it and was not repeated.
 - **Store gates open:** Apple has no identified basis for the no-IAP iPhone model (UAE); Google Play UAE billing choice
-  for Tap; Sign in with Apple; export-compliance answer; R8; App Links; store privacy answers; release signing. The
+  for Tap; Sign in with Apple (DEVICE_VERIFIED for the tested scenarios but off by default; Apple-only deletion and
+  token revocation open, task 02D); export-compliance answer; R8; App Links; store privacy answers; release signing. The
   store-compliance hook scans the main checkout unless the command starts with a `cd` into a folder inside it; an
   iOS build of the integration tree is still blocked by its Apple-only `supabase/config.toml` finding (owner decision).
 
@@ -300,17 +310,35 @@ VERIFIED. **Not PRODUCTION_READY:** the production web host's return address is 
 this code, and it is off unless built with `GOOGLE_SIGN_IN_WEB=true`. Android and iOS are unchanged. Merged into
 `integration/broker-wallet-development` with an explicit merge commit (local, not pushed); `6b34bf3` is an ancestor of
 the branch, so the merge tree equals the branch tip's. Details: `docs/GOOGLE_SIGN_IN_WEB.md`.
-**NOW:** task 02A.3 is closed. The owner reviews the local `integration/broker-wallet-development` and
-`feature/auth-google-web` and pushes them with GitHub Desktop when ready; no agent pushes.
-**NEXT:** the owner names the next main task; by the authentication roadmap that is task 02B, Sign in with Apple (also
-required by App Store guideline 4.8 for the iOS Google sign-in), on a new branch cut from the integration tip. A web
-production release of Google sign-in needs its own step: the production return address in Supabase Redirect URLs, a
-deployed build with `GOOGLE_SIGN_IN_WEB=true`, and the browser checks on that host.
-Still open, each as its own task on a branch from that tip: the APNs steps of `docs/NOTIFICATIONS_PRODUCTION_PLAN.md`
-("iOS / APNs checklist"), no longer blocked on the Apple membership; the remaining UIScene device checks on the
-iPhone; iOS new-user sign-up once the owner approves creating that production account; FU-02-RECOVERY-NAVIGATION and
+**Task 02B, Sign in with Apple on iOS (2026-12-01, closed and integrated locally):** `feature/auth-apple-signin`
+(cut from `dfba555`): native Sign in with Apple with a per-attempt nonce, Supabase's ID-token sign-in and the same
+Single Active Device claim. LOCAL_TESTED on Windows (43/43 Apple tests, 1,345/1,345 focused regression) and on the
+owner's Mac (132/132); simulator, unsigned Profile and signed Profile builds PASS. **DEVICE_VERIFIED for the tested
+scenarios only** (owner, real iPhone XS Max, iOS 18.7.9, signed with the NMO Digital team `XCQ42DUUP5`): AP1, AP2,
+AP4, AP5, AP6, AP9 and Single Active Device between an Apple iPhone and a Google Android phone in both directions
+PASS; the owner's read-only integrity check shows 5 users, 5 profiles and 8 identities (one `apple`), no duplicates.
+**DEFERRED / NOT VERIFIED:** AP3 new Apple user, AP10 Hide My Email, and the other cases listed in
+`docs/APPLE_SIGN_IN_IOS.md` ("Mac and iPhone acceptance"). Off by default (`APPLE_SIGN_IN_IOS` unset); the signed
+build was a development test build, not an App Store or TestFlight build. **Mandatory release blockers, assigned to
+task 02D:** Apple-only Delete Account and Apple token revocation (FU-02B-DELETION), with the Google-only deletion.
+**Not PRODUCTION_READY.** Merged into `integration/broker-wallet-development` with an explicit merge commit (local,
+not pushed); `dfba555` is an ancestor of the branch, so the merge tree equals the branch tip's and no check was
+repeated.
+**NOW:** the owner reviews the local merge of task 02B on `integration/broker-wallet-development` and pushes it, with
+the closeout commit of `feature/auth-apple-signin`, when ready.
+**NEXT:** the owner names the next main task, on a new branch cut from the integration tip; nothing starts
+automatically. By the authentication roadmap the remaining tasks are 02C, Phone Authentication (needs a separate
+Supabase staging project and a real UAE SMS provider before any hosted step), and 02D, Authentication End-to-End,
+which carries the Apple-only and Google-only Delete Account and Apple token revocation. A web production release of
+Google sign-in needs its own step: the production return address in Supabase Redirect URLs, a deployed build with
+`GOOGLE_SIGN_IN_WEB=true`, and the browser checks on that host.
+Still open, each as its own task on a branch from that tip: the deferred Apple cases (AP3 and AP10 create production
+accounts and need the owner's approval first) and FU-02B-CREDENTIAL-STATE, FU-02B-MANUAL-LINKING,
+FU-02B-RELAY-EMAIL; the APNs steps of `docs/NOTIFICATIONS_PRODUCTION_PLAN.md` ("iOS / APNs checklist"), no longer
+blocked on the Apple membership; the remaining UIScene device checks on the iPhone; iOS Google new-user sign-up once
+the owner approves creating that production account; FU-02-RECOVERY-NAVIGATION and
 FU-02-RECOVERY-REPEATED-LINK; the one-step Android check of an expired link at cold start on the Samsung. The owner
 decides FU-02A-NONCE-PER-PROCESS and whether iOS builds turn `GOOGLE_SIGN_IN_IOS` on (owner action 5 in
-`docs/GOOGLE_SIGN_IN_IOS.md`). Web verification follows where it applies. Google-only account deletion needs its own
-design task before any release. Whether and when `main` is updated is the owner's decision; every hosted, store and
-payment step stays behind its own approval.
+`docs/GOOGLE_SIGN_IN_IOS.md`). Web verification follows where it applies. Google-only and Apple-only account deletion,
+with Apple token revocation, belong to task 02D and block any release. Whether and when `main` is updated is the
+owner's decision; every hosted, store and payment step stays behind its own approval.

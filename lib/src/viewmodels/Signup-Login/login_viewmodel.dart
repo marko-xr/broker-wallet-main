@@ -12,6 +12,8 @@ import 'package:broker_wallet/src/services/map_data_cache_service.dart';
 import 'package:broker_wallet/src/config/supabase_config.dart';
 import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/repositories/repository_provider.dart';
+import 'package:broker_wallet/src/services/apple_id_token_source.dart';
+import 'package:broker_wallet/src/viewmodels/Signup-Login/apple_sign_in_flow.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/google_sign_in_flow.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/phone_otp_viewmodel.dart';
@@ -21,12 +23,19 @@ import 'package:broker_wallet/src/views/Widgets/password_reset_request_sheet.dar
 enum LoginMethod { phone, email }
 
 class SignInViewModel extends ChangeNotifier {
-  /// [phoneAuthEnabled] overrides the build switch for tests only; the app
-  /// always uses [phoneSignInSupported].
-  SignInViewModel({bool? phoneAuthEnabled})
-      : _phoneAuthEnabled = phoneAuthEnabled ?? phoneSignInSupported;
+  /// [phoneAuthEnabled] and [appleSignInAvailable] override the build
+  /// switches for tests only; the app always uses [phoneSignInSupported] and
+  /// [appleSignInOfferedOnThisBuild].
+  SignInViewModel({bool? phoneAuthEnabled, bool? appleSignInAvailable})
+      : _phoneAuthEnabled = phoneAuthEnabled ?? phoneSignInSupported,
+        isAppleSignInAvailable =
+            appleSignInAvailable ?? appleSignInOfferedOnThisBuild;
 
   final bool _phoneAuthEnabled;
+
+  /// Whether the screen offers "Continue with Apple": an iOS build with Sign
+  /// in with Apple on. Other platforms show no Apple button.
+  final bool isAppleSignInAvailable;
 
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
@@ -34,6 +43,7 @@ class SignInViewModel extends ChangeNotifier {
 
   bool _isLoading = false;
   bool _googleInProgress = false;
+  bool _appleInProgress = false;
   bool _showPassword = false;
   bool _disposed = false;
   String? _emailError;
@@ -63,6 +73,10 @@ class SignInViewModel extends ChangeNotifier {
   /// True while "Continue with Google" runs: the account picker, Supabase
   /// Auth and the device check.
   bool get isGoogleSignInInProgress => _googleInProgress;
+
+  /// True while "Continue with Apple" runs: Apple's sheet, Supabase Auth and
+  /// the device check.
+  bool get isAppleSignInInProgress => _appleInProgress;
   bool get showPassword => _showPassword;
   /// A localization key; the screen translates it.
   String? get emailError => _emailError;
@@ -182,7 +196,7 @@ class SignInViewModel extends ChangeNotifier {
       if (!_disposed) notifyListeners();
       return;
     }
-    if (_isLoading || _googleInProgress) return;
+    if (_isLoading || _googleInProgress || _appleInProgress) return;
 
     final String phone;
     try {
@@ -226,7 +240,7 @@ class SignInViewModel extends ChangeNotifier {
   }
 
   Future<void> signIn(BuildContext context) async {
-    if (_googleInProgress) return;
+    if (_googleInProgress || _appleInProgress) return;
     if (!_validateEmailForm()) return;
 
     _isLoading = true;
@@ -315,7 +329,7 @@ class SignInViewModel extends ChangeNotifier {
   /// "Continue with Google". One sign-in at a time: it does nothing while an
   /// email or phone request is running, and those do nothing while it runs.
   Future<void> signInWithGoogle(BuildContext context) async {
-    if (_isLoading || _googleInProgress) return;
+    if (_isLoading || _googleInProgress || _appleInProgress) return;
     final authVM = context.read<AuthViewModel>();
     _googleInProgress = true;
     if (!_disposed) notifyListeners();
@@ -328,6 +342,30 @@ class SignInViewModel extends ChangeNotifier {
     }
     if (!context.mounted) return;
     GoogleSignInFlow.apply(
+      context,
+      result,
+      showError: (message) => _showToast(message, Colors.red),
+    );
+  }
+
+  /// "Continue with Apple" (iOS). One sign-in at a time, like Google: it does
+  /// nothing while an email, phone or Google request is running, and those do
+  /// nothing while it runs.
+  Future<void> signInWithApple(BuildContext context) async {
+    if (!isAppleSignInAvailable) return;
+    if (_isLoading || _googleInProgress || _appleInProgress) return;
+    final authVM = context.read<AuthViewModel>();
+    _appleInProgress = true;
+    if (!_disposed) notifyListeners();
+
+    final result = await AppleSignInFlow.run(authVM);
+
+    if (!_disposed) {
+      _appleInProgress = false;
+      notifyListeners();
+    }
+    if (!context.mounted) return;
+    AppleSignInFlow.apply(
       context,
       result,
       showError: (message) => _showToast(message, Colors.red),

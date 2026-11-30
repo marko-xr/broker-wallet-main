@@ -623,6 +623,36 @@ class AuthViewModel extends ChangeNotifier implements AccountDeletionSession {
     }
   }
 
+  /// Whether this build offers "Continue with Apple" (an iOS build with Sign
+  /// in with Apple on).
+  bool get isAppleSignInAvailable =>
+      appleSignInOf(_authRepository)?.isAppleSignInAvailable ?? false;
+
+  /// "Continue with Apple": Apple's sheet, Supabase Auth and the device
+  /// check, as one sign-in operation. Throws [AuthFailure]; closing the sheet
+  /// is [AuthFailureCode.cancelled].
+  Future<UserModel?> signInWithApple() async {
+    final apple = appleSignInOf(_authRepository);
+    if (apple == null || !apple.isAppleSignInAvailable) {
+      throw AuthFailure.providerUnavailable('Apple');
+    }
+    try {
+      _sessionSupersededHandledForCurrentSession = false;
+      _beginOperation(AuthOperation.signingIn);
+      return await apple.signInWithApple();
+    } on AuthFailure {
+      rethrow;
+    } catch (_) {
+      // A fixed message: nothing from the plugin or the server is kept.
+      throw const AuthFailure(
+        code: AuthFailureCode.unknown,
+        message: 'Apple sign-in failed.',
+      );
+    } finally {
+      if (!_disposed) _endOperation();
+    }
+  }
+
   /// Whether "Continue with Google" leaves for Google's page and comes back:
   /// a browser build with Google sign-in on. Android and iOS use
   /// [signInWithGoogle].

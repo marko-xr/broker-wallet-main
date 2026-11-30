@@ -3826,5 +3826,9 @@
   "subCreditNoteTitle": "Tax credit note",
   "googleSignInUnavailable": "Google sign-in isn't available right now. Please sign in with your email and password.",
   "googleSignInNetworkError": "Couldn't reach Google. Check your connection and try again.",
-  "googleSignInFailed": "Google sign-in didn't complete. Please try again."
+  "googleSignInFailed": "Google sign-in didn't complete. Please try again.",
+  "continueWithApple": "Continue with Apple",
+  "appleSignInUnavailable": "Sign in with Apple isn't available right now. Please sign in with your email and password.",
+  "appleSignInNetworkError": "Couldn't complete Sign in with Apple. Check your connection and try again.",
+  "appleSignInFailed": "Sign in with Apple didn't complete. Please try again."
 }

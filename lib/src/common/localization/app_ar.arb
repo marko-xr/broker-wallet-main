@@ -3755,5 +3755,9 @@
   "subCreditNoteTitle": "إشعار دائن ضريبي",
   "googleSignInUnavailable": "تسجيل الدخول بحساب Google غير متاح حاليًا. يرجى تسجيل الدخول ببريدك الإلكتروني وكلمة المرور.",
   "googleSignInNetworkError": "تعذّر الوصول إلى Google. تحقّق من اتصالك وحاول مرة أخرى.",
-  "googleSignInFailed": "لم يكتمل تسجيل الدخول بحساب Google. يرجى المحاولة مرة أخرى."
+  "googleSignInFailed": "لم يكتمل تسجيل الدخول بحساب Google. يرجى المحاولة مرة أخرى.",
+  "continueWithApple": "المتابعة باستخدام Apple",
+  "appleSignInUnavailable": "تسجيل الدخول باستخدام Apple غير متاح حاليًا. يرجى تسجيل الدخول ببريدك الإلكتروني وكلمة المرور.",
+  "appleSignInNetworkError": "تعذّر إكمال تسجيل الدخول باستخدام Apple. تحقّق من اتصالك وحاول مرة أخرى.",
+  "appleSignInFailed": "لم يكتمل تسجيل الدخول باستخدام Apple. يرجى المحاولة مرة أخرى."
 }

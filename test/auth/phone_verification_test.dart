@@ -673,28 +673,42 @@ void main() {
     });
 
     test(
-        'no Apple provider work was introduced, and the Google provider '
-        'stays in the auth repository', () {
-      expect(File('pubspec.yaml').readAsStringSync(),
-          isNot(contains('sign_in_with_apple')));
-      // Google sign-in was approved after this guard was written (tasks
-      // 02A.1 Android, 02A.2 iOS, 02A.3 web). Its Supabase calls live in the
-      // auth repository alone; no other file, the phone flow included, may
-      // name the Google provider.
-      const googleProviderHome =
-          'lib/src/repositories/supabase_auth_repository.dart';
+        'the phone flow does no social sign-in, and the Google and Apple '
+        'providers stay in the auth repository', () {
+      // Google sign-in (tasks 02A.1 Android, 02A.2 iOS, 02A.3 web) and Sign
+      // in with Apple (task 02B) were approved after this guard was written.
+      // Their Supabase calls live in the auth repository alone, and the Apple
+      // plugin is used only by its token source and the logo widget; no other
+      // file, the phone flow included, may name either provider.
+      const providerHome = 'lib/src/repositories/supabase_auth_repository.dart';
+      const applePluginUsers = {
+        'lib/src/services/apple_id_token_source.dart',
+        'lib/src/views/Widgets/apple_logo_icon.dart',
+      };
       for (final file in Directory('lib')
           .listSync(recursive: true)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))) {
         final path = file.path.replaceAll(r'\', '/');
         final source = file.readAsStringSync();
-        expect(source, isNot(contains('signInWithApple')), reason: path);
-        expect(source, isNot(contains('OAuthProvider.apple')), reason: path);
-        if (path != googleProviderHome) {
+        if (path != providerHome) {
+          expect(source, isNot(contains('OAuthProvider.apple')), reason: path);
           expect(source, isNot(contains('OAuthProvider.google')),
               reason: path);
         }
+        if (!applePluginUsers.contains(path)) {
+          expect(source, isNot(contains('package:sign_in_with_apple')),
+              reason: path);
+        }
+      }
+      for (final path in const [
+        'lib/src/viewmodels/phone_verification_viewmodel.dart',
+        'lib/src/views/Widgets/phone_otp_dialog.dart',
+        'lib/src/viewmodels/Signup-Login/phone_otp_viewmodel.dart',
+      ]) {
+        final source = File(path).readAsStringSync();
+        expect(source, isNot(contains('signInWithApple')), reason: path);
+        expect(source, isNot(contains('signInWithGoogle')), reason: path);
       }
     });
   });

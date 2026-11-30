@@ -118,6 +118,20 @@ abstract final class SupabaseConfig {
   /// and iOS ignore it.
   static const bool googleSignInWeb = bool.fromEnvironment('GOOGLE_SIGN_IN_WEB');
 
+  /// Whether this iOS build signs in with Apple (task 02B).
+  ///
+  /// Sign in with Apple needs two things outside the app: the Sign in with
+  /// Apple capability on the App ID `com.nmodigital.brokerwallet` (the
+  /// `com.apple.developer.applesignin` entitlement in
+  /// `ios/Runner/Runner.entitlements`), and the Apple provider in Supabase
+  /// Auth with that bundle ID among its client IDs. This flag says both are in
+  /// place: `--dart-define=APPLE_SIGN_IN_IOS=true`. On, the Login and Sign-up
+  /// screens of an iOS build offer "Continue with Apple". Off (the default),
+  /// and on every other platform, no Apple button is shown. App Store
+  /// guideline 4.8: an iOS build that turns on [googleSignInIos] must turn
+  /// this on too.
+  static const bool appleSignInIos = bool.fromEnvironment('APPLE_SIGN_IN_IOS');
+
   /// Whether saves and quota checks use the server-authoritative subscription
   /// functions. Off by default because no hosted database has that migration
   /// yet. It must be turned on in the same rollout that applies it, since the

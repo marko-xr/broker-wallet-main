@@ -11,7 +11,9 @@ import 'package:broker_wallet/src/common/utils/email_validator.dart';
 import 'package:broker_wallet/src/config/supabase_config.dart';
 import 'package:broker_wallet/src/data/models/phone_otp_args.dart';
 import 'package:broker_wallet/src/repositories/auth_failure.dart';
+import 'package:broker_wallet/src/services/apple_id_token_source.dart';
 import 'package:broker_wallet/src/services/google_web_sign_in.dart';
+import 'package:broker_wallet/src/viewmodels/Signup-Login/apple_sign_in_flow.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/google_sign_in_flow.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/phone_otp_viewmodel.dart';
@@ -19,12 +21,19 @@ import 'package:broker_wallet/src/viewmodels/Signup-Login/phone_otp_viewmodel.da
 enum SignupMethod { phone, email }
 
 class SignUpViewModel extends ChangeNotifier {
-  /// [phoneAuthEnabled] overrides the build switch for tests only; the app
-  /// always uses [phoneSignUpSupported].
-  SignUpViewModel({bool? phoneAuthEnabled})
-      : _phoneAuthEnabled = phoneAuthEnabled ?? phoneSignUpSupported;
+  /// [phoneAuthEnabled] and [appleSignInAvailable] override the build
+  /// switches for tests only; the app always uses [phoneSignUpSupported] and
+  /// [appleSignInOfferedOnThisBuild].
+  SignUpViewModel({bool? phoneAuthEnabled, bool? appleSignInAvailable})
+      : _phoneAuthEnabled = phoneAuthEnabled ?? phoneSignUpSupported,
+        isAppleSignInAvailable =
+            appleSignInAvailable ?? appleSignInOfferedOnThisBuild;
 
   final bool _phoneAuthEnabled;
+
+  /// Whether the screen offers "Continue with Apple": an iOS build with Sign
+  /// in with Apple on. Other platforms show no Apple button.
+  final bool isAppleSignInAvailable;
 
   final TextEditingController nameController = TextEditingController();
   final TextEditingController phoneController = TextEditingController();
@@ -35,6 +44,7 @@ class SignUpViewModel extends ChangeNotifier {
 
   bool _isLoading = false;
   bool _googleInProgress = false;
+  bool _appleInProgress = false;
   bool _showPassword = false;
   bool _showConfirmPassword = false;
   bool _mounted = true;
@@ -133,6 +143,10 @@ class SignUpViewModel extends ChangeNotifier {
   /// True while "Continue with Google" runs: the account picker, Supabase
   /// Auth and the device check.
   bool get isGoogleSignInInProgress => _googleInProgress;
+
+  /// True while "Continue with Apple" runs: Apple's sheet, Supabase Auth and
+  /// the device check.
+  bool get isAppleSignInInProgress => _appleInProgress;
   bool get showPassword => _showPassword;
   bool get showConfirmPassword => _showConfirmPassword;
 
@@ -283,7 +297,7 @@ class SignUpViewModel extends ChangeNotifier {
   // Replace your entire signUp method with this:
 
   Future<void> signUp(BuildContext context) async {
-    if (_googleInProgress) return;
+    if (_googleInProgress || _appleInProgress) return;
     if (!_validateEmailForm()) return;
 
     _setLoading(true);
@@ -402,7 +416,7 @@ class SignUpViewModel extends ChangeNotifier {
       if (!_disposed) notifyListeners();
       return;
     }
-    if (_isLoading || _googleInProgress) return;
+    if (_isLoading || _googleInProgress || _appleInProgress) return;
 
     _clearErrors();
     var valid = true;
@@ -465,7 +479,7 @@ class SignUpViewModel extends ChangeNotifier {
   /// Supabase Auth creates the account only when the Google account has none,
   /// so it can never create a second account for an existing one.
   Future<void> signUpWithGoogle(BuildContext context) async {
-    if (_isLoading || _googleInProgress) return;
+    if (_isLoading || _googleInProgress || _appleInProgress) return;
     final authVM = context.read<AuthViewModel>();
     _googleInProgress = true;
     if (!_disposed) notifyListeners();
@@ -481,6 +495,30 @@ class SignUpViewModel extends ChangeNotifier {
     }
     if (!context.mounted) return;
     GoogleSignInFlow.apply(
+      context,
+      result,
+      showError: (message) => _showToast(message, Colors.red),
+    );
+  }
+
+  /// "Continue with Apple" from Sign-up (iOS). The same sign-in as on Login:
+  /// Supabase Auth creates the account only when the Apple ID has none, so it
+  /// can never create a second account for an existing one.
+  Future<void> signUpWithApple(BuildContext context) async {
+    if (!isAppleSignInAvailable) return;
+    if (_isLoading || _googleInProgress || _appleInProgress) return;
+    final authVM = context.read<AuthViewModel>();
+    _appleInProgress = true;
+    if (!_disposed) notifyListeners();
+
+    final result = await AppleSignInFlow.run(authVM);
+
+    if (!_disposed) {
+      _appleInProgress = false;
+      notifyListeners();
+    }
+    if (!context.mounted) return;
+    AppleSignInFlow.apply(
       context,
       result,
       showError: (message) => _showToast(message, Colors.red),

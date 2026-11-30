@@ -59,7 +59,7 @@ enum AuthFailureCode {
   reauthenticationRequired,
 
   /// The user closed the provider's own sign-in screen (Google's account
-  /// picker). Not an error to report: nothing was attempted.
+  /// picker, Apple's sheet). Not an error to report: nothing was attempted.
   cancelled,
 
   unknown,
@@ -376,7 +376,21 @@ class AuthFailure implements Exception {
   /// server text, token or account detail can reach a screen. A token Supabase
   /// cannot accept (wrong audience, expired, bad nonce) has no error code and
   /// is a plain failure.
-  factory AuthFailure.fromSupabaseGoogleSignIn(Object exception) {
+  factory AuthFailure.fromSupabaseGoogleSignIn(Object exception) =>
+      _fromSupabaseIdTokenSignIn(exception, 'Google');
+
+  /// Maps a Supabase failure of the Apple ID-token sign-in
+  /// (`/token?grant_type=id_token`, provider `apple`) to a typed outcome, by
+  /// the same rules as [AuthFailure.fromSupabaseGoogleSignIn]. A token whose
+  /// audience is not among the Apple provider's client IDs, or whose nonce
+  /// does not match, has no error code and is a plain failure.
+  factory AuthFailure.fromSupabaseAppleSignIn(Object exception) =>
+      _fromSupabaseIdTokenSignIn(exception, 'Apple');
+
+  static AuthFailure _fromSupabaseIdTokenSignIn(
+    Object exception,
+    String provider,
+  ) {
     if (exception is AuthFailure) return exception;
 
     AuthFailure typed(AuthFailureCode code, String message) =>
@@ -390,15 +404,15 @@ class AuthFailure implements Exception {
     if (exception is sb.AuthRetryableFetchException) {
       return exception.statusCode == null
           ? typed(AuthFailureCode.network, 'The request did not complete.')
-          : typed(AuthFailureCode.unknown, 'Google sign-in failed.');
+          : typed(AuthFailureCode.unknown, '$provider sign-in failed.');
     }
     if (exception is sb.AuthException) {
       switch (exception.code) {
-        // The Google provider is off in Supabase Auth.
+        // The provider is off in Supabase Auth.
         case 'provider_disabled':
           return typed(
             AuthFailureCode.providerUnavailable,
-            'Google sign-in is not enabled.',
+            '$provider sign-in is not enabled.',
           );
         case 'signup_disabled':
           return typed(
@@ -417,7 +431,7 @@ class AuthFailure implements Exception {
         return typed(AuthFailureCode.tooManyRequests, 'Rate limited.');
       }
     }
-    return typed(AuthFailureCode.unknown, 'Google sign-in failed.');
+    return typed(AuthFailureCode.unknown, '$provider sign-in failed.');
   }
 
   /// Maps email-change failures to fixed domain outcomes.

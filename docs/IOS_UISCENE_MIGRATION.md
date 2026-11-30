@@ -1,7 +1,9 @@
 # iOS UIScene lifecycle (Xcode 27)
 
 Updated 2026-11-30. Branch `fix/ios-uiscene-xcode27`, cut from `feature/auth-google-ios-v7` at `a9a3027`; the
-code is commit `f95d5ca`.
+code is commit `f95d5ca`. Integrated into `integration/broker-wallet-development` on 2026-11-30 (merge `e42e6d1` =
+`834fdd7` + `a250f05`, no conflicts, merge tree equal to `a250f05`'s); open iOS items: `docs/GOOGLE_SIGN_IN_IOS.md`,
+"Open items after the integration".
 Status: **implementation milestone closed.** LOCAL_TESTED on the Xcode 27.2 simulator (owner, see "Simulator
 acceptance" below). **Not DEVICE_VERIFIED**: no real iPhone run and no APNs test. One open bug,
 BUG-IOS-RECOVERY-COLDSTART-EXPIRED.

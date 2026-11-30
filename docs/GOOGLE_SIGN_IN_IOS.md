@@ -3,11 +3,17 @@
 Task 02A.2. First written 2026-11-28 on `feature/auth-google-ios` (`b489557` code on `google_sign_in` 6.x, `1e6a350`
 client configuration and nonce preflight; cut from `integration/broker-wallet-development` `2621654`). Adapted to
 `google_sign_in` 7.x on 2026-11-30 on **`feature/auth-google-ios-v7`**, cut from the development baseline `834fdd7`
-(which contains task 02A): merge `f8179dd` of `1e6a350`, history kept.
+(which contains task 02A): merge `f8179dd` of `1e6a350`, history kept. Integrated into
+`integration/broker-wallet-development` on 2026-11-30 together with the iOS UIScene change
+(`docs/IOS_UISCENE_MIGRATION.md`): merge `e42e6d1` = `834fdd7` + `fix/ios-uiscene-xcode27` `a250f05`, no conflicts,
+merge tree equal to `a250f05`'s, no code changed. Open items: "Open items after the integration" below.
 
-Status (2026-11-30): **CODE + LOCAL_TESTED on Windows only.** iOS sign-in now passes the app's hashed nonce to
+Status (2026-11-30): **CODE + LOCAL_TESTED.** iOS sign-in now passes the app's hashed nonce to
 Google with the same design as Android (`docs/GOOGLE_SIGN_IN_ANDROID.md`, "`google_sign_in` 7.x and the nonce"), so
-Supabase "Skip nonce check" stays OFF. **Xcode build: NOT TESTED. iPhone: NOT TESTED.** Nothing hosted changed. The
+Supabase "Skip nonce check" stays OFF. Windows: focused auth tests (Evidence below). Xcode 27.2 simulator (owner,
+`f95d5ca`, with the UIScene change): build PASS, Google sheet presentation and cancel PASS
+(`docs/IOS_UISCENE_MIGRATION.md`, "Simulator acceptance"). **A completed Google sign-in: NOT TESTED. iPhone: NOT
+TESTED.** Nothing hosted changed. The
 iOS path stays off (`GOOGLE_SIGN_IN_IOS` unset) until an iPhone acceptance passes, so Android and every other flow
 are unaffected. The sections from "Owner setup" to "Recommended approach" record the 6.x state of 2026-11-28; the
 7.x section below supersedes their nonce finding.
@@ -153,11 +159,28 @@ process's nonce is refused, not sent without one (the Android plugin does pass t
 
 ## Release blockers on iOS
 
-- No Xcode build and no iPhone acceptance yet (NOT TESTED); the iOS client ID is not confirmed in Supabase.
+- No iPhone build and no iPhone acceptance yet (NOT TESTED; only the Xcode 27.2 simulator build passed); the iOS
+  client ID is not confirmed in Supabase.
 - One nonce per app process (FU-02A-NONCE-PER-PROCESS) needs the owner's security decision.
 - Google-only accounts cannot delete themselves (Android document, Known gaps).
 - App Store guideline 4.8: an app that offers Google sign-in must also offer Sign in with Apple or an equivalent
   (task 02B).
+
+## Open items after the integration (recorded 2026-11-30)
+
+None of these blocked the merge into the development baseline (merge `e42e6d1`); each is open, and none was worked on.
+
+- **BUG-IOS-RECOVERY-COLDSTART-EXPIRED (bug).** A cold start from an expired password-recovery link fails on the Xcode
+  27.2 simulator (`f95d5ca`). Cause UNKNOWN; symptom and logs not recorded; not yet compared with `a9a3027` (before
+  UIScene) or Android. Its own branch and task. Details: `docs/IOS_UISCENE_MIGRATION.md`, "Open bug".
+- **FU-02A2-IPHONE-ACCEPTANCE (device tests).** Nothing has run on a real iPhone: the Google sign-in cases of owner
+  action 4 (after the Supabase "Client IDs" step of owner action 2, without which Supabase refuses every iOS token),
+  the UIScene device checks 2–8 of `docs/IOS_UISCENE_MIGRATION.md`, and APNs (blocked on the Apple Developer
+  membership). Until it passes, iOS is not DEVICE_VERIFIED and `GOOGLE_SIGN_IN_IOS` stays unset.
+- **FU-02A-NONCE-PER-PROCESS (security review).** One nonce per app process, as on Android
+  (`docs/GOOGLE_SIGN_IN_ANDROID.md`, "Open follow-ups of task 02A"). The assessment there argues from Android's
+  Credential Manager; for iOS, where the token comes from the GoogleSignIn SDK's browser sign-in, it was not
+  re-assessed. The owner's explicit security decision (accept, or a different design) is needed before any release.
 
 ## Evidence
 

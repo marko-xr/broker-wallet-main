@@ -71,6 +71,8 @@ import 'package:broker_wallet/src/views/Screens/home/analytics/analytics_view.da
 import 'package:broker_wallet/src/views/Screens/home/notifications/notifications_list_view.dart';
 import 'package:broker_wallet/src/views/Screens/home/notifications/match_details_view.dart';
 
+import 'package:broker_wallet/src/config/supabase_config.dart';
+import 'package:broker_wallet/src/services/google_web_sign_in.dart';
 import 'package:broker_wallet/src/services/subscription/payment_navigation.dart';
 import 'package:broker_wallet/src/services/web_start_route.dart';
 import 'package:broker_wallet/src/services/ScreenServices/offer_service.dart';
@@ -490,13 +492,23 @@ GoRouter _createRouter(
       // where there is nothing for the router to mistake for a login.
       final recovering = authViewModel.isPasswordRecoveryActive ||
           passwordRecoveryViewModel.holdsRoute;
-      final target = resolveAuthRedirect(
-        authViewModel.status,
-        state.uri.path,
-        passwordRecoveryActive: recovering,
-      );
       final signedIn =
           authViewModel.status == AuthStatus.authenticated && !recovering;
+      // A browser back from Google: held on the start gate while its code is
+      // finished, then, without a session, on the screen it started from.
+      // The recovery gate is never changed by it.
+      final target = GoogleWebSignInReturn.redirectFor(
+        state.uri.path,
+        resolveAuthRedirect(
+          authViewModel.status,
+          state.uri.path,
+          passwordRecoveryActive: recovering,
+        ),
+        recovering: recovering,
+        completing: authViewModel.isCompletingGoogleWebSignIn,
+        signedIn: signedIn,
+        sessionSupersededNotice: authViewModel.hasSessionSupersededNotice,
+      );
       if (target != null) {
         // A refreshed browser goes back to its page, not to Home. Its route
         // is then checked by this same redirect.
@@ -517,6 +529,13 @@ GoRouter _createRouter(
       GoRoute(
         path: '/',
         builder: (context, state) => const AuthWrapper(),
+      ),
+      // A browser's return from Google. Never a page: the app finishes the
+      // sign-in from what `main` read off this address, and everyone is sent
+      // on to the start gate (protected like any other path).
+      GoRoute(
+        path: SupabaseConfig.googleWebCallbackPath,
+        redirect: (context, state) => '/',
       ),
       GoRoute(
         path: '/welcome',

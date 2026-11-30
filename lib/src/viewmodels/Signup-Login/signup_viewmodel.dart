@@ -11,6 +11,7 @@ import 'package:broker_wallet/src/common/utils/email_validator.dart';
 import 'package:broker_wallet/src/config/supabase_config.dart';
 import 'package:broker_wallet/src/data/models/phone_otp_args.dart';
 import 'package:broker_wallet/src/repositories/auth_failure.dart';
+import 'package:broker_wallet/src/services/google_web_sign_in.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/google_sign_in_flow.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/phone_otp_viewmodel.dart';
@@ -469,7 +470,10 @@ class SignUpViewModel extends ChangeNotifier {
     _googleInProgress = true;
     if (!_disposed) notifyListeners();
 
-    final result = await GoogleSignInFlow.run(authVM);
+    final result = await GoogleSignInFlow.run(
+      authVM,
+      screen: GoogleWebSignInScreen.signUp,
+    );
 
     if (!_disposed) {
       _googleInProgress = false;
@@ -479,6 +483,16 @@ class SignUpViewModel extends ChangeNotifier {
     GoogleSignInFlow.apply(
       context,
       result,
+      showError: (message) => _showToast(message, Colors.red),
+    );
+  }
+
+  /// Web: tells how a Google sign-in started here ended when it came back to
+  /// this screen without a session (a cancel says nothing).
+  void showGoogleWebReturn(BuildContext context) {
+    if (_disposed) return;
+    GoogleSignInFlow.showWebReturn(
+      context,
       showError: (message) => _showToast(message, Colors.red),
     );
   }

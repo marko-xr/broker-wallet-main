@@ -1,3 +1,5 @@
+import 'package:broker_wallet/src/services/auth_callback_coordinator.dart'
+    show isGoogleWebSignInCallback;
 import 'package:flutter/foundation.dart';
 
 /// The page a browser was on when it loaded or refreshed the app.
@@ -5,6 +7,9 @@ import 'package:flutter/foundation.dart';
 /// The startup gate sends everyone through `/` until the session is known,
 /// which would otherwise turn every refresh into a visit to Home. Only an
 /// in-app path is kept, and the route guards still decide whether it may open.
+///
+/// The Google sign-in return address is never kept: it is not a page, and its
+/// address carries a one-time code that must not outlive `main`.
 abstract final class WebStartRoute {
   static const Set<String> _entryPaths = {
     '/',
@@ -28,6 +33,7 @@ abstract final class WebStartRoute {
     final path = location.path;
     if (!path.startsWith('/') || path.startsWith('//')) return;
     if (_entryPaths.contains(path)) return;
+    if (isGoogleWebSignInCallback(location)) return;
     _pending = location.hasQuery ? '$path?${location.query}' : path;
   }
 

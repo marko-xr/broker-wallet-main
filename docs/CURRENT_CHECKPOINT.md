@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-11-30 (task 02 closed: BUG-IOS-RECOVERY-COLDSTART-EXPIRED fixed in `d2baa7b`, owner-verified on the simulator, a real iPhone XS Max and the real Gmail recovery flow, and merged into `integration/broker-wallet-development` locally). This page is the one source of truth for **current status**. Keep it
+Updated 2026-11-30 (task 02A.3: Google sign-in on Flutter Web, LOCAL_TESTED on `feature/auth-google-web`, not browser-verified; before it, task 02 was closed and merged into `integration/broker-wallet-development`). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -22,6 +22,9 @@ Never promote a status without the evidence named in this page or in a linked do
 
 ## Git map (read 2026-11-30; remote tips read with `git ls-remote`, no fetch)
 
+- **Task 02A.3, Google sign-in on Flutter Web (local, not pushed, not merged):** `feature/auth-google-web`, cut from
+  the development baseline `6b34bf3` (origin had `integration/broker-wallet-development` at `6b34bf3` when it was
+  cut): one commit with the code, its tests and `docs/GOOGLE_SIGN_IN_WEB.md`.
 - **Task 02, BUG-IOS-RECOVERY-COLDSTART-EXPIRED (origin has the branch at `d2baa7b`):**
   `fix/ios-recovery-coldstart-expired`, cut from the development baseline `a65d849`: `d2baa7b` (the recovery
   cold-start fix, its tests and documents), then a documentation commit that records the owner's acceptance (local).
@@ -112,8 +115,9 @@ Never promote a status without the evidence named in this page or in a linked do
 | Delete Account, email accounts | Base | Yes | Yes | Yes (production, 2026-09-14) | Lost-response path NOT RUN |
 | Single Active Device | Base | Yes | Yes (Worker parity 2026-10-12) | Runtime-verified on staging | Authenticated production A-B test not run |
 | Phone accounts, Model X (B1–C4) | Base (`5d15ddb`, `ceb488d`) | Yes (PGlite, Worker 359/359, Flutter 2,453) | **No** | **No** | `PHONE_AUTH_ENABLED` defaults to false. Migrations `20261122120000`, `130000`, `140000` NOT applied; no hook enabled; Worker phone routes NOT deployed. `docs/PHONE_ACCOUNT_SECURITY_DESIGN.md` |
-| Google sign-in / sign-up, Android (task 02A.1) | `feature/auth-google-signin` (`cadd04f`) | Yes (26 Google tests; 204 with related auth files, 2026-11-28) | Yes: owner set up the Google clients (debug SHA-1 only, OAuth app in Testing) and the Supabase Google provider; read-only integrity check after the device test: 2 Google test accounts, one user, profile and identity each, no duplicates or linking | Yes (owner, Samsung, 2026-11-28): new user, Sign-up screen, logout, returning login, cancel, network failure, restart, Arabic/English, second device, email/password regression | **Release blocker: Google-only accounts cannot use Delete Account** (Worker refuses, fail-closed). Off unless built with `GOOGLE_WEB_CLIENT_ID`; web reports "not available". `docs/GOOGLE_SIGN_IN_ANDROID.md` |
+| Google sign-in / sign-up, Android (task 02A.1) | `feature/auth-google-signin` (`cadd04f`) | Yes (26 Google tests; 204 with related auth files, 2026-11-28) | Yes: owner set up the Google clients (debug SHA-1 only, OAuth app in Testing) and the Supabase Google provider; read-only integrity check after the device test: 2 Google test accounts, one user, profile and identity each, no duplicates or linking | Yes (owner, Samsung, 2026-11-28): new user, Sign-up screen, logout, returning login, cancel, network failure, restart, Arabic/English, second device, email/password regression | **Release blocker: Google-only accounts cannot use Delete Account** (Worker refuses, fail-closed). Off unless built with `GOOGLE_WEB_CLIENT_ID`; the web has its own path (Web row below). `docs/GOOGLE_SIGN_IN_ANDROID.md` |
 | Google sign-in / sign-up, iOS (task 02A.2) | Development baseline (merge `e42e6d1`; code from `feature/auth-google-ios-v7`: `google_sign_in` 7.2.0, `google_sign_in_ios` 6.4.0, same nonce design as Android) | Yes: Windows focused auth tests 211/211 (`a9a3027`, `docs/GOOGLE_SIGN_IN_IOS.md`); Xcode 27.2 simulator build and Google sheet presentation and cancel PASS (owner, `f95d5ca`, `docs/IOS_UISCENE_MIGRATION.md`) | Owner-applied, not read back by an agent: the iOS OAuth client (configured in `ios/Flutter/GoogleSignIn.xcconfig`, resolved for Debug, Release and Profile) was added to Supabase Google "Client IDs" before the iPhone test (owner, 2026-11-30). "Skip nonce check" stays OFF (owner policy). The iPhone test created no account (existing Google account) | **Yes, tested scenarios only** (owner, real iPhone XS Max, iOS 18.7.9, Profile build of `f470c70` with Xcode 27.2, 2026-11-30), with an existing Google account: returning sign-in, cancel, Sign-up button, logout, restart with the session kept, second device, Arabic/English, email/password regression. **New-user sign-up NOT VERIFIED** | Off unless built with `GOOGLE_SIGN_IN_IOS=true`; the repository leaves it unset, and turning it on for iOS builds is the owner's decision. Release also needs Sign in with Apple (4.8), the nonce security decision (FU-02A-NONCE-PER-PROCESS) and the deletion blocker above. `docs/GOOGLE_SIGN_IN_IOS.md` |
+| Google sign-in / sign-up, Web (task 02A.3) | `feature/auth-google-web` (Supabase OAuth with PKCE, return address `/auth/google-callback`, explicit code exchange, same Single Active Device claim) | Yes (Windows, 2026-11-30): scoped analyze clean; `test/auth` and the web start-route test 779 passed, 1 failed (a pre-existing phone-track guard that already fails on `6b34bf3`); 33/33 new web tests | **No**: nothing read or changed. Owner checks before a browser test: the Web client secret in the Supabase Google provider, the return address accepted by Supabase's redirect rules, the Supabase callback in the Google Web client's redirect URIs | **No** (no real-browser run) | Off unless built with `GOOGLE_SIGN_IN_WEB=true`; the repository leaves it unset. Owner actions and the browser checklist: `docs/GOOGLE_SIGN_IN_WEB.md` |
 | Apple sign-in | None | – | – | – | Task 02B |
 
 Since merge `199b8dc` (2026-11-30) the development baseline runs Android Google sign-in on `google_sign_in` 7.2.0 with
@@ -276,10 +280,23 @@ cases done on the iPhone XS Max (above), still open on a real iPhone: new-user s
 owner approval, then an approved read-only integrity check), the UIScene device checks other than Google and APNs;
 **FU-02A-NONCE-PER-PROCESS**, the security review of one nonce per app process, now for Android and iOS (iOS not
 re-assessed), an owner decision before any release.
-**NOW:** task 02 is closed. The owner reviews the local `integration/broker-wallet-development` and
-`fix/ios-recovery-coldstart-expired` and pushes them with GitHub Desktop when ready; no agent pushes.
-**NEXT:** the owner names the next main task; by the authentication roadmap that is task 02B, Sign in with Apple
-(also required by App Store guideline 4.8 for the iOS Google sign-in), on a new branch cut from the integration tip.
+**Task 02A.3, Google sign-in on Flutter Web (2026-11-30, local commit, not merged):** `feature/auth-google-web` (cut
+from `6b34bf3`) adds the browser path: Supabase Auth's Google OAuth flow with PKCE, a dedicated return address
+`/auth/google-callback` owned by its address (Supabase's automatic exchange, the deep-link coordinator and the web start
+route never take it), an explicit code exchange, and the same Single Active Device claim before any access. A cancel at
+Google returns silently to the start screen; any failure shows the existing localized Google message there.
+LOCAL_TESTED (Windows): scoped analyze clean; `test/auth` plus the web start-route test 779 passed and 1 failed,
+the phone-track guard "no Apple, Google or Facebook provider work was introduced", which forbids `OAuthProvider.google`
+in `lib/` and already fails on the baseline `6b34bf3` (task 02A.1's ID-token sign-in); updating it is
+FU-02A3-STALE-PROVIDER-GUARD. **Not HOSTED_VERIFIED and not browser-verified:** no hosted setting was read or changed; it is off
+unless built with `GOOGLE_SIGN_IN_WEB=true`. Android and iOS are unchanged. Details: `docs/GOOGLE_SIGN_IN_WEB.md`.
+**NOW:** the owner checks the three hosted settings of `docs/GOOGLE_SIGN_IN_WEB.md` ("Owner actions"; each hosted
+change needs its own approval) and runs the real-browser acceptance W1–W9 with `GOOGLE_SIGN_IN_WEB=true`. The owner
+pushes branches with GitHub Desktop when ready; no agent pushes.
+**NEXT:** after that acceptance, the owner decides whether `feature/auth-google-web` is merged into
+`integration/broker-wallet-development`; then the next main task by the authentication roadmap is task 02B, Sign in
+with Apple (also required by App Store guideline 4.8 for the iOS Google sign-in), on a new branch cut from the
+integration tip.
 Still open, each as its own task on a branch from that tip: the APNs steps of `docs/NOTIFICATIONS_PRODUCTION_PLAN.md`
 ("iOS / APNs checklist"), no longer blocked on the Apple membership; the remaining UIScene device checks on the
 iPhone; iOS new-user sign-up once the owner approves creating that production account; FU-02-RECOVERY-NAVIGATION and

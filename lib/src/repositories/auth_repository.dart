@@ -266,6 +266,36 @@ PasswordCapability? passwordCapabilityOf(AuthRepository? repository) {
   return repository as PasswordCapability;
 }
 
+/// Google sign-in that leaves the app for Google's own page and comes back to
+/// it: the browser build, where the app obtains no Google token itself.
+///
+/// A separate capability, like [PasswordCapability]: [AuthRepository]'s own
+/// `signInWithGoogle` returns the signed-in user in one call, which a sign-in
+/// that unloads the page cannot do.
+abstract class GoogleRedirectSignInCapability {
+  /// Whether this build and platform sign in with Google this way.
+  bool get isGoogleRedirectSignInAvailable;
+
+  /// Sends this browser tab to Supabase Auth's Google sign-in (OAuth with
+  /// PKCE). Completes once the tab is on its way; the sign-in finishes in
+  /// [completeGoogleRedirectSignIn] when Google brings the tab back. Throws
+  /// [AuthFailure].
+  Future<void> startGoogleRedirectSignIn();
+
+  /// Exchanges the one-time [code] Google brought back for a session and
+  /// authorizes that session like every sign-in, with the Single Active
+  /// Device claim before any access. Throws [AuthFailure].
+  Future<UserModel> completeGoogleRedirectSignIn(String code);
+}
+
+/// The redirect Google sign-in of [repository], or null when its backend has
+/// none. The cast is explicit for the same reason as [passwordCapabilityOf].
+GoogleRedirectSignInCapability? googleRedirectSignInOf(
+    AuthRepository? repository) {
+  if (repository is! GoogleRedirectSignInCapability) return null;
+  return repository as GoogleRedirectSignInCapability;
+}
+
 /// Abstract repository interface for authentication operations
 /// This allows us to easily switch between different authentication backends
 /// (Firebase, Supabase, etc.) without changing business logic

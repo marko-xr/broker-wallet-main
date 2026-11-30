@@ -19,6 +19,7 @@ import 'package:broker_wallet/src/services/list_refresh_signals.dart';
 import 'package:broker_wallet/src/config/supabase_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
 /// Supabase implementation of [AuthRepository].
 ///
@@ -35,24 +36,52 @@ class SupabaseAuthRepository
         PasswordCapability,
         AccountExistenceProbe,
         AppSessionEvents,
-        AppSessionCheckProgress {
+        AppSessionCheckProgress,
+        GoogleRedirectSignInCapability {
   SupabaseAuthRepository({
     required UserRepository userRepository,
     SupabaseClient? client,
     ContactPhoneGateway? contactPhones,
     PhoneNumberChangeGateway? phoneNumberChanges,
     GoogleIdTokenSource? googleIdTokens,
+    bool? googleRedirectSignIn,
+    @visibleForTesting Uri Function()? pageAddress,
+    @visibleForTesting Future<bool> Function(Uri page)? openAuthPage,
   })  : _userRepository = userRepository,
         _client = client ?? Supabase.instance.client,
         _contactPhonesOverride = contactPhones,
         _phoneNumberChangesOverride = phoneNumberChanges,
-        _googleIdTokensOverride = googleIdTokens;
+        _googleIdTokensOverride = googleIdTokens,
+        _googleRedirect =
+            googleRedirectSignIn ?? (kIsWeb && SupabaseConfig.googleSignInWeb),
+        _pageAddress = pageAddress ?? _currentPage,
+        _openAuthPage = openAuthPage ?? _openInThisTab;
 
   final SupabaseClient _client;
 
   final GoogleIdTokenSource? _googleIdTokensOverride;
   late final GoogleIdTokenSource _googleIdTokens =
       _googleIdTokensOverride ?? PluginGoogleIdTokenSource();
+
+  /// Whether Google sign-in goes through Google's page and back (a browser
+  /// build with `GOOGLE_SIGN_IN_WEB`).
+  final bool _googleRedirect;
+
+  /// The address of the page the app runs on.
+  final Uri Function() _pageAddress;
+
+  /// Replaces the app's page with Supabase Auth's authorize page.
+  final Future<bool> Function(Uri page) _openAuthPage;
+
+  static Uri _currentPage() => Uri.base;
+
+  /// What `signInWithOAuth` of supabase_flutter does in a browser: the same
+  /// tab, so Google returns to it.
+  static Future<bool> _openInThisTab(Uri page) => launchUrl(
+        page,
+        mode: LaunchMode.platformDefault,
+        webOnlyWindowName: '_self',
+      );
 
   final ContactPhoneGateway? _contactPhonesOverride;
   late final ContactPhoneGateway _contactPhones =
@@ -742,8 +771,109 @@ class SupabaseAuthRepository
       throw AuthFailure.fromSupabaseGoogleSignIn(e);
     }
 
-    final session = response.session;
-    final user = response.user ?? session?.user;
+    return _authorizeGoogleSession(response.session, response.user);
+  }
+
+  @override
+  bool get isGoogleRedirectSignInAvailable => _googleRedirect;
+
+  /// Starts Google sign-in in a browser: this tab goes to Supabase Auth's
+  /// authorize page for Google, which sends it on to Google.
+  ///
+  /// The OAuth flow is PKCE (the client's default): the SDK keeps the code
+  /// verifier in this browser's storage and sends only its SHA-256 challenge,
+  /// so the code Google brings back is worth nothing anywhere else. Google
+  /// returns the tab to [SupabaseConfig.googleWebCallbackPath] on this page's
+  /// own origin; the redirect rules of Supabase Auth decide whether that
+  /// address is accepted. `prompt=select_account` lets Google ask which
+  /// account to use, so signing out of the app and in again can pick another
+  /// one. The provider's secret never reaches the app.
+  @override
+  Future<void> startGoogleRedirectSignIn() async {
+    if (!_googleRedirect) throw AuthFailure.providerUnavailable('Google');
+    final returnTo = _googleReturnAddress(_pageAddress());
+    if (returnTo == null) throw AuthFailure.providerUnavailable('Google');
+
+    final Uri authorize;
+    try {
+      final response = await _client.auth.getOAuthSignInUrl(
+        provider: OAuthProvider.google,
+        redirectTo: returnTo.toString(),
+        queryParams: const {'prompt': 'select_account'},
+      );
+      authorize = Uri.parse(response.url);
+    } catch (_) {
+      throw const AuthFailure(
+        code: AuthFailureCode.unknown,
+        message: 'Google sign-in could not start.',
+      );
+    }
+
+    bool opened;
+    try {
+      opened = await _openAuthPage(authorize);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) {
+      throw const AuthFailure(
+        code: AuthFailureCode.unknown,
+        message: 'Google sign-in could not start.',
+      );
+    }
+  }
+
+  /// Finishes a browser's Google sign-in with the one-time [code] Google
+  /// brought back.
+  ///
+  /// Supabase Auth exchanges it only together with the code verifier this
+  /// browser kept when the sign-in started, once, within minutes. The session
+  /// that exchange returns then goes through the same Single Active Device
+  /// claim as every sign-in, and the identity is published only once the
+  /// claim succeeds ([signInWithGoogle] explains the account rules, which are
+  /// Supabase's and the same on every platform).
+  @override
+  Future<UserModel> completeGoogleRedirectSignIn(String code) async {
+    if (!_googleRedirect) throw AuthFailure.providerUnavailable('Google');
+    if (code.isEmpty) {
+      throw const AuthFailure(
+        code: AuthFailureCode.unknown,
+        message: 'Google did not complete the sign-in.',
+      );
+    }
+
+    final AuthSessionUrlResponse response;
+    try {
+      response = await _client.auth.exchangeCodeForSession(code);
+    } catch (e) {
+      throw AuthFailure.fromSupabaseGoogleSignIn(e);
+    }
+    return _authorizeGoogleSession(response.session, response.session.user);
+  }
+
+  /// The address Google returns a browser to: this page's own origin and
+  /// [SupabaseConfig.googleWebCallbackPath], with nothing else. Null when the
+  /// page is not an `http`/`https` page.
+  static Uri? _googleReturnAddress(Uri page) {
+    final scheme = page.scheme.toLowerCase();
+    if ((scheme != 'https' && scheme != 'http') || page.host.isEmpty) {
+      return null;
+    }
+    return Uri(
+      scheme: scheme,
+      host: page.host,
+      port: page.hasPort ? page.port : null,
+      path: SupabaseConfig.googleWebCallbackPath,
+    );
+  }
+
+  /// The end of every Google sign-in: a session is not access until its
+  /// Single Active Device claim succeeds.
+  Future<UserModel> _authorizeGoogleSession(
+    Session? session,
+    User? responseUser,
+  ) async {
+    final user = responseUser ?? session?.user;
     if (session == null || user == null) {
       throw const AuthFailure(
         code: AuthFailureCode.unknown,

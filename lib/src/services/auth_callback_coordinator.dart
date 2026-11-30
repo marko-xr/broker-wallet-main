@@ -112,8 +112,28 @@ AuthCallbackKind classifyAuthCallback(Uri uri) {
 /// them removes that failure at the source while leaving every legitimate
 /// session-bearing callback — signup verification, magic link, recovery and
 /// OAuth — on Supabase's normal path.
+///
+/// A browser's return from Google ([isGoogleWebSignInCallback]) is declined
+/// too, whatever it carries: the Google web sign-in exchanges its one-time
+/// code itself, through the same SDK, so that the session it authorizes is
+/// the one that exchange returned and a failure reaches the screen as a
+/// result rather than as a stream error.
 bool supabaseShouldExchangeAuthCallback(Uri uri) =>
-    classifyAuthCallback(uri) == AuthCallbackKind.session;
+    classifyAuthCallback(uri) == AuthCallbackKind.session &&
+    !isGoogleWebSignInCallback(uri);
+
+/// Whether [uri] is a browser's return from the Google web sign-in: an
+/// `http`/`https` page whose path is exactly
+/// [SupabaseConfig.googleWebCallbackPath] (a trailing slash aside).
+///
+/// Decided by the address alone, like [isPasswordRecoveryCallback]. The host
+/// is not compared: in a browser this is always the app's own page, whose
+/// host is the deployment's. No app deep link (`brokerwallet://`) can match.
+bool isGoogleWebSignInCallback(Uri uri) {
+  final scheme = uri.scheme.toLowerCase();
+  return (scheme == 'https' || scheme == 'http') &&
+      _normalizedPath(uri) == SupabaseConfig.googleWebCallbackPath;
+}
 
 /// The address Supabase is told to send password-recovery links to.
 final Uri _passwordRecoveryCallback =
@@ -250,6 +270,11 @@ class AuthCallbackCoordinator {
   }
 
   void _handle(Uri uri) {
+    // A browser's return from Google belongs to the Google web sign-in
+    // (`GoogleWebSignInReturn`), including a cancel that carries only an
+    // error; no consumer here may read it as one of its own.
+    if (isGoogleWebSignInCallback(uri)) return;
+
     // Supabase owns session-bearing callbacks. Touching them here would create
     // exactly the competing authority this class exists to avoid.
     if (classifyAuthCallback(uri) == AuthCallbackKind.session) return;

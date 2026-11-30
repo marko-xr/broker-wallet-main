@@ -24,6 +24,20 @@ abstract final class SupabaseConfig {
   /// This exact URL must be present in the hosted Supabase redirect allowlist.
   static const String passwordRecoveryCallbackUri =
       'brokerwallet://auth/reset-password';
+
+  /// The path a browser's Google sign-in returns to, on the web app's own
+  /// origin (`https://<app host>/auth/google-callback`).
+  ///
+  /// The Google web sign-in gets its own exact address for the same reason
+  /// password recovery does: whether a page load is that return is decided by
+  /// the address alone, so neither Supabase's automatic exchange nor any other
+  /// callback consumer can take it, and a cancel that carries only an error is
+  /// still recognised as Google's. No app route renders it.
+  ///
+  /// Supabase accepts it when its host is the Site URL's host or the full
+  /// address matches an entry of the hosted redirect allow list; otherwise
+  /// GoTrue silently sends the browser to the Site URL instead.
+  static const String googleWebCallbackPath = '/auth/google-callback';
   static const String url = String.fromEnvironment(
     'SUPABASE_URL',
     defaultValue: 'https://rbvcnvqpdqrhywcgxkne.supabase.co',
@@ -88,6 +102,21 @@ abstract final class SupabaseConfig {
   /// `--dart-define=GOOGLE_SIGN_IN_IOS=true`. Off (the default) means the
   /// Google button reports "not available" on iOS. Android ignores it.
   static const bool googleSignInIos = bool.fromEnvironment('GOOGLE_SIGN_IN_IOS');
+
+  /// Whether this web build signs in with Google.
+  ///
+  /// In a browser the app obtains no Google token itself. "Continue with
+  /// Google" sends the tab to Supabase Auth's Google sign-in (OAuth with
+  /// PKCE), which uses the Google provider already set up in Supabase, and
+  /// Google brings the tab back to [googleWebCallbackPath] on the same origin.
+  /// Three hosted settings must be in place first: Supabase's redirect rules
+  /// accept that address, the Google provider in Supabase holds the Web
+  /// client's secret, and the Google Web client lists the app's origin and
+  /// the Supabase callback (`<SUPABASE_URL>/auth/v1/callback`). This flag says
+  /// they are: `--dart-define=GOOGLE_SIGN_IN_WEB=true`. Off (the default)
+  /// means the Google button reports "not available" in a browser. Android
+  /// and iOS ignore it.
+  static const bool googleSignInWeb = bool.fromEnvironment('GOOGLE_SIGN_IN_WEB');
 
   /// Whether saves and quota checks use the server-authoritative subscription
   /// functions. Off by default because no hosted database has that migration

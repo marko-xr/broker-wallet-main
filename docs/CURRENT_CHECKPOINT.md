@@ -175,11 +175,14 @@ local, not pushed). It meets the AGP floor of the `google_sign_in` 7.2.x migrati
 **Task 02A (2026-11-30, `google_sign_in` 7.x):** `feature/auth-google7-secure-nonce` moves Android Google sign-in to
 `google_sign_in` 7.2.0 (Credential Manager) with an ID-token nonce: one random nonce per app process (7.x allows one
 `initialize` per process), its SHA-256 to Google, the raw value to Supabase only with a token that carries that hash;
-"Skip nonce check" stays off. LOCAL_TESTED only (208/208 focused auth tests, scoped analyze clean); not built, not on
-a device, nothing hosted changed. Design and behaviour changes: `docs/GOOGLE_SIGN_IN_ANDROID.md`. Next: the owner
-builds a debug APK with `GOOGLE_WEB_CLIENT_ID` and repeats the Android Google cases (new user, returning login,
-cancel, network failure, logout, second device) and the email regression; then the merge decision, and
-`feature/auth-google-ios` (`1e6a350`) is adapted to this adapter.
+"Skip nonce check" stays off. LOCAL_TESTED (208/208 focused auth tests, scoped analyze clean) and DEVICE_VERIFIED
+on the Samsung on 2026-11-30 (owner; debug APK of `9f4059d` updated in place for user 0, data kept): session kept
+across the update, logout, cancel, returning login with an existing Google test account, email wrong password,
+email login and restart. Airplane mode now ends as a silent cancel (no message; 6.x showed the network message).
+Not tested on 7.x: new Google user, Sign-up button, second device, languages, release build. Nothing hosted changed.
+**Not PRODUCTION_READY**, no security approval: one nonce per process (limitation), the Google-only deletion blocker.
+Evidence: `docs/GOOGLE_SIGN_IN_ANDROID.md`. Next: the owner's merge decision and whether airplane mode needs a
+message; then `feature/auth-google-ios` (`1e6a350`) is adapted to this adapter.
 **Task 02A.1 (2026-11-28, closed):** Google sign-in for Android is LOCAL_TESTED, HOSTED_VERIFIED and DEVICE_VERIFIED
 (owner, Samsung) on `feature/auth-google-signin`. It is **not** PRODUCTION_READY: Google-only accounts cannot delete
 themselves (mandatory release blocker), and two Google test accounts now exist in production.

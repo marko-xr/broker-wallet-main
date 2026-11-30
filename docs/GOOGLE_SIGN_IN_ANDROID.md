@@ -7,8 +7,9 @@ Status (Android, debug build): **LOCAL_TESTED, HOSTED_VERIFIED, DEVICE_VERIFIED*
 
 **Task 02A, 2026-11-30, branch `feature/auth-google7-secure-nonce`** (cut from `integration/broker-wallet-development`
 `5eb1c90`): `google_sign_in` 6.3.0 → 7.2.0 with an ID-token nonce (section "`google_sign_in` 7.x and the nonce").
-Status: **LOCAL_TESTED** only. Not built, not on a device, nothing hosted changed. The device acceptance below was
-run on 6.3.0 and must be repeated on 7.x.
+Status (Android, debug build of `9f4059d`): **LOCAL_TESTED, DEVICE_VERIFIED** for the cases in "Device acceptance on
+7.x" (owner, Samsung, 2026-11-30). Nothing hosted changed. **Not PRODUCTION_READY**, and the device run is no security
+approval: the nonce is per process, not per attempt (limitation in that section), and the release blocker above stands.
 
 ## What it does
 
@@ -81,9 +82,11 @@ Design (`GoogleSignInNonce`, `PluginGoogleIdTokenSource`):
 - No access token: 7.x returns one only through a separate authorization step that could show a consent screen.
   Supabase accepts an ID token without it (it checks `at_hash` only when an access token is sent).
 
-Behaviour changes from 6.x: the sheet is Credential Manager's; the plugin reports no network code, so a Google-side
-connection failure shows the general "Google sign-in failed" message (a Supabase-side one still shows the network
-message); a missing SHA-1 no longer logs `ApiException: 10`, the debug log names the plugin's error code only.
+Behaviour changes from 6.x: the sheet is Credential Manager's; the plugin reports no network code. On the Samsung
+(2026-11-30) airplane mode ended as a **cancellation**: no sign-in, the button recovered, and the app showed **no
+message** (6.x showed the network message). Other Google-side failures show the general "Google sign-in failed"
+message; a Supabase-side connection failure still shows the network message. A missing SHA-1 no longer logs
+`ApiException: 10`; the debug log names the plugin's error code only.
 Guards: `test/auth/google_sign_in_test.dart` D4 (7.2.x and AGP 8.13.2) and D5 (only the adapter touches the plugin).
 
 ## Platforms
@@ -173,6 +176,57 @@ phone, and at 15:54 UTC no live session and no active-session row (signed out). 
 be removed from the app (Known gaps); removing them is a separate, owner-approved admin step. Email sign-ins of one
 email account at 15:56:59 and 15:57:41 UTC created session claims as expected.
 
+## Device acceptance on 7.x (owner, Samsung SM-S928B, Android 17, 2026-11-30, `google_sign_in` 7.2.0)
+
+Build (agent-run): one debug APK of `9f4059d` from a `git archive` export under `build/_02a7/src`,
+`--target-platform android-arm64`, `GOOGLE_WEB_CLIENT_ID` = the existing Web client (project 285578142613, the one
+the 02A.1 device test used). Gradle step 427 s, exit 0. APK SHA-256 `60aaab19…f5251a47a5`: package
+`com.nmodigital.brokerwallet`, versionCode 1, min/target/compile SDK 24/36/36, debuggable; signed with the debug
+certificate SHA-1 `23:EE:CE:98:…:EF:31` (SHA-256 `6dcf85…9f61`), the same as the installed app and the Android OAuth
+client; the Web client ID appears once in `kernel_blob.bin` (the iOS one does not); the 7.x adapter
+(`GoogleSignInNonce`) is in, the 6.x API is not; Credential Manager, `googleid` and plugin classes are in the dex;
+AndroidX Credentials 1.6.0. Flutter warned that its support for Gradle 8.14.5, AGP 8.13.2 and Kotlin 2.3.10 will
+soon end (no error; backlog).
+
+Install (agent-run, owner-approved, 2026-11-30 13:10:59 +04): `adb -s R5CY10YYLSM install -r --user 0` → Success.
+`firstInstallTime` stayed 2026-11-28 19:35:17 and the user-0 data inodes stayed 3123226 / 3106526 (an in-place update;
+app data kept). Dual App user 95 had no copy before or after. Rollback copy of the replaced APK (SHA-256
+`932949ff…20e107ad6`, same certificate) and the new APK: `C:\Users\xr343\BrokerWallet-Artifacts\02A-google7\` with
+`SHA256SUMS.txt`. A rollback needs its own approval.
+
+Results are the owner's runs; the agent read the app's debug log (`flutter` tag; only fixed categories, emails and ids
+masked). Only existing accounts were used: one of the two existing Google test accounts and the daily email account.
+
+| # | Case | Result |
+|---|---|---|
+| U1 | Open after the update: the existing Google session → Home without signing in | OWNER-VERIFIED PASS (log: new process, profile loaded 13:12:17) |
+| L1 | Logout → Login screen; closed and reopened → still signed out | OWNER-VERIFIED PASS (log: session absent 13:13:00; new process 13:13:05 without a session) |
+| L3 | Close the Google sheet without choosing → no message, button works | OWNER-VERIFIED PASS (no adapter log line) |
+| L4 | Airplane mode → Continue with Google | No sign-in, button recovered, **no message** (6.x: network message). The adapter logs every plugin error except a cancel and logged nothing, so the plugin reported a cancellation. Safe (fails closed); the missing feedback is an owner decision |
+| L2 | Returning login with the same existing Google test account → Home, same account | OWNER-VERIFIED PASS (log: profile loaded 13:15:59; no `token rejected` line) |
+| L1b | Logout of the Google account → Login screen | OWNER-VERIFIED PASS (log: session absent 13:16:13) |
+| E2 | Email account, wrong password → wrong-password message, no sign-in | OWNER-VERIFIED PASS |
+| E1 | Email account, correct password → Home | OWNER-VERIFIED PASS (log: profile loaded 13:18:41) |
+| E4 | Force stop, reopen → Home without signing in | OWNER-VERIFIED PASS (log: new process 13:20:15, profile loaded 13:20:18). A first "close from recents" left the process running, so it was repeated with Force stop |
+
+What L2 shows about the nonce: the adapter sends a token only when its `nonce` claim is this process's hash, and
+Supabase Auth accepted the token with the raw nonce. That proves Supabase's comparison passed only if "Skip nonce
+check" is off; it is off by the owner's policy but was not re-read in this task (the public settings endpoint does
+not show it, and no hosted read was done).
+
+Not tested on 7.x: a new Google user and the Sign-up screen button, a second device (Single Active Device), Arabic
+and English, dark mode, a release-signed build, iOS and web. No hosted integrity read was run, so "no account was
+created" rests on the owner choosing an existing account.
+
+**Security limitation (not removed by any device test):** `google_sign_in` 7.x takes the nonce only in its one
+`initialize` per process, so every Google sign-in in one app process carries the same nonce; a new process gets a
+new one. Supabase Auth keeps no record of used nonces, so an ID token together with its raw nonce can be replayed
+until the token expires (Google ID tokens: about one hour), and within one process any such pair matches the
+process nonce. The raw nonce never leaves memory except in the HTTPS request to Supabase, where the token travels
+with it, so per-process reuse exposes nothing a per-attempt nonce would hide; the nonce stops a token taken without
+its raw nonce, not a replay of a captured request. This was assessed from the SDK and Supabase sources, not proven by
+a security test, and is not a production security approval.
+
 ## Known gaps
 
 - **Mandatory release blocker, unresolved: Delete Account for a Google-only account is refused** (Worker
@@ -186,8 +240,8 @@ email account at 15:56:59 and 15:57:41 UTC created session claims as expected.
 - Change Password / Change Email for a Google-only account were not reviewed (task 02D).
 - On Sign-up the email submit button also shows its spinner while Google runs (it reads `authVM.isLoading`); left
   as it was.
-- `google_sign_in` 7.x (task 02A) is not yet built or device-verified; the acceptance above was run on 6.3.0. iOS and
-  web not implemented on this line.
+- `google_sign_in` 7.x (task 02A): device-verified only for the cases in "Device acceptance on 7.x"; one nonce per
+  process (limitation there); airplane mode shows no message. iOS and web not implemented on this line.
 
 ## Evidence (2026-11-28, Windows, Flutter 3.47.2 / Dart 3.13.2, agent-run)
 

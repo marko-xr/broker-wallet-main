@@ -729,4 +729,197 @@ void main() {
       );
     });
   });
+
+  // BUG-IOS-RECOVERY-COLDSTART-EXPIRED. Production order: the coordinator is
+  // started, and reads the launching link, inside SupabaseBootstrapService
+  // before runApp; the recovery view model subscribes only once runApp builds
+  // the provider tree. Before the fix the expired link was published into a
+  // broadcast stream with no listener and lost, so the app started as if no
+  // link had been opened.
+  group('Cold start from a recovery link', () {
+    /// Starts a coordinator the way the bootstrap does and lets the remaining
+    /// pre-runApp startup work run, with nobody listening yet.
+    Future<({AuthCallbackCoordinator coordinator, StreamController<Uri> links})>
+        coldStart({Uri? initialLink, List<Uri> streamed = const []}) async {
+      final links = StreamController<Uri>.broadcast();
+      final coordinator = AuthCallbackCoordinator.forTesting(
+        links.stream,
+        initialLink: () async => initialLink,
+      );
+      addTearDown(() async {
+        await coordinator.dispose();
+        await links.close();
+      });
+      await coordinator.start();
+      for (final uri in streamed) {
+        links.add(uri);
+      }
+      await pumpEventQueue();
+      return (coordinator: coordinator, links: links);
+    }
+
+    /// The recovery view model as runApp creates it, on the coordinator.
+    ({PasswordRecoveryViewModel vm, _Gateway gateway}) appOn(
+      AuthCallbackCoordinator coordinator, {
+      String? sessionUid,
+    }) {
+      final gateway = _Gateway();
+      final session = _Session(sessionUid);
+      gateway.session = session;
+      final vm = PasswordRecoveryViewModel(
+        gateway: gateway,
+        authRepository: session,
+        callbacks: coordinator.events,
+      );
+      addTearDown(() async {
+        vm.dispose();
+        await gateway.close();
+      });
+      return (vm: vm, gateway: gateway);
+    }
+
+    test(
+        'an expired recovery link that launched the app shows the dead-link '
+        'screen', () async {
+      final start = await coldStart(initialLink: _recoveryErrorCallback);
+      final app = appOn(start.coordinator);
+      await pumpEventQueue();
+
+      expect(app.vm.phase, PasswordRecoveryPhase.linkFailed);
+      expect(app.vm.errorKey, 'resetLinkExpiredMessage');
+      expect(app.vm.holdsRoute, isTrue);
+      expect(app.vm.recoveryUid, isNull);
+      // The launch goes to the expired-link screen whatever the bootstrap says,
+      // signed out or signed in.
+      for (final status in AuthStatus.values) {
+        expect(
+          resolveAuthRedirect(
+            status,
+            '/',
+            passwordRecoveryActive: app.vm.holdsRoute,
+          ),
+          '/reset-password',
+          reason: status.name,
+        );
+      }
+    });
+
+    test('a signed-in launch from an expired recovery link is held the same',
+        () async {
+      final start = await coldStart(initialLink: _recoveryErrorCallback);
+      final app = appOn(start.coordinator, sessionUid: _uid);
+      await pumpEventQueue();
+
+      expect(app.vm.phase, PasswordRecoveryPhase.linkFailed);
+      expect(app.vm.holdsRoute, isTrue);
+      expect(
+        resolveAuthRedirect(
+          AuthStatus.authenticated,
+          '/home',
+          passwordRecoveryActive: app.vm.holdsRoute,
+        ),
+        '/reset-password',
+      );
+    });
+
+    test('the link reaching the stream before any listener is held too',
+        () async {
+      final start = await coldStart(streamed: [_recoveryErrorCallback]);
+      final app = appOn(start.coordinator);
+      await pumpEventQueue();
+
+      expect(app.vm.phase, PasswordRecoveryPhase.linkFailed);
+    });
+
+    test('the launching link seen twice by the OS is claimed once', () async {
+      final start = await coldStart(
+        initialLink: _recoveryErrorCallback,
+        streamed: [_recoveryErrorCallback],
+      );
+      final seen = <AuthCallbackEvent>[];
+      start.coordinator.events.listen(seen.add);
+      await pumpEventQueue();
+
+      expect(seen, hasLength(1));
+      expect(seen.single.kind, AuthCallbackKind.error);
+      expect(seen.single.isPasswordRecovery, isTrue);
+      expect(seen.single.errorCode, 'otp_expired');
+    });
+
+    test('the held link goes to the first listener only, once', () async {
+      final start = await coldStart(initialLink: _recoveryErrorCallback);
+      final first = <AuthCallbackEvent>[];
+      final later = <AuthCallbackEvent>[];
+      start.coordinator.events.listen(first.add);
+      await pumpEventQueue();
+      start.coordinator.events.listen(later.add);
+      await pumpEventQueue();
+
+      expect(first, hasLength(1));
+      expect(later, isEmpty);
+    });
+
+    test('a callback at the general address is still not held', () async {
+      // Email Change reports an error callback on screen, so holding one for
+      // whoever listens later could show a stale error. Only the recovery
+      // address is held, and Email Change ignores that address.
+      final start = await coldStart(
+        initialLink: _genericErrorCallback,
+        streamed: [_emailChangeIntermediateCallback],
+      );
+      final seen = <AuthCallbackEvent>[];
+      start.coordinator.events.listen(seen.add);
+      await pumpEventQueue();
+
+      expect(seen, isEmpty);
+    });
+
+    test('a valid recovery link that launched the app stays with Supabase',
+        () async {
+      final start = await coldStart(initialLink: _recoverySessionCallback);
+      final app = appOn(start.coordinator, sessionUid: _uid);
+      await pumpEventQueue();
+
+      // Nothing was published or held for the session-bearing link.
+      expect(app.vm.phase, PasswordRecoveryPhase.none);
+      expect(app.vm.holdsRoute, isFalse);
+
+      // Supabase's exchange then starts the recovery through the repository.
+      app.gateway.emit(_uid);
+      await pumpEventQueue();
+      expect(app.vm.phase, PasswordRecoveryPhase.active);
+      expect(app.vm.recoveryUid, _uid);
+    });
+
+    test('a launch without a link starts normally', () async {
+      final start = await coldStart();
+      final app = appOn(start.coordinator, sessionUid: _uid);
+      await pumpEventQueue();
+
+      expect(app.vm.phase, PasswordRecoveryPhase.none);
+      expect(app.vm.holdsRoute, isFalse);
+      expect(
+        resolveAuthRedirect(
+          AuthStatus.authenticated,
+          '/home',
+          passwordRecoveryActive: app.vm.holdsRoute,
+        ),
+        isNull,
+      );
+    });
+
+    test('once the app runs, an expired recovery link is delivered live',
+        () async {
+      final start = await coldStart();
+      final app = appOn(start.coordinator);
+      await pumpEventQueue();
+      expect(app.vm.phase, PasswordRecoveryPhase.none);
+
+      start.links.add(_recoveryErrorCallback);
+      await pumpEventQueue();
+
+      expect(app.vm.phase, PasswordRecoveryPhase.linkFailed);
+      expect(app.vm.errorKey, 'resetLinkExpiredMessage');
+    });
+  });
 }

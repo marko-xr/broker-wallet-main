@@ -82,6 +82,19 @@ redirect otherwise renders identical, so no timing heuristic takes part in
 classifying a callback. It requires the new URL to be present in the hosted
 redirect allowlist as an exact entry.
 
+Expired recovery link at cold start (2026-11-30, task 02,
+BUG-IOS-RECOVERY-COLDSTART-EXPIRED): an expired recovery link that launched the
+app was lost, because `AuthCallbackCoordinator` reads the launching link before
+`runApp` while `PasswordRecoveryViewModel` subscribes only once the provider
+tree is built. The coordinator now holds one callback at the recovery address
+for its first listener (`d2baa7b`). The owner's cold-start checks passed on the
+Xcode 27.2 simulator and a real iPhone XS Max, and the owner personally ran the
+complete real Gmail recovery flow (Forgot Password, email received, link
+opened, password changed, sign-in with the new password): OWNER-VERIFIED PASS.
+Two older recovery issues, one in navigation and one with a repeated link, are
+deferred follow-ups. Evidence: `docs/IOS_UISCENE_MIGRATION.md`, "Bug:
+BUG-IOS-RECOVERY-COLDSTART-EXPIRED".
+
 The current-password step is deliberately configuration-gated and off,
 matching the hosted settings the owner verified: minimum length 8, no required
 character classes, Secure password change OFF and Require current password

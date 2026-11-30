@@ -1,16 +1,20 @@
-// Google sign-in / sign-up on Android (task 02A.1).
+// Google sign-in / sign-up on Android (task 02A.1; google_sign_in 7.x with an
+// ID-token nonce, task 02A).
 //
 // A. The repository on a real SupabaseClient behind a recorded HTTP layer and
-//    a fake Google token source: the exact ID-token request, the Single
-//    Active Device claim before any access, cancel, and the error mapping.
-//    No real network: loopback URL, a recording client, a throwing Realtime
-//    transport.
+//    a fake Google token source: the exact ID-token request (with the raw
+//    nonce), the Single Active Device claim before any access, cancel, and
+//    the error mapping. No real network: loopback URL, a recording client, a
+//    throwing Realtime transport.
 // B. The google_sign_in adapter against a fake plugin: configuration gate,
-//    cancel, the plugin state cleared after every attempt, error codes.
+//    one `initialize` per plugin with the hashed nonce, a token accepted only
+//    when it carries that hash, cancel, the plugin state cleared after every
+//    attempt, error codes.
 // C. The shared screen flow against a real AuthViewModel, and the Login view
 //    model's one-sign-in-at-a-time guard.
 // D. Guards: messages in both languages, no leftover "coming soon", no token
-//    in logs, the plugin major version pinned with the reason.
+//    or nonce in logs, the plugin major version, one place that initializes
+//    the plugin.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -26,8 +30,8 @@ import 'package:broker_wallet/src/services/password_recovery_state_store.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/google_sign_in_flow.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/login_viewmodel.dart';
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -201,7 +205,7 @@ class _FakeTokens implements GoogleIdTokenSource {
   bool configured = true;
   GoogleIdTokens? tokens = const GoogleIdTokens(
     idToken: 'google-id-token',
-    accessToken: 'google-access-token',
+    nonce: 'raw-nonce',
   );
   Object? error;
   int calls = 0;
@@ -266,71 +270,80 @@ Future<AuthFailure> _failureOf(Future<Object?> Function() body) async {
 // B. Plugin fakes
 // ---------------------------------------------------------------------------
 
-class _FakeAuthentication implements GoogleSignInAuthentication {
-  _FakeAuthentication(this.idToken, this.accessToken);
+const _webClientId = 'web-client.apps.googleusercontent.com';
 
-  @override
-  final String? idToken;
-  @override
-  final String? accessToken;
-  @override
-  String? get serverAuthCode => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+/// An unsigned JWT with [claims]: the adapter only reads the `nonce` claim,
+/// Supabase Auth verifies the signature.
+String _jwt(Map<String, Object?> claims) =>
+    '${_b64({'alg': 'RS256', 'typ': 'JWT'})}.${_b64(claims)}.signature';
 
 class _FakeAccount implements GoogleSignInAccount {
-  _FakeAccount({this.idToken = 'plugin-id-token', this.error});
+  const _FakeAccount(this.idToken);
 
   final String? idToken;
-  final String accessToken = 'plugin-access-token';
-  final Object? error;
 
   @override
-  Future<GoogleSignInAuthentication> get authentication async {
-    if (error != null) throw error!;
-    return _FakeAuthentication(idToken, accessToken);
-  }
+  GoogleSignInAuthentication get authentication =>
+      GoogleSignInAuthentication(idToken: idToken);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The 7.x plugin. Like Credential Manager, it puts the nonce given to
+/// `initialize` into every ID token it issues.
 class _FakePlugin implements GoogleSignIn {
-  GoogleSignInAccount? current;
-  GoogleSignInAccount? next;
-  Object? signInError;
   final List<String> calls = [];
+  final List<({String? serverClientId, String? nonce})> initializations = [];
+  Object? initializeError;
+  Object? authenticateError;
+  Completer<void>? initializeGate;
+
+  /// The ID token for the nonce the plugin was initialized with.
+  String? Function(String? nonce) token =
+      (nonce) => _jwt({'sub': 'google-1', 'nonce': nonce});
+
+  String? get initializedNonce => initializations.lastOrNull?.nonce;
 
   @override
-  GoogleSignInAccount? get currentUser => current;
-
-  @override
-  Future<GoogleSignInAccount?> signIn() async {
-    calls.add('signIn');
-    if (signInError != null) throw signInError!;
-    current = next;
-    return next;
+  Future<void> initialize({
+    String? clientId,
+    String? serverClientId,
+    String? nonce,
+    String? hostedDomain,
+  }) async {
+    calls.add('initialize');
+    initializations.add((serverClientId: serverClientId, nonce: nonce));
+    if (initializeGate != null) await initializeGate!.future;
+    if (initializeError != null) throw initializeError!;
   }
 
   @override
-  Future<GoogleSignInAccount?> signOut() async {
-    calls.add('signOut');
-    current = null;
-    return null;
+  Future<GoogleSignInAccount> authenticate({
+    List<String> scopeHint = const <String>[],
+  }) async {
+    calls.add('authenticate');
+    if (authenticateError != null) throw authenticateError!;
+    return _FakeAccount(token(initializedNonce));
   }
+
+  @override
+  Future<void> signOut() async => calls.add('signOut');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-PluginGoogleIdTokenSource _adapter(_FakePlugin plugin) =>
+PluginGoogleIdTokenSource _adapter(_FakePlugin plugin,
+        {String webClientId = _webClientId}) =>
     PluginGoogleIdTokenSource(
-      webClientId: 'web-client.apps.googleusercontent.com',
+      webClientId: webClientId,
       platformSupported: true,
       googleSignIn: plugin,
     );
+
+String _sha256Hex(String value) =>
+    crypto.sha256.convert(utf8.encode(value)).toString();
 
 Future<GoogleTokenFailure> _tokenFailureOf(
     Future<Object?> Function() body) async {
@@ -442,9 +455,10 @@ void main() {
       final body = jsonDecode(request.body) as Map<String, Object?>;
       expect(body['provider'], 'google');
       expect(body['id_token'], 'google-id-token');
-      expect(body['access_token'], 'google-access-token');
-      expect(body['nonce'], isNull,
-          reason: 'the Android token carries no nonce, so none is sent');
+      expect(body['nonce'], 'raw-nonce',
+          reason: 'the raw nonce: Supabase hashes it and compares the token');
+      expect(body['access_token'], isNull,
+          reason: 'the ID token is the proof; no access token is requested');
 
       final paths = r.net.paths.toList();
       final tokenAt = paths.indexWhere((p) => p.endsWith('/auth/v1/token'));
@@ -513,6 +527,11 @@ void main() {
           'error': 'invalid request',
           'error_description': 'raw-server-text Bad ID token',
         }): AuthFailureCode.unknown,
+        // Supabase's nonce check refused the token (fails closed, no code).
+        const _Reply(400, {
+          'error': 'invalid nonce',
+          'error_description': 'raw-server-text Nonces mismatch',
+        }): AuthFailureCode.unknown,
         const _Reply(500, {
           'code': 500,
           'msg': 'raw-server-text Database error saving new user',
@@ -557,7 +576,6 @@ void main() {
     test('A10 a Google failure maps to its outcome and reaches no server',
         () async {
       final cases = <GoogleTokenFailure, AuthFailureCode>{
-        GoogleTokenFailure.network: AuthFailureCode.network,
         GoogleTokenFailure.failed: AuthFailureCode.unknown,
         GoogleTokenFailure.notConfigured: AuthFailureCode.providerUnavailable,
       };
@@ -612,72 +630,128 @@ void main() {
       }
     });
 
-    test('B3 a picked account gives its tokens; the plugin state is cleared',
-        () async {
-      final plugin = _FakePlugin()..next = _FakeAccount();
+    test(
+        'B3 the plugin is initialized with the hashed nonce; the token and '
+        'the raw nonce come back; the plugin state is cleared', () async {
+      final plugin = _FakePlugin();
       final tokens = await _adapter(plugin).obtain();
 
-      expect(tokens!.idToken, 'plugin-id-token');
-      expect(tokens.accessToken, 'plugin-access-token');
-      expect(plugin.calls, ['signIn', 'signOut']);
-      expect(plugin.current, isNull);
+      expect(plugin.calls, ['initialize', 'authenticate', 'signOut']);
+      final init = plugin.initializations.single;
+      expect(init.serverClientId, _webClientId);
+      expect(init.nonce, matches(RegExp(r'^[0-9a-f]{64}$')),
+          reason: 'Google receives the SHA-256 hex, never the raw value');
+
+      expect(tokens!.idToken, _jwt({'sub': 'google-1', 'nonce': init.nonce}));
+      expect(tokens.nonce, matches(RegExp(r'^[A-Za-z0-9_-]{43}$')),
+          reason: '32 random bytes, base64url without padding');
+      expect(_sha256Hex(tokens.nonce), init.nonce,
+          reason: 'what Supabase Auth computes from the raw nonce');
+      expect(tokens.toString(), isNot(contains(tokens.nonce)));
     });
 
-    test('B4 an account left signed in is cleared so the user always picks',
+    test(
+        'B4 initialize runs once per plugin, also for concurrent sign-ins and '
+        'other sources; a new plugin (a new process) gets a new nonce',
+        () async {
+      final plugin = _FakePlugin()..initializeGate = Completer<void>();
+      final first = _adapter(plugin).obtain();
+      final second = _adapter(plugin).obtain();
+      await pumpEventQueue();
+      plugin.initializeGate!.complete();
+      final results = await Future.wait([first, second]);
+      final third = await _adapter(plugin).obtain();
+
+      expect(plugin.calls.where((c) => c == 'initialize'), hasLength(1));
+      expect(plugin.calls.where((c) => c == 'authenticate'), hasLength(3));
+      // One nonce per process, by the plugin's contract.
+      expect(
+          {results[0]!.nonce, results[1]!.nonce, third!.nonce}, hasLength(1));
+
+      final otherProcess = _FakePlugin();
+      final fresh = await _adapter(otherProcess).obtain();
+      expect(fresh!.nonce, isNot(third.nonce));
+      expect(otherProcess.initializedNonce, isNot(plugin.initializedNonce));
+    });
+
+    test('B5 closing the picker returns null and still clears the plugin',
         () async {
       final plugin = _FakePlugin()
-        ..current = _FakeAccount(idToken: 'stale')
-        ..next = _FakeAccount();
-      final tokens = await _adapter(plugin).obtain();
-
-      expect(tokens!.idToken, 'plugin-id-token');
-      expect(plugin.calls, ['signOut', 'signIn', 'signOut']);
+        ..authenticateError = const GoogleSignInException(
+            code: GoogleSignInExceptionCode.canceled);
+      expect(await _adapter(plugin).obtain(), isNull);
+      expect(plugin.calls, ['initialize', 'authenticate', 'signOut']);
     });
 
-    test('B5 closing the picker returns null, by result or by error code',
-        () async {
-      final closed = _FakePlugin();
-      expect(await _adapter(closed).obtain(), isNull);
-      expect(closed.calls, ['signIn', 'signOut']);
+    test('B6 every other plugin error is a failure', () async {
+      for (final code in GoogleSignInExceptionCode.values) {
+        if (code == GoogleSignInExceptionCode.canceled) continue;
+        final plugin = _FakePlugin()
+          ..authenticateError =
+              GoogleSignInException(code: code, description: 'raw-plugin-text');
+        expect(await _tokenFailureOf(_adapter(plugin).obtain),
+            GoogleTokenFailure.failed,
+            reason: code.name);
+        expect(plugin.calls.last, 'signOut', reason: code.name);
+      }
 
-      final cancelled = _FakePlugin()
-        ..signInError = PlatformException(code: 'sign_in_canceled');
-      expect(await _adapter(cancelled).obtain(), isNull);
-    });
-
-    test('B6 plugin errors map to network or failed', () async {
-      final network = _FakePlugin()
-        ..signInError = PlatformException(code: 'network_error');
-      expect(await _tokenFailureOf(_adapter(network).obtain),
-          GoogleTokenFailure.network);
-      expect(network.calls.last, 'signOut');
-
-      final developerError = PlatformException(
-        code: 'sign_in_failed',
-        message: 'com.google.android.gms.common.api.ApiException: 10: ',
-      );
-      final misconfigured = _FakePlugin()..signInError = developerError;
-      expect(await _tokenFailureOf(_adapter(misconfigured).obtain),
-          GoogleTokenFailure.failed);
-      expect(PluginGoogleIdTokenSource.androidStatusOf(developerError), 10);
-
-      final other = _FakePlugin()..signInError = StateError('boom');
+      final other = _FakePlugin()..authenticateError = StateError('boom');
       expect(await _tokenFailureOf(_adapter(other).obtain),
           GoogleTokenFailure.failed);
     });
 
-    test('B7 no ID token, or a token step that fails, is a failure', () async {
-      final noToken = _FakePlugin()..next = _FakeAccount(idToken: null);
-      expect(await _tokenFailureOf(_adapter(noToken).obtain),
-          GoogleTokenFailure.failed);
-      expect(noToken.calls.last, 'signOut');
+    test('B7 a token without this nonce never leaves the adapter', () async {
+      final tokens = <String, String? Function(String?)>{
+        'no ID token': (_) => null,
+        'empty ID token': (_) => '',
+        'no nonce claim': (_) => _jwt({'sub': 'google-1'}),
+        'another nonce': (_) =>
+            _jwt({'sub': 'google-1', 'nonce': _sha256Hex('other')}),
+        'the hash in upper case': (nonce) =>
+            _jwt({'sub': 'google-1', 'nonce': nonce?.toUpperCase()}),
+        'not a JWT': (_) => 'opaque-token',
+        'unreadable claims': (_) => 'a.%%%.c',
+      };
+      for (final entry in tokens.entries) {
+        final plugin = _FakePlugin()..token = entry.value;
+        expect(await _tokenFailureOf(_adapter(plugin).obtain),
+            GoogleTokenFailure.failed,
+            reason: entry.key);
+        expect(plugin.calls.last, 'signOut', reason: entry.key);
+      }
+    });
 
-      final tokenStep = _FakePlugin()
-        ..next = _FakeAccount(
-            error: PlatformException(code: 'failed_to_recover_auth'));
-      expect(await _tokenFailureOf(_adapter(tokenStep).obtain),
+    test('B8 a failed initialize is never repeated and nothing else is called',
+        () async {
+      final plugin = _FakePlugin()..initializeError = StateError('init');
+      final source = _adapter(plugin);
+      expect(await _tokenFailureOf(source.obtain), GoogleTokenFailure.failed);
+      expect(await _tokenFailureOf(source.obtain), GoogleTokenFailure.failed);
+      expect(plugin.calls, ['initialize']);
+    });
+
+    test('B9 an initialized plugin is not reused for another client ID',
+        () async {
+      final plugin = _FakePlugin();
+      expect(await _adapter(plugin).obtain(), isNotNull);
+      expect(
+          await _tokenFailureOf(
+              _adapter(plugin, webClientId: 'other.apps.googleusercontent.com')
+                  .obtain),
           GoogleTokenFailure.failed);
-      expect(tokenStep.calls.last, 'signOut');
+      expect(plugin.calls.where((c) => c == 'initialize'), hasLength(1));
+    });
+
+    test('B10 the nonce hash is the one Supabase Auth computes', () {
+      // Supabase Auth: fmt.Sprintf("%x", sha256.Sum256([]byte(nonce))).
+      expect(GoogleSignInNonce.hash('abc'),
+          'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+      final nonce = GoogleSignInNonce.generate();
+      expect(nonce.hashed, GoogleSignInNonce.hash(nonce.raw));
+      expect(GoogleSignInNonce.generate().raw, isNot(nonce.raw));
+      expect(nonce.toString(), isNot(contains(nonce.raw)));
+      expect(PluginGoogleIdTokenSource.nonceClaimOf(_jwt({'nonce': 'n-1'})),
+          'n-1');
     });
   });
 
@@ -815,7 +889,7 @@ void main() {
       }
     });
 
-    test('D3 no token, account or raw plugin text is ever logged', () {
+    test('D3 no token, nonce, account or raw plugin text is ever logged', () {
       final source = _read('lib/src/services/google_id_token_source.dart');
       final logs = RegExp(r'(debugPrint|print)\(([^;]*);', dotAll: true)
           .allMatches(source)
@@ -830,6 +904,13 @@ void main() {
           'account',
           'email',
           'error.message',
+          'description',
+          'details',
+          'nonce',
+          'raw',
+          'hashed',
+          r'$error',
+          '{error}',
         ]) {
           expect(log, isNot(contains(secret)), reason: log);
         }
@@ -838,16 +919,33 @@ void main() {
           _read('lib/src/repositories/supabase_auth_repository.dart');
       expect(repository, isNot(contains(r'$tokens')));
       expect(repository, isNot(contains('tokens.idToken}')));
+      expect(repository, isNot(contains('tokens.nonce}')));
     });
 
-    test('D4 google_sign_in stays on 6.x until its own 7.x migration', () {
-      // 7.x (Credential Manager) needs the Android Gradle plugin 8.12.1. The
-      // app is on 8.13.2 since the AGP upgrade, but the 7.x migration (app
-      // nonce, new API) is a separate task, so 6.x stays pinned until then.
+    test('D4 google_sign_in is on 7.2.x, which needs AGP 8.12.1 or later', () {
+      // 7.x uses Credential Manager on Android and takes the app's ID-token
+      // nonce; its Android libraries need the Android Gradle plugin 8.12.1.
       final pubspec = _read('pubspec.yaml');
-      expect(RegExp(r'\n  google_sign_in: \^6\.').hasMatch(pubspec), isTrue);
+      expect(RegExp(r'\n  google_sign_in: \^7\.2\.').hasMatch(pubspec), isTrue);
       expect(_read('android/settings.gradle'),
           contains('"com.android.application" version "8.13.2"'));
+    });
+
+    test('D5 only the adapter touches the process-wide plugin', () {
+      // `GoogleSignIn.instance.initialize` may run once per process; any
+      // second caller would make the nonce undefined.
+      final users = Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .where((f) {
+            final source = f.readAsStringSync();
+            return source.contains('GoogleSignIn.instance') ||
+                source.contains('package:google_sign_in/');
+          })
+          .map((f) => f.path.replaceAll(r'\', '/'))
+          .toList();
+      expect(users, ['lib/src/services/google_id_token_source.dart']);
     });
   });
 }

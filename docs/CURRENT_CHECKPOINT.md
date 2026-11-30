@@ -20,18 +20,21 @@ Documentation map: `docs/README.md`.
 
 Never promote a status without the evidence named in this page or in a linked document.
 
-## Git map (read 2026-11-29; remote tips read with `git ls-remote`, no fetch)
+## Git map (read 2026-11-30; remote tips read with `git ls-remote`, no fetch)
 
-- **Development baseline (local; origin is still at `2621654`):** the tip of
+- **Development baseline (local; origin is at `5eb1c90`):** the tip of
   `integration/broker-wallet-development`. Merge `6d2fcf4` = `chore/task01-final-handoff` `f01bcc9` +
   `feature/auth-google-signin` (`cadd04f` code, `1e41c2c` device-acceptance docs), docs `2621654`, then merge
-  `0e67110` = `2621654` + `chore/android-agp-8.13.2` `f1c8973` (AGP 8.13.2). Both merges had no conflicts; the tree of
-  `0e67110` equals `f1c8973`'s, the tested tree, and the tip adds only this page's update. Cut each new task branch
-  from this tip and merge accepted tasks back into it; `main` is not involved.
-- **Task 02A, `google_sign_in` 7.x (local, not pushed, not merged):** `feature/auth-google7-secure-nonce`, cut from
-  the development baseline `5eb1c90`: 6.3.0 → 7.2.0 with an ID-token nonce (see NOW below).
-- **Task AGP 8.13.2 (local; origin has the branch at `2621654`, `f1c8973` not pushed):** `chore/android-agp-8.13.2`,
-  cut from the development baseline `2621654`: Android Gradle plugin 8.11.1 → 8.13.2 plus a compileSdk floor for four
+  `0e67110` = `2621654` + `chore/android-agp-8.13.2` `f1c8973` (AGP 8.13.2), docs `5eb1c90`, then merge `199b8dc` =
+  `5eb1c90` + `feature/auth-google7-secure-nonce` `7130080` (task 02A, `google_sign_in` 7.2.0). All merges had no
+  conflicts; the tree of `0e67110` equals `f1c8973`'s and the tree of `199b8dc` equals `7130080`'s, the tested trees,
+  and the tip adds only this page's and the Google topic document's update. Cut each new task branch from this tip and
+  merge accepted tasks back into it; `main` is not involved.
+- **Task 02A, `google_sign_in` 7.x (on origin at `7130080`):** `feature/auth-google7-secure-nonce`, cut from
+  the development baseline `5eb1c90`: 6.3.0 → 7.2.0 with an ID-token nonce (see NOW below). Merged into the
+  development baseline above (merge `199b8dc`).
+- **Task AGP 8.13.2 (origin has the branch at `2621654`; `f1c8973` is on origin through the development
+  baseline):** `chore/android-agp-8.13.2`, cut from the development baseline `2621654`: Android Gradle plugin 8.11.1 → 8.13.2 plus a compileSdk floor for four
   plugin modules (see Android below). `docs/ANDROID_AGP_UPGRADE.md`. Merged into the development baseline above
   (merge `0e67110`).
 - **Task 02A.1:** `feature/auth-google-signin` `1e41c2c` (on origin), cut from `f01bcc9`: Google sign-in for
@@ -86,6 +89,10 @@ Never promote a status without the evidence named in this page or in a linked do
 | Phone accounts, Model X (B1–C4) | Base (`5d15ddb`, `ceb488d`) | Yes (PGlite, Worker 359/359, Flutter 2,453) | **No** | **No** | `PHONE_AUTH_ENABLED` defaults to false. Migrations `20261122120000`, `130000`, `140000` NOT applied; no hook enabled; Worker phone routes NOT deployed. `docs/PHONE_ACCOUNT_SECURITY_DESIGN.md` |
 | Google sign-in / sign-up, Android (task 02A.1) | `feature/auth-google-signin` (`cadd04f`) | Yes (26 Google tests; 204 with related auth files, 2026-11-28) | Yes: owner set up the Google clients (debug SHA-1 only, OAuth app in Testing) and the Supabase Google provider; read-only integrity check after the device test: 2 Google test accounts, one user, profile and identity each, no duplicates or linking | Yes (owner, Samsung, 2026-11-28): new user, Sign-up screen, logout, returning login, cancel, network failure, restart, Arabic/English, second device, email/password regression | **Release blocker: Google-only accounts cannot use Delete Account** (Worker refuses, fail-closed). Off unless built with `GOOGLE_WEB_CLIENT_ID`; iOS and web report "not available". `docs/GOOGLE_SIGN_IN_ANDROID.md` |
 | Apple sign-in | None | – | – | – | Task 02B |
+
+Since merge `199b8dc` (2026-11-30) the development baseline runs Android Google sign-in on `google_sign_in` 7.2.0 with
+an ID-token nonce (task 02A); the Google row above records the 6.x acceptance of task 02A.1. The 7.x status and its
+open follow-ups are in NOW below.
 
 Phone accounts need a separate Supabase staging project and a real SMS/verify provider (business licence and UAE sender
 registration) before any hosted step. No OTP tests on the shared project.
@@ -171,18 +178,22 @@ approval.
 **Task AGP 8.13.2 (2026-11-29, integrated):** AGP 8.11.1 → 8.13.2 is LOCAL_TESTED on `chore/android-agp-8.13.2`
 (debug and debug-signed release APK builds, Gradle and AAR metadata checks, 26 Google sign-in tests); not installed on
 any device. It is integrated into the development baseline `integration/broker-wallet-development` (merge `0e67110`,
-local, not pushed). It meets the AGP floor of the `google_sign_in` 7.2.x migration (task 02A below).
-**Task 02A (2026-11-30, `google_sign_in` 7.x):** `feature/auth-google7-secure-nonce` moves Android Google sign-in to
-`google_sign_in` 7.2.0 (Credential Manager) with an ID-token nonce: one random nonce per app process (7.x allows one
+on origin). It meets the AGP floor of the `google_sign_in` 7.2.x migration (task 02A below).
+**Task 02A (2026-11-30, `google_sign_in` 7.x, integrated):** `feature/auth-google7-secure-nonce` moves Android
+Google sign-in to `google_sign_in` 7.2.0 (Credential Manager) with an ID-token nonce: one random nonce per app process (7.x allows one
 `initialize` per process), its SHA-256 to Google, the raw value to Supabase only with a token that carries that hash;
 "Skip nonce check" stays off. LOCAL_TESTED (208/208 focused auth tests, scoped analyze clean) and DEVICE_VERIFIED
 on the Samsung on 2026-11-30 (owner; debug APK of `9f4059d` updated in place for user 0, data kept): session kept
 across the update, logout, cancel, returning login with an existing Google test account, email wrong password,
-email login and restart. Airplane mode now ends as a silent cancel (no message; 6.x showed the network message).
-Not tested on 7.x: new Google user, Sign-up button, second device, languages, release build. Nothing hosted changed.
-**Not PRODUCTION_READY**, no security approval: one nonce per process (limitation), the Google-only deletion blocker.
-Evidence: `docs/GOOGLE_SIGN_IN_ANDROID.md`. Next: the owner's merge decision and whether airplane mode needs a
-message; then `feature/auth-google-ios` (`1e6a350`) is adapted to this adapter.
+email login and restart. Nothing hosted changed. Integrated into the development baseline (merge `199b8dc`, local,
+not pushed); the merge changed no file, so this evidence covers its tree. **Not PRODUCTION_READY**, no security
+approval; the Google-only deletion blocker stands. Open follow-ups (`docs/GOOGLE_SIGN_IN_ANDROID.md`, "Open
+follow-ups of task 02A"): **FU-02A-NETWORK-UX**, airplane mode now ends as a silent cancel with no message (6.x showed
+the network message), the owner decides whether a message is needed; **FU-02A-UNTESTED-7X**, new Google user, Sign-up
+button, second device, Arabic/English, dark mode and a release build not run on 7.x; **FU-02A-NONCE-PER-PROCESS**,
+one nonce per app process (7.x limitation), assessed from sources only, needs a security decision before any
+release. Then `feature/auth-google-ios` (`1e6a350`) is adapted to the 7.x adapter (a trial merge with the task
+branch conflicts only in `lib/src/services/google_id_token_source.dart` and `test/auth/google_sign_in_test.dart`).
 **Task 02A.1 (2026-11-28, closed):** Google sign-in for Android is LOCAL_TESTED, HOSTED_VERIFIED and DEVICE_VERIFIED
 (owner, Samsung) on `feature/auth-google-signin`. It is **not** PRODUCTION_READY: Google-only accounts cannot delete
 themselves (mandatory release blocker), and two Google test accounts now exist in production.

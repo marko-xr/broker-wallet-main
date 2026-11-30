@@ -10,6 +10,8 @@ Status (Android, debug build): **LOCAL_TESTED, HOSTED_VERIFIED, DEVICE_VERIFIED*
 Status (Android, debug build of `9f4059d`): **LOCAL_TESTED, DEVICE_VERIFIED** for the cases in "Device acceptance on
 7.x" (owner, Samsung, 2026-11-30). Nothing hosted changed. **Not PRODUCTION_READY**, and the device run is no security
 approval: the nonce is per process, not per attempt (limitation in that section), and the release blocker above stands.
+Integrated into `integration/broker-wallet-development` on 2026-11-30 (merge `199b8dc` = `5eb1c90` + `7130080`, no
+conflicts, merge tree equal to `7130080`'s). Open follow-ups: "Open follow-ups of task 02A" below.
 
 ## What it does
 
@@ -241,7 +243,26 @@ a security test, and is not a production security approval.
 - On Sign-up the email submit button also shows its spinner while Google runs (it reads `authVM.isLoading`); left
   as it was.
 - `google_sign_in` 7.x (task 02A): device-verified only for the cases in "Device acceptance on 7.x"; one nonce per
-  process (limitation there); airplane mode shows no message. iOS and web not implemented on this line.
+  process (limitation there); airplane mode shows no message. iOS and web not implemented on this line. Tracked
+  below.
+
+## Open follow-ups of task 02A (recorded at integration, 2026-11-30)
+
+None of these blocks the merge into the development baseline; each is open, and none was worked on.
+
+- **FU-02A-NETWORK-UX (UX regression).** With no network, 7.x ends Google sign-in as a cancellation: no sign-in, the
+  button recovers, and **no message** appears (device case L4 on 7.x). On 6.x the same case showed the network message
+  (L4 of 02A.1). It fails closed, but the user is not told why nothing happened. The plugin reports no network code,
+  so a message would need another signal. Showing one is a user-facing change: the owner decides whether it is
+  needed and how; nothing was changed.
+- **FU-02A-UNTESTED-7X (acceptance gaps).** Not run on 7.x: a new Google user (G1) and the Sign-up screen button (G9),
+  a second device with the same account (G8, Single Active Device), Arabic and English (L6), dark mode, a
+  release-signed build (it also needs the release/upload and Play App Signing OAuth clients), iOS and web. A new-user
+  run creates a production account, so it needs the owner's approval and a read-only integrity check afterwards.
+- **FU-02A-NONCE-PER-PROCESS (security limitation).** `google_sign_in` 7.x takes the nonce only in its one
+  `initialize` per process, so every Google sign-in in one app process carries the same nonce (the "Security
+  limitation" paragraph in "Device acceptance on 7.x"). The assessment comes from the SDK and Supabase sources, not
+  from a security test. It needs the owner's explicit security decision (accept, or a different design) before any release.
 
 ## Evidence (2026-11-28, Windows, Flutter 3.47.2 / Dart 3.13.2, agent-run)
 

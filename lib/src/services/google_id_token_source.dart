@@ -103,32 +103,45 @@ class GoogleSignInNonce {
 class _Initialization {
   const _Initialization(this.serverClientId, this.nonce);
 
-  final String serverClientId;
+  /// Null on iOS, which takes its client from `Info.plist`.
+  final String? serverClientId;
   final GoogleSignInNonce nonce;
 }
 
-/// [GoogleIdTokenSource] on the `google_sign_in` plugin (7.x, Credential
-/// Manager on Android).
+/// [GoogleIdTokenSource] on the `google_sign_in` plugin (7.x: Credential
+/// Manager on Android, the GoogleSignIn SDK on iOS).
 ///
-/// Android only for now. iOS needs its own client ID and URL scheme, and the
-/// web plugin does not return an ID token from a button of the app's own;
-/// both report "not configured" rather than starting a flow that cannot end.
+/// - Android: the ID token is issued to the Web client ID (`serverClientId`).
+/// - iOS: the client ID and its URL scheme come from `Info.plist`, both built
+///   from one value in `ios/Flutter/GoogleSignIn.xcconfig`; the Dart side
+///   passes neither a client ID nor a server client ID, so it can never name
+///   a client whose scheme is missing (the Google SDK ends the app in that
+///   case), and the ID token is issued to the iOS client. The
+///   `GOOGLE_SIGN_IN_IOS` build flag turns it on.
+/// - Web and other platforms report "not configured": the web plugin does not
+///   return an ID token from a button of the app's own.
 ///
-/// The plugin is initialized on the first Google sign-in, never at startup,
-/// so an unconfigured build never touches it. Its own signed-in state is not
-/// kept: Supabase holds the session. It is cleared after every attempt.
+/// Both platforms use the same process nonce ([GoogleSignInNonce]) and accept
+/// a token only when it carries its hash. The plugin is initialized on the
+/// first Google sign-in, never at startup, so an unconfigured build never
+/// touches it. Its own signed-in state is not kept: Supabase holds the
+/// session. It is cleared after every attempt.
 class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
   PluginGoogleIdTokenSource({
     String? webClientId,
-    bool? platformSupported,
+    bool? iosEnabled,
+    TargetPlatform? platform,
     @visibleForTesting GoogleSignIn? googleSignIn,
   })  : _webClientId = (webClientId ?? SupabaseConfig.googleWebClientId).trim(),
-        _platformSupported = platformSupported ??
-            (!kIsWeb && defaultTargetPlatform == TargetPlatform.android),
+        _iosEnabled = iosEnabled ?? SupabaseConfig.googleSignInIos,
+        _platform = kIsWeb ? null : (platform ?? defaultTargetPlatform),
         _googleSignInOverride = googleSignIn;
 
   final String _webClientId;
-  final bool _platformSupported;
+  final bool _iosEnabled;
+
+  /// Null on the web.
+  final TargetPlatform? _platform;
   final GoogleSignIn? _googleSignInOverride;
 
   GoogleSignIn get _google => _googleSignInOverride ?? GoogleSignIn.instance;
@@ -141,7 +154,17 @@ class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
       Expando<Future<_Initialization>>('google_sign_in initialize');
 
   @override
-  bool get isConfigured => _platformSupported && _webClientId.isNotEmpty;
+  bool get isConfigured => switch (_platform) {
+        TargetPlatform.android => _webClientId.isNotEmpty,
+        TargetPlatform.iOS => _iosEnabled,
+        _ => false,
+      };
+
+  /// The `serverClientId` this source initializes the plugin with: the Web
+  /// client ID on Android; none on iOS, where the plugin takes `GIDClientID`
+  /// from `Info.plist` and the ID token is issued to that iOS client.
+  String? get _serverClientId =>
+      _platform == TargetPlatform.iOS ? null : _webClientId;
 
   @override
   Future<GoogleIdTokens?> obtain() async {
@@ -189,11 +212,12 @@ class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
   }
 
   Future<GoogleSignInNonce> _initialized(GoogleSignIn google) async {
+    final serverClientId = _serverClientId;
     final initialization =
-        _initializations[google] ??= _initialize(google, _webClientId);
+        _initializations[google] ??= _initialize(google, serverClientId);
     final done = await initialization;
     // Another client ID cannot be applied to an initialized plugin.
-    if (done.serverClientId != _webClientId) {
+    if (done.serverClientId != serverClientId) {
       throw StateError('google_sign_in is initialized for another client');
     }
     return done.nonce;
@@ -201,12 +225,14 @@ class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
 
   static Future<_Initialization> _initialize(
     GoogleSignIn google,
-    String serverClientId,
+    String? serverClientId,
   ) async {
     final nonce = GoogleSignInNonce.generate();
     // Android issues the ID token to the Web client ID (its audience in
-    // Supabase); `clientId` is not used on Android. The default scopes
-    // (`openid`, email, profile) are all an ID token for Supabase needs.
+    // Supabase); `clientId` is not used on Android. iOS gets no client ID
+    // from Dart: the plugin then keeps the GoogleSignIn SDK's configuration
+    // from `Info.plist`. The default scopes (`openid`, email, profile) are
+    // all an ID token for Supabase needs.
     await google.initialize(
       serverClientId: serverClientId,
       nonce: nonce.hashed,

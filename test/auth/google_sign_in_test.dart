@@ -1,5 +1,5 @@
 // Google sign-in / sign-up on Android (task 02A.1; google_sign_in 7.x with an
-// ID-token nonce, task 02A).
+// ID-token nonce, task 02A) and iOS (task 02A.2, adapted to 7.x).
 //
 // A. The repository on a real SupabaseClient behind a recorded HTTP layer and
 //    a fake Google token source: the exact ID-token request (with the raw
@@ -9,12 +9,12 @@
 // B. The google_sign_in adapter against a fake plugin: configuration gate,
 //    one `initialize` per plugin with the hashed nonce, a token accepted only
 //    when it carries that hash, cancel, the plugin state cleared after every
-//    attempt, error codes.
+//    attempt, error codes; on iOS no client named from Dart.
 // C. The shared screen flow against a real AuthViewModel, and the Login view
 //    model's one-sign-in-at-a-time guard.
 // D. Guards: messages in both languages, no leftover "coming soon", no token
 //    or nonce in logs, the plugin major version, one place that initializes
-//    the plugin.
+//    the plugin, the iOS client ID and URL scheme from one xcconfig value.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -294,7 +294,8 @@ class _FakeAccount implements GoogleSignInAccount {
 /// `initialize` into every ID token it issues.
 class _FakePlugin implements GoogleSignIn {
   final List<String> calls = [];
-  final List<({String? serverClientId, String? nonce})> initializations = [];
+  final List<({String? clientId, String? serverClientId, String? nonce})>
+      initializations = [];
   Object? initializeError;
   Object? authenticateError;
   Completer<void>? initializeGate;
@@ -313,7 +314,8 @@ class _FakePlugin implements GoogleSignIn {
     String? hostedDomain,
   }) async {
     calls.add('initialize');
-    initializations.add((serverClientId: serverClientId, nonce: nonce));
+    initializations.add(
+        (clientId: clientId, serverClientId: serverClientId, nonce: nonce));
     if (initializeGate != null) await initializeGate!.future;
     if (initializeError != null) throw initializeError!;
   }
@@ -338,7 +340,17 @@ PluginGoogleIdTokenSource _adapter(_FakePlugin plugin,
         {String webClientId = _webClientId}) =>
     PluginGoogleIdTokenSource(
       webClientId: webClientId,
-      platformSupported: true,
+      platform: TargetPlatform.android,
+      googleSignIn: plugin,
+    );
+
+/// An iOS build with `GOOGLE_SIGN_IN_IOS` on. The Web client ID is set to
+/// prove that iOS never uses it.
+PluginGoogleIdTokenSource _iosAdapter(_FakePlugin plugin) =>
+    PluginGoogleIdTokenSource(
+      webClientId: _webClientId,
+      iosEnabled: true,
+      platform: TargetPlatform.iOS,
       googleSignIn: plugin,
     );
 
@@ -608,9 +620,14 @@ void main() {
         () async {
       final plugin = _FakePlugin();
       final noId = PluginGoogleIdTokenSource(
-          webClientId: '  ', platformSupported: true, googleSignIn: plugin);
+          webClientId: '  ',
+          platform: TargetPlatform.android,
+          googleSignIn: plugin);
       final noPlatform = PluginGoogleIdTokenSource(
-          webClientId: 'id', platformSupported: false, googleSignIn: plugin);
+          webClientId: 'id',
+          iosEnabled: true,
+          platform: TargetPlatform.windows,
+          googleSignIn: plugin);
       expect(noId.isConfigured, isFalse);
       expect(noPlatform.isConfigured, isFalse);
       expect(
@@ -618,13 +635,23 @@ void main() {
       expect(plugin.calls, isEmpty);
     });
 
-    test('B2 only Android is a supported platform today', () {
+    test('B2 Android needs the Web client ID; iOS needs its build flag', () {
       expect(PluginGoogleIdTokenSource(webClientId: 'id').isConfigured, isTrue,
           reason: 'flutter_test defaults to Android');
+      expect(
+          PluginGoogleIdTokenSource(webClientId: '', iosEnabled: true)
+              .isConfigured,
+          isFalse,
+          reason: 'the iOS flag never turns Android on');
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       try {
         expect(
-            PluginGoogleIdTokenSource(webClientId: 'id').isConfigured, isFalse);
+            PluginGoogleIdTokenSource(webClientId: 'id').isConfigured, isFalse,
+            reason: 'iOS stays off by default, even with the Web client ID');
+        expect(
+            PluginGoogleIdTokenSource(webClientId: '', iosEnabled: true)
+                .isConfigured,
+            isTrue);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -639,6 +666,7 @@ void main() {
       expect(plugin.calls, ['initialize', 'authenticate', 'signOut']);
       final init = plugin.initializations.single;
       expect(init.serverClientId, _webClientId);
+      expect(init.clientId, isNull, reason: 'not used on Android');
       expect(init.nonce, matches(RegExp(r'^[0-9a-f]{64}$')),
           reason: 'Google receives the SHA-256 hex, never the raw value');
 
@@ -752,6 +780,60 @@ void main() {
       expect(nonce.toString(), isNot(contains(nonce.raw)));
       expect(PluginGoogleIdTokenSource.nonceClaimOf(_jwt({'nonce': 'n-1'})),
           'n-1');
+    });
+
+    test(
+        'B11 iOS names no client from Dart and uses the same hashed nonce '
+        'and token check', () async {
+      final plugin = _FakePlugin();
+      final tokens = await _iosAdapter(plugin).obtain();
+
+      expect(plugin.calls, ['initialize', 'authenticate', 'signOut']);
+      final init = plugin.initializations.single;
+      // GIDClientID and its URL scheme come from Info.plist, so Dart never
+      // names a client whose scheme could be missing; the ID token is issued
+      // to the iOS client, never to the Web client.
+      expect(init.clientId, isNull);
+      expect(init.serverClientId, isNull);
+      expect(init.nonce, matches(RegExp(r'^[0-9a-f]{64}$')));
+
+      expect(tokens!.idToken, _jwt({'sub': 'google-1', 'nonce': init.nonce}));
+      expect(_sha256Hex(tokens.nonce), init.nonce);
+    });
+
+    test(
+        'B12 iOS: off without its build flag, a cancel is null, and a token '
+        'without this nonce or a plugin error fails closed', () async {
+      final untouched = _FakePlugin();
+      final off = PluginGoogleIdTokenSource(
+        webClientId: _webClientId,
+        iosEnabled: false,
+        platform: TargetPlatform.iOS,
+        googleSignIn: untouched,
+      );
+      expect(off.isConfigured, isFalse);
+      expect(
+          await _tokenFailureOf(off.obtain), GoogleTokenFailure.notConfigured);
+      expect(untouched.calls, isEmpty);
+
+      final cancelled = _FakePlugin()
+        ..authenticateError = const GoogleSignInException(
+            code: GoogleSignInExceptionCode.canceled);
+      expect(await _iosAdapter(cancelled).obtain(), isNull);
+      expect(cancelled.calls, ['initialize', 'authenticate', 'signOut']);
+
+      final noNonce = _FakePlugin()..token = (_) => _jwt({'sub': 'google-1'});
+      expect(await _tokenFailureOf(_iosAdapter(noNonce).obtain),
+          GoogleTokenFailure.failed);
+      expect(noNonce.calls.last, 'signOut');
+
+      final misconfigured = _FakePlugin()
+        ..authenticateError = const GoogleSignInException(
+            code: GoogleSignInExceptionCode.clientConfigurationError,
+            description: 'raw-plugin-text');
+      expect(await _tokenFailureOf(_iosAdapter(misconfigured).obtain),
+          GoogleTokenFailure.failed);
+      expect(misconfigured.calls.last, 'signOut');
     });
   });
 
@@ -946,6 +1028,36 @@ void main() {
           .map((f) => f.path.replaceAll(r'\', '/'))
           .toList();
       expect(users, ['lib/src/services/google_id_token_source.dart']);
+    });
+
+    test('D6 iOS client ID and URL scheme come from one xcconfig value', () {
+      final plist = _read('ios/Runner/Info.plist').replaceAll('\r\n', '\n');
+      expect(
+          plist,
+          contains('<key>GIDClientID</key>\n    <string>'
+              r'$(GOOGLE_IOS_CLIENT_ID_PREFIX).apps.googleusercontent.com'
+              '</string>'));
+      final schemes =
+          RegExp(r'<string>(com\.googleusercontent\.apps\.[^<]*)</string>')
+              .allMatches(plist)
+              .map((m) => m.group(1))
+              .toList();
+      expect(schemes,
+          [r'com.googleusercontent.apps.$(GOOGLE_IOS_CLIENT_ID_PREFIX)'],
+          reason:
+              'one Google scheme, never a hard-coded client of any project');
+      expect(plist, isNot(contains('GIDServerClientID')));
+
+      final xcconfig = _read('ios/Flutter/GoogleSignIn.xcconfig');
+      expect(
+          RegExp(r'^GOOGLE_IOS_CLIENT_ID_PREFIX =', multiLine: true)
+              .hasMatch(xcconfig),
+          isTrue);
+      for (final config in ['Debug', 'Release']) {
+        expect(_read('ios/Flutter/$config.xcconfig'),
+            contains('#include "GoogleSignIn.xcconfig"'),
+            reason: '$config (Profile uses Release)');
+      }
     });
   });
 }

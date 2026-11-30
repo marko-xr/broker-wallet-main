@@ -334,6 +334,16 @@ class SignInViewModel extends ChangeNotifier {
     );
   }
 
+  /// Web: tells how a Google sign-in started here ended when it came back to
+  /// this screen without a session (a cancel says nothing).
+  void showGoogleWebReturn(BuildContext context) {
+    if (_disposed) return;
+    GoogleSignInFlow.showWebReturn(
+      context,
+      showError: (message) => _showToast(message, Colors.red),
+    );
+  }
+
   /// Opens the password-reset request sheet.
   ///
   /// This is the Login screen's existing "Forgot password?" action, which until

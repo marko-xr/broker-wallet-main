@@ -32,6 +32,7 @@ import 'src/viewmodels/fast_upload_viewmodel.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:broker_wallet/src/services/subscription/payment_navigation.dart';
 import 'package:broker_wallet/src/services/web_start_route.dart';
+import 'package:broker_wallet/src/services/google_web_sign_in.dart';
 import 'package:broker_wallet/src/services/web_maps_loader.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -269,6 +270,9 @@ Future<void> _main() async {
   if (kIsWeb) {
     PaymentReturnStore.capture(Uri.base);
     WebStartRoute.capture(Uri.base);
+    // A browser back from Google. Read before Supabase starts: the address
+    // is the only place its one-time code exists.
+    if (SupabaseConfig.googleSignInWeb) GoogleWebSignInReturn.capture(Uri.base);
   }
 
   // Maps in a browser need Google's script; it loads while the services start.
@@ -276,6 +280,8 @@ Future<void> _main() async {
 
   // Ensure all services are initialized before running the app
   await initializeAppServices();
+  // Only after a return from Google: which screen it started from.
+  if (kIsWeb) await GoogleWebSignInReturn.restoreScreen();
   await webMaps;
   _mark('services');
   // Before runApp, so the first account attach is not missed; not awaited.

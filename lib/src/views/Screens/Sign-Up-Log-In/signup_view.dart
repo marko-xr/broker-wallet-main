@@ -33,7 +33,15 @@ class _SignUpViewState extends State<SignUpView> {
     final localization = AppLocalizations.of(context);
 
     return ChangeNotifierProvider(
-      create: (_) => SignUpViewModel(),
+      create: (context) {
+        final vm = SignUpViewModel();
+        // Web: a Google sign-in that came back here without a session is
+        // told once, after the first frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) vm.showGoogleWebReturn(context);
+        });
+        return vm;
+      },
       child: Consumer2<SignUpViewModel, AuthViewModel>(
         builder: (context, vm, authVM, _) {
           final theme = Theme.of(context);

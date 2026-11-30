@@ -17,6 +17,7 @@ import 'package:broker_wallet/src/services/account_deletion_state_store.dart';
 import 'package:broker_wallet/src/services/app_session_check_outcome.dart'
     show AppSessionCheckProgress;
 import 'package:broker_wallet/src/services/deleted_account_local_data_cleaner.dart';
+import 'package:broker_wallet/src/services/google_web_sign_in.dart';
 import 'package:broker_wallet/src/services/offline_auth_service.dart';
 import 'package:broker_wallet/src/services/offline_media_service.dart';
 import 'package:broker_wallet/src/services/offer_media_session.dart';
@@ -268,6 +269,7 @@ class AuthViewModel extends ChangeNotifier implements AccountDeletionSession {
         });
       }
       _initializeAuth();
+      _finishGoogleWebReturn();
     }
   }
 
@@ -619,6 +621,73 @@ class AuthViewModel extends ChangeNotifier implements AccountDeletionSession {
     } finally {
       _endOperation();
     }
+  }
+
+  /// Whether "Continue with Google" leaves for Google's page and comes back:
+  /// a browser build with Google sign-in on. Android and iOS use
+  /// [signInWithGoogle].
+  bool get usesGoogleWebRedirect =>
+      googleRedirectSignInOf(_authRepository)
+          ?.isGoogleRedirectSignInAvailable ??
+      false;
+
+  /// Web: sends this tab to Google through Supabase Auth. Completes once the
+  /// tab is on its way; the page then unloads, and the sign-in finishes when
+  /// Google brings the tab back (see [isCompletingGoogleWebSignIn]). Throws
+  /// [AuthFailure].
+  Future<void> startGoogleWebSignIn() async {
+    final google = googleRedirectSignInOf(_authRepository);
+    if (google == null || !google.isGoogleRedirectSignInAvailable) {
+      throw AuthFailure.providerUnavailable('Google');
+    }
+    try {
+      _sessionSupersededHandledForCurrentSession = false;
+      _beginOperation(AuthOperation.signingIn);
+      await google.startGoogleRedirectSignIn();
+    } finally {
+      if (!_disposed) _endOperation();
+    }
+  }
+
+  bool _completingGoogleWebSignIn = false;
+
+  /// Web: true while the code Google brought this tab back with is being
+  /// exchanged and its session authorized. The router keeps the start gate
+  /// meanwhile, so a sign-in waiting for its claim never shows Welcome.
+  bool get isCompletingGoogleWebSignIn => _completingGoogleWebSignIn;
+
+  /// Web: finishes, once, the sign-in this page load brought back from
+  /// Google. Nothing happens on any other load.
+  void _finishGoogleWebReturn() {
+    final code = GoogleWebSignInReturn.takeCode();
+    if (code == null) return;
+    _completingGoogleWebSignIn = true;
+    unawaited(_completeGoogleWebSignIn(code));
+  }
+
+  Future<void> _completeGoogleWebSignIn(String code) async {
+    AuthFailureCode? failure;
+    try {
+      _sessionSupersededHandledForCurrentSession = false;
+      _beginOperation(AuthOperation.signingIn);
+      final google = googleRedirectSignInOf(_authRepository);
+      if (google == null) throw AuthFailure.providerUnavailable('Google');
+      await google.completeGoogleRedirectSignIn(code);
+    } on AuthFailure catch (e) {
+      failure = e.code;
+    } catch (_) {
+      failure = AuthFailureCode.unknown;
+    }
+    // Recorded before the operation ends, so the router reads the outcome and
+    // the end of the hold in the same notification. A sign-in displaced by
+    // another device says nothing here: Welcome's own notice owns it.
+    GoogleWebSignInReturn.finish(
+      failure: failure,
+      silent: failure == AuthFailureCode.sessionExpired &&
+          _sessionSupersededHandledForCurrentSession,
+    );
+    _completingGoogleWebSignIn = false;
+    if (!_disposed) _endOperation();
   }
 
   Future<UserModel?> reloadUser() async {

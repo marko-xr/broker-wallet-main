@@ -672,19 +672,29 @@ void main() {
       }
     });
 
-    test('no Apple, Google or Facebook provider work was introduced', () {
+    test(
+        'no Apple provider work was introduced, and the Google provider '
+        'stays in the auth repository', () {
       expect(File('pubspec.yaml').readAsStringSync(),
           isNot(contains('sign_in_with_apple')));
+      // Google sign-in was approved after this guard was written (tasks
+      // 02A.1 Android, 02A.2 iOS, 02A.3 web). Its Supabase calls live in the
+      // auth repository alone; no other file, the phone flow included, may
+      // name the Google provider.
+      const googleProviderHome =
+          'lib/src/repositories/supabase_auth_repository.dart';
       for (final file in Directory('lib')
           .listSync(recursive: true)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))) {
+        final path = file.path.replaceAll(r'\', '/');
         final source = file.readAsStringSync();
-        expect(source, isNot(contains('signInWithApple')), reason: file.path);
-        expect(source, isNot(contains('OAuthProvider.apple')),
-            reason: file.path);
-        expect(source, isNot(contains('OAuthProvider.google')),
-            reason: file.path);
+        expect(source, isNot(contains('signInWithApple')), reason: path);
+        expect(source, isNot(contains('OAuthProvider.apple')), reason: path);
+        if (path != googleProviderHome) {
+          expect(source, isNot(contains('OAuthProvider.google')),
+              reason: path);
+        }
       }
     });
   });

@@ -1,7 +1,10 @@
 # iOS UIScene lifecycle (Xcode 27)
 
-Updated 2026-11-30. Branch `fix/ios-uiscene-xcode27`, cut from `feature/auth-google-ios-v7` at `a9a3027`.
-Status: **CODE** with static checks on Windows only. No Xcode build and no iPhone run of this change.
+Updated 2026-11-30. Branch `fix/ios-uiscene-xcode27`, cut from `feature/auth-google-ios-v7` at `a9a3027`; the
+code is commit `f95d5ca`.
+Status: **implementation milestone closed.** LOCAL_TESTED on the Xcode 27.2 simulator (owner, see "Simulator
+acceptance" below). **Not DEVICE_VERIFIED**: no real iPhone run and no APNs test. One open bug,
+BUG-IOS-RECOVERY-COLDSTART-EXPIRED.
 
 ## Why
 
@@ -75,7 +78,42 @@ Sources read: the Flutter 3.47.2 engine in `C:\Flutter\engine` (`FlutterSceneLif
 - Swift was not compiled (no Swift toolchain on Windows). `import firebase_messaging` names the same module that the
   generated plugin registrant imports (`@import firebase_messaging`).
 
-## Mac verification (owner)
+## Simulator acceptance (owner, Mac, Xcode 27.2; recorded 2026-11-30)
+
+The owner ran `f95d5ca` on the Xcode 27.2 iOS simulator. This is simulator evidence, not a real-device result.
+
+| Area | Result |
+|---|---|
+| Xcode 27.2 simulator build | PASS |
+| App startup under UIScene | PASS |
+| Lifecycle (background / foreground) | PASS |
+| Google sign-in: sheet presentation and cancellation | PASS |
+| Scanner backup exclusion (`com.example.broker_wallet/backup_exclusion`) | PASS |
+| Password-recovery link, cold start, **expired** link | **FAIL**: open bug BUG-IOS-RECOVERY-COLDSTART-EXPIRED below |
+| Google sign-in completed with an account (needs the iOS client ID in Supabase "Client IDs") | NOT TESTED |
+| `brokerwallet://` links while the app is running, and a valid recovery link | NOT REPORTED |
+| Maps, camera, photo picker, share sheet, file picker | NOT REPORTED |
+| Real iPhone (any check above) | NOT TESTED |
+| Push notifications / APNs (token, delivery, taps, `getInitialMessage`) | NOT TESTED: no APNs key, Apple Developer membership pending |
+
+## Open bug: BUG-IOS-RECOVERY-COLDSTART-EXPIRED
+
+- **Seen:** Xcode 27.2 simulator, `f95d5ca`. Opening an **expired** password-recovery link
+  (`brokerwallet://auth/reset-password`, see `docs/PROJECT_STATE.md`) while the app is not running (cold start)
+  fails.
+- **Not recorded yet:** the exact symptom and logs; whether the same link fails on `a9a3027` (before UIScene) or on
+  Android; whether a valid link or a running app behaves correctly.
+- **Cause:** UNKNOWN. It is not attributed to the UIScene change until that comparison is made.
+- **Leads, unverified:** the cold-start path is app_links `scene(_:willConnectTo:options:)` → initial link → the
+  Supabase deep-link observer. An expired link reaches the app as an `AuthException` that Supabase re-publishes as an
+  *error on `onAuthStateChange`*, not as a thrown exception (see the known trap in `CLAUDE.md`).
+- **Scope:** a separate task and branch. Nothing in this milestone changes it.
+
+## Mac verification still open (owner)
+
+On the simulator, check 1 (build), 2 (startup), 3 and 6 passed, and so did the Google presentation and cancel of
+check 5. The two "no warning" points of checks 1 and 2 were not reported separately. Everything else, and every
+check on a real iPhone, is still open.
 
 1. Xcode 27.2 / `flutter build ios`: compiles, and the Flutter tool prints no UIScene migration warning.
 2. Launch on an iPhone: the app starts. The console has no "UIApplicationDelegate is setting up the UIWindow" warning.

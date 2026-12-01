@@ -426,3 +426,12 @@ enabled = true
 [functions.push-dispatch]
 enabled = true
 verify_jwt = false
+
+# Task 02C: Supabase Auth "Send SMS" hook that delivers phone codes through
+# Meta WhatsApp. Supabase Auth calls it before any JWT exists, so the platform
+# JWT check is off; the function verifies the Standard Webhooks signature
+# itself and fails closed. Not deployed; the hook is not enabled here or on the
+# hosted project (docs/PHONE_AUTH_WHATSAPP.md).
+[functions.send-whatsapp-otp]
+enabled = true
+verify_jwt = false

@@ -115,7 +115,15 @@ class _SignInViewState extends State<SignInView> {
                       validateInternally: false,
                       outlined: true,
                     ),
-                    const SizedBox(height: 280),
+                    const SizedBox(height: 12),
+                    // Codes are delivered through WhatsApp, never by SMS.
+                    Text(
+                      localization.translate('whatsAppCodeHint'),
+                      style: AppTextStyles.bodyText.copyWith(
+                        color: colors.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    const SizedBox(height: 236),
                     SizedBox(
                       width: double.infinity,
                       height: AppControlSizes.standardButtonHeight,
@@ -131,7 +139,7 @@ class _SignInViewState extends State<SignInView> {
                         child: vm.isLoading
                             ? const _ButtonSpinner()
                             : Text(
-                                localization.translate('sendOTP'),
+                                localization.translate('sendCodeViaWhatsApp'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.buttonText

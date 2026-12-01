@@ -20,6 +20,12 @@ the Delete Account sheet. Change Phone has its screen (number dialog + two-code 
 rollback now keeps sign-in methods and contact numbers in a backup that a re-apply restores. Still uncommitted and
 not hosted. Every hosted step needs the owner's explicit approval.
 
+**Delivery after task 02C (2026-12-01, local only):** Supabase phone codes (sign-in, sign-up, and the current-number
+codes of sections 3 and 4) are delivered through Meta WhatsApp by the Send SMS hook `send-whatsapp-otp`, which refuses
+Supabase phone changes by default: `docs/PHONE_AUTH_WHATSAPP.md`. Meta has no verification API, so the "provider's
+verification API" for a new number (section 3) and for an email account's contact number is an open owner decision
+(FU-02C-NEW-NUMBER-PROOF).
+
 ## 1. Facts that decide the design
 
 | # | Fact | Evidence |

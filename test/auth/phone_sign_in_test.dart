@@ -483,6 +483,25 @@ void main() {
             AuthFailureCode.phoneAuthNotAllowed,
         const _Reply(500, {'code': 500, 'error_code': 'sms_send_failed'}):
             AuthFailureCode.smsUnavailable,
+        // Task 02C: refusals of the WhatsApp Send SMS hook. Supabase Auth
+        // returns the hook's status and fixed message (API 2024-01-01 shape).
+        const _Reply(422, {
+          'code': 'unknown',
+          'message': 'whatsapp_delivery_unavailable'
+        }): AuthFailureCode.smsUnavailable,
+        const _Reply(422, {
+          'code': 'unknown',
+          'message': 'whatsapp_recipient_unavailable'
+        }): AuthFailureCode.smsUnavailable,
+        const _Reply(
+                429, {'code': 'unknown', 'message': 'whatsapp_rate_limited'}):
+            AuthFailureCode.tooManyRequests,
+        const _Reply(403, {
+          'code': 'unknown',
+          'message': 'whatsapp_destination_not_allowed'
+        }): AuthFailureCode.phoneAuthNotAllowed,
+        // Supabase Auth could not reach the hook in time.
+        _authError(422, 'hook_timeout'): AuthFailureCode.smsUnavailable,
       };
       for (final entry in cases.entries) {
         final net = _Net()..otp = entry.key;
@@ -752,6 +771,8 @@ void main() {
         AuthFailureCode.network: 'authNetworkFailed',
         AuthFailureCode.sessionExpired: 'authSessionExpired',
         AuthFailureCode.phoneAuthNotAllowed: 'phoneSignInUnavailable',
+        // Codes travel through WhatsApp: the failure names WhatsApp.
+        AuthFailureCode.smsUnavailable: 'phoneWhatsAppUnavailable',
       };
       for (final entry in cases.entries) {
         final f = await _Flow.start();

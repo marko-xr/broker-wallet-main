@@ -935,3 +935,13 @@ section of `docs/archive/CURRENT_CHECKPOINT_HISTORY_TO_2026-11-27.md`.
 - Working method (owner, 2026-11-27/28; rules in `AGENTS.md` "Work rules"): one task per branch and per AI chat;
   reports in Arabic; unfinished work is preserved as Git branches and commits, not archive files; no hosted, store or
   payment step without the owner's approval of that exact step.
+- Phone code delivery (owner, 2026-12-01, task 02C; `docs/PHONE_AUTH_WHATSAPP.md`). Replaces the SMS-provider
+  deferral in the phone-verification decision above for **delivery only**; Model X is unchanged:
+  - Phone sign-in and sign-up codes are delivered through the **Meta WhatsApp Cloud API directly**, by a Supabase Auth
+    Send SMS hook (`send-whatsapp-otp`). No Twilio, Firebase Authentication, MessageBird or other intermediary.
+  - **Supabase Auth alone** generates and verifies codes and issues sessions; the hook only forwards the code. No custom
+    OTP system, no test OTP bypass.
+  - **No SMS fallback** unless the owner approves it separately.
+  - The app keeps the `sms` channel internally (Supabase's own WhatsApp channel is Twilio-only and the channel does not
+    reach the hook) and tells the user the code arrives in WhatsApp.
+  - The hook refuses Supabase phone changes by default (Model X never uses them).

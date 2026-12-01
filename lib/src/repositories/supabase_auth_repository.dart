@@ -1900,6 +1900,12 @@ class SupabaseAuthRepository
   /// Resending is this same call. GoTrue's `/resend` with `type: sms` answers
   /// success **without sending anything** for an already-confirmed number, so
   /// using it for sign-in would report a code that never left the server.
+  ///
+  /// The channel stays `sms` on purpose. Supabase Auth's own WhatsApp channel
+  /// exists only for Twilio. Here the Send SMS hook (`send-whatsapp-otp`)
+  /// delivers every phone code through Meta WhatsApp, and Supabase Auth does
+  /// not pass the channel to the hook. The code is still verified as
+  /// `OtpType.sms`.
   @override
   Future<void> requestPhoneSignInCode({
     required String phoneE164,
@@ -1910,6 +1916,7 @@ class SupabaseAuthRepository
       await _client.auth.signInWithOtp(
         phone: phone,
         shouldCreateUser: createAccount,
+        channel: OtpChannel.sms,
       );
     } catch (e) {
       throw AuthFailure.fromSupabasePhoneSignIn(e);

@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-01 (task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default, merged locally into `integration/broker-wallet-development`; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-01 (task 02C implemented locally: phone codes through Meta WhatsApp by a Supabase Send SMS hook, LOCAL_TESTED on `feature/auth-phone-otp`, nothing hosted; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -22,10 +22,14 @@ Never promote a status without the evidence named in this page or in a linked do
 
 ## Git map (read 2026-12-01; remote tips read with `git ls-remote`, no fetch)
 
+- **Task 02C, phone codes through Meta WhatsApp (local, not pushed, not merged):** `feature/auth-phone-otp`, cut from
+  the development baseline `c8573cd` (equal to origin's `integration/broker-wallet-development`, `git ls-remote`
+  2026-12-01): one commit with the `send-whatsapp-otp` Edge Function, the Meta preflight, the Flutter changes, their
+  tests and `docs/PHONE_AUTH_WHATSAPP.md`.
 - **Task 02B, Sign in with Apple on iOS (origin has the branch at `25fe49e`; the closeout commit is local):**
   `feature/auth-apple-signin`, cut from the development baseline `dfba555`: `25fe49e` (the code, its tests and
   `docs/APPLE_SIGN_IN_IOS.md`), then a closeout documentation commit (the owner's Mac and iPhone acceptance record).
-  Merged into the development baseline below (local merge commit, not pushed).
+  Merged into the development baseline below (merge `c8573cd`, on origin as of 2026-12-01).
 - **Task 02A.3, Google sign-in on Flutter Web (origin has the branch at `6d952d0`; the closeout commit `4fba107` is on
   origin through the development baseline):**
   `feature/auth-google-web`, cut from the development baseline `6b34bf3`: `6d952d0` (the code, its tests and
@@ -41,7 +45,7 @@ Never promote a status without the evidence named in this page or in a linked do
   owner's real-iPhone Google acceptance and the Apple Developer membership status, and the next commit corrects it
   (an existing Google account; new-user sign-up NOT VERIFIED; Profile build of `f470c70`, Xcode 27.2, iOS 18.7.9).
   Documents only. Merged into the development baseline below (merge `a65d849`).
-- **Development baseline (origin at `dfba555`; the task 02B merge on top of it is local, not pushed):** the tip of
+- **Development baseline (origin at `c8573cd`, the task 02B merge, read with `git ls-remote` 2026-12-01):** the tip of
   `integration/broker-wallet-development`. Merge `6d2fcf4` = `chore/task01-final-handoff` `f01bcc9` +
   `feature/auth-google-signin` (`cadd04f` code, `1e41c2c` device-acceptance docs), docs `2621654`, then merge
   `0e67110` = `2621654` + `chore/android-agp-8.13.2` `f1c8973` (AGP 8.13.2), docs `5eb1c90`, then merge `199b8dc` =
@@ -125,6 +129,7 @@ Never promote a status without the evidence named in this page or in a linked do
 | Delete Account, email accounts | Base | Yes | Yes | Yes (production, 2026-09-14) | Lost-response path NOT RUN |
 | Single Active Device | Base | Yes | Yes (Worker parity 2026-10-12) | Runtime-verified on staging | Authenticated production A-B test not run |
 | Phone accounts, Model X (B1–C4) | Base (`5d15ddb`, `ceb488d`) | Yes (PGlite, Worker 359/359, Flutter 2,453) | **No** | **No** | `PHONE_AUTH_ENABLED` defaults to false. Migrations `20261122120000`, `130000`, `140000` NOT applied; no hook enabled; Worker phone routes NOT deployed. `docs/PHONE_ACCOUNT_SECURITY_DESIGN.md` |
+| Phone codes through Meta WhatsApp (task 02C) | `feature/auth-phone-otp`: Edge Function `send-whatsapp-otp` (Send SMS hook: signature, replay and duplicate-send protection, UAE-only and allowlist policy, phone changes refused, Meta authentication template with Copy Code), read-only Meta preflight, Flutter WhatsApp copy and error mapping, RTL-isolated number | Yes (2026-12-01): Deno 23/23 + 21/21 mutations, preflight 3/3; `test/auth` + R4 865 passed / 3 failed (2 test defects in the new test, fixed and re-run 39/39; 1 unrelated `logout_contract_test` timing failure that passes alone); scoped analyze clean | **No**: nothing deployed, no hook, no secrets, Phone provider off | **No** | Off by default (`PHONE_AUTH_ENABLED` unset, `WHATSAPP_OTP_ENABLED` unset). Replay ledger in memory only until a migration is approved (FU-02C-REPLAY-LEDGER); Change Phone's new-number proof open (FU-02C-NEW-NUMBER-PROOF); phone-only deletion is task 02D. `docs/PHONE_AUTH_WHATSAPP.md` |
 | Google sign-in / sign-up, Android (task 02A.1) | `feature/auth-google-signin` (`cadd04f`) | Yes (26 Google tests; 204 with related auth files, 2026-11-28) | Yes: owner set up the Google clients (debug SHA-1 only, OAuth app in Testing) and the Supabase Google provider; read-only integrity check after the device test: 2 Google test accounts, one user, profile and identity each, no duplicates or linking | Yes (owner, Samsung, 2026-11-28): new user, Sign-up screen, logout, returning login, cancel, network failure, restart, Arabic/English, second device, email/password regression | **Release blocker: Google-only accounts cannot use Delete Account** (Worker refuses, fail-closed). Off unless built with `GOOGLE_WEB_CLIENT_ID`; the web has its own path (Web row below). `docs/GOOGLE_SIGN_IN_ANDROID.md` |
 | Google sign-in / sign-up, iOS (task 02A.2) | Development baseline (merge `e42e6d1`; code from `feature/auth-google-ios-v7`: `google_sign_in` 7.2.0, `google_sign_in_ios` 6.4.0, same nonce design as Android) | Yes: Windows focused auth tests 211/211 (`a9a3027`, `docs/GOOGLE_SIGN_IN_IOS.md`); Xcode 27.2 simulator build and Google sheet presentation and cancel PASS (owner, `f95d5ca`, `docs/IOS_UISCENE_MIGRATION.md`) | Owner-applied, not read back by an agent: the iOS OAuth client (configured in `ios/Flutter/GoogleSignIn.xcconfig`, resolved for Debug, Release and Profile) was added to Supabase Google "Client IDs" before the iPhone test (owner, 2026-11-30). "Skip nonce check" stays OFF (owner policy). The iPhone test created no account (existing Google account) | **Yes, tested scenarios only** (owner, real iPhone XS Max, iOS 18.7.9, Profile build of `f470c70` with Xcode 27.2, 2026-11-30), with an existing Google account: returning sign-in, cancel, Sign-up button, logout, restart with the session kept, second device, Arabic/English, email/password regression. **New-user sign-up NOT VERIFIED** | Off unless built with `GOOGLE_SIGN_IN_IOS=true`; the repository leaves it unset, and turning it on for iOS builds is the owner's decision. Release also needs Sign in with Apple (4.8), the nonce security decision (FU-02A-NONCE-PER-PROCESS) and the deletion blocker above. `docs/GOOGLE_SIGN_IN_IOS.md` |
 | Google sign-in / sign-up, Web (task 02A.3) | Development baseline (merge of `feature/auth-google-web`: Supabase OAuth with PKCE, return address `/auth/google-callback`, explicit code exchange, same Single Active Device claim) | Yes (Windows, 2026-11-30): scoped analyze clean; `test/auth` and the web start-route test 779 passed, 1 failed (a pre-existing phone-track guard, corrected in the closeout commit: 1/1 PASS); 33/33 new web tests | Owner-configured for the local origin (2026-11-30): the Supabase callback added to the existing Google Web client's redirect URIs, `http://localhost:5000/auth/google-callback` in Supabase Redirect URLs; the Web client secret proven by the successful sign-ins. **Production web host not configured** | **OWNER-VERIFIED in a real browser, tested scenarios only** (owner, Chrome, `localhost:5000`, release build, existing Google account, 2026-11-30): sign-in, Sign-up with the existing account, Single Active Device both ways (web signs mobile out, mobile signs web out); agent-observed in the built-in browser: callback processed exactly once, reload and new tab keep the session, logout, cancel back to the start screen, failure message in English and Arabic. New Google user on the web NOT VERIFIED | Off unless built with `GOOGLE_SIGN_IN_WEB=true`; the repository leaves it unset. **Not PRODUCTION_READY.** `docs/GOOGLE_SIGN_IN_WEB.md` |
@@ -134,8 +139,9 @@ Since merge `199b8dc` (2026-11-30) the development baseline runs Android Google 
 an ID-token nonce (task 02A); the Google row above records the 6.x acceptance of task 02A.1. The 7.x status and its
 open follow-ups are in NOW below.
 
-Phone accounts need a separate Supabase staging project and a real SMS/verify provider (business licence and UAE sender
-registration) before any hosted step. No OTP tests on the shared project.
+Phone codes are delivered through Meta WhatsApp (owner decision 2026-12-01, task 02C), not by an SMS provider; the
+hosted activation is a sequence of separately approved production steps (`docs/PHONE_AUTH_WHATSAPP.md`, section 5),
+with an allowlist of the owner's numbers for the first OTP tests on the shared project.
 
 ### Notifications
 
@@ -324,14 +330,24 @@ task 02D:** Apple-only Delete Account and Apple token revocation (FU-02B-DELETIO
 **Not PRODUCTION_READY.** Merged into `integration/broker-wallet-development` with an explicit merge commit (local,
 not pushed); `dfba555` is an ancestor of the branch, so the merge tree equals the branch tip's and no check was
 repeated.
-**NOW:** the owner reviews the local merge of task 02B on `integration/broker-wallet-development` and pushes it, with
-the closeout commit of `feature/auth-apple-signin`, when ready.
-**NEXT:** the owner names the next main task, on a new branch cut from the integration tip; nothing starts
-automatically. By the authentication roadmap the remaining tasks are 02C, Phone Authentication (needs a separate
-Supabase staging project and a real UAE SMS provider before any hosted step), and 02D, Authentication End-to-End,
-which carries the Apple-only and Google-only Delete Account and Apple token revocation. A web production release of
-Google sign-in needs its own step: the production return address in Supabase Redirect URLs, a deployed build with
-`GOOGLE_SIGN_IN_WEB=true`, and the browser checks on that host.
+**Task 02C, phone authentication through Meta WhatsApp (2026-12-01, implemented locally):** `feature/auth-phone-otp`
+(cut from `c8573cd`). Supabase Auth generates and verifies every code; a new Send SMS hook, the Edge Function
+`send-whatsapp-otp`, only delivers it through a Meta authentication template with a Copy Code button. The app keeps
+Supabase's `sms` channel (its own WhatsApp channel is Twilio-only and the channel never reaches the hook) and tells
+the user the code arrives in WhatsApp. The function verifies the Standard Webhooks signature, refuses replays and
+never sends the same code twice, delivers only to UAE mobile numbers (and only to an allowlist while set), refuses
+Supabase phone changes (Model X), and fails closed on any doubt. LOCAL_TESTED (Deno, Flutter); **nothing hosted,
+deployed or sent**. Open owner decisions: FU-02C-REPLAY-LEDGER (memory ledger accepted, or a migration for a durable
+one), applying the Model X migrations before the first phone account, FU-02C-NEW-NUMBER-PROOF,
+FU-02C-LOGIN-ENUMERATION. Details and the activation steps: `docs/PHONE_AUTH_WHATSAPP.md`.
+**NOW:** the owner reviews `feature/auth-phone-otp` (one local commit) and decides FU-02C-REPLAY-LEDGER and whether
+the Model X migrations go first.
+**NEXT:** the hosted activation of `docs/PHONE_AUTH_WHATSAPP.md` section 5, one owner-approved step at a time (Meta
+template and token, the read-only preflight, then the Supabase steps with the allowlist), then the owner's WhatsApp
+acceptance on a `PHONE_AUTH_ENABLED=true` build. Task 02D, Authentication End-to-End, carries phone-only, Apple-only
+and Google-only Delete Account and Apple token revocation. A web production release of Google sign-in needs its own
+step: the production return address in Supabase Redirect URLs, a deployed build with `GOOGLE_SIGN_IN_WEB=true`, and the
+browser checks on that host.
 Still open, each as its own task on a branch from that tip: the deferred Apple cases (AP3 and AP10 create production
 accounts and need the owner's approval first) and FU-02B-CREDENTIAL-STATE, FU-02B-MANUAL-LINKING,
 FU-02B-RELAY-EMAIL; the APNs steps of `docs/NOTIFICATIONS_PRODUCTION_PLAN.md` ("iOS / APNs checklist"), no longer

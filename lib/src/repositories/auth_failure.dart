@@ -354,6 +354,24 @@ class AuthFailure implements Exception {
           'Phone sign-in or sign-up is not allowed.',
         );
       }
+      // The Send SMS hook (`send-whatsapp-otp`) delivers codes through
+      // WhatsApp and refuses with these fixed messages. Supabase Auth stores
+      // no code when the hook refuses, so nothing was sent that could work.
+      switch (exception.message) {
+        case 'whatsapp_delivery_unavailable':
+        case 'whatsapp_recipient_unavailable':
+          return typed(
+            AuthFailureCode.smsUnavailable,
+            'The code could not be delivered.',
+          );
+        case 'whatsapp_rate_limited':
+          return typed(AuthFailureCode.tooManyRequests, 'Rate limited.');
+        case 'whatsapp_destination_not_allowed':
+          return typed(
+            AuthFailureCode.phoneAuthNotAllowed,
+            'Phone sign-in or sign-up is not allowed for this number.',
+          );
+      }
       if (exception.statusCode == '429') {
         return typed(AuthFailureCode.tooManyRequests, 'Rate limited.');
       }

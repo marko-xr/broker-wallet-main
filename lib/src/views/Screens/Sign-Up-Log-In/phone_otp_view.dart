@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +24,11 @@ class PhoneOtpView extends StatefulWidget {
 }
 
 class _PhoneOtpViewState extends State<PhoneOtpView> {
+  /// U+2066 LEFT-TO-RIGHT ISOLATE and U+2069 POP DIRECTIONAL ISOLATE: the
+  /// number keeps its `+971 50 123 4567` order inside Arabic text.
+  static const int _ltrIsolate = 0x2066;
+  static const int _popDirectionalIsolate = 0x2069;
+
   final TextEditingController _pinController = TextEditingController();
   final FocusNode _pinFocusNode = FocusNode();
 
@@ -101,9 +107,12 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
       )..initialize(widget.args),
       child: Consumer<PhoneOtpViewModel>(
         builder: (context, vm, _) {
-          final subtitle = loc
-              .translate('otpSentTo')
-              .replaceFirst('{phone}', vm.args.formattedPhone);
+          // The code is delivered through WhatsApp, never by SMS.
+          final subtitle = loc.translate('otpSentToWhatsApp').replaceFirst(
+              '{phone}',
+              '${String.fromCharCode(_ltrIsolate)}'
+                  '${vm.args.formattedPhone}'
+                  '${String.fromCharCode(_popDirectionalIsolate)}');
 
           final errorText =
               vm.errorKey == null ? null : loc.translate(vm.errorKey!);
@@ -157,10 +166,12 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                     end: Alignment.bottomRight,
                                   ),
                                 ),
-                                child: Icon(
-                                  Icons.sms_rounded,
-                                  color: colors.onPrimary,
-                                  size: 40,
+                                child: Center(
+                                  child: FaIcon(
+                                    FontAwesomeIcons.whatsapp,
+                                    color: colors.onPrimary,
+                                    size: 40,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 28),
@@ -198,7 +209,10 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                 semanticLabel: loc.translate('enterOTP'),
                                 verifying: vm.isVerifying,
                                 errorText: errorText,
-                                smsAutofill: true,
+                                // The code arrives in WhatsApp, not by SMS:
+                                // no SMS listener. The one-time-code hint
+                                // (keyboard suggestion) still applies.
+                                smsAutofill: false,
                                 // Typing clears the error; a programmatic
                                 // clear (Pinput reports it too) does not.
                                 onChanged: (value) {

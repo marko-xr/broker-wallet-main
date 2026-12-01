@@ -137,6 +137,14 @@ class _SignUpViewState extends State<SignUpView> {
                       validateInternally: false,
                       outlined: true,
                     ),
+                    const SizedBox(height: 12),
+                    // Codes are delivered through WhatsApp, never by SMS.
+                    Text(
+                      localization.translate('whatsAppCodeHint'),
+                      style: AppTextStyles.bodyText.copyWith(
+                        color: colors.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
                   ] else ...[
                     // Email signup fields
                     // Name Field
@@ -266,7 +274,7 @@ class _SignUpViewState extends State<SignUpView> {
 
                   // Conditional spacing based on signup method
                   SizedBox(
-                    height: vm.signupMethod == SignupMethod.phone ? 180 : 40,
+                    height: vm.signupMethod == SignupMethod.phone ? 136 : 40,
                   ),
 
                   // Sign Up Button
@@ -294,7 +302,7 @@ class _SignUpViewState extends State<SignUpView> {
                           ? const _ButtonSpinner()
                           : Text(
                               vm.signupMethod == SignupMethod.phone
-                                  ? localization.translate('sendOTP')
+                                  ? localization.translate('sendCodeViaWhatsApp')
                                   : localization.translate('signUp'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

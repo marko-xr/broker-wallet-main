@@ -245,7 +245,7 @@ the CLI never applies the unrelated pending subscription files.
   provider. Hence: backup, the existing rollback-only validations on the hosted database first, then the apply, then
   an email/Google/Apple regression check. Preflight read-only query: no `auth.users` row with both an email and a phone.
 
-## 6. Hosted activation: the smallest safe plan (owner-only; S1 and S2 done 2026-12-01)
+## 6. Hosted activation: the smallest safe plan (owner-only; S1–S6 done 2026-12-01, S7 not started)
 
 Final review (2026-12-01): the first deployment needs **only** the ledger migration, the function, the hook, its
 secrets and the phone settings. B1 and Model X are **not** in it: phone sign-up works on the current hosted schema
@@ -413,6 +413,35 @@ entrypoint path shows the scratch folder it was uploaded from (cosmetic).
 **Timing finding for S4.** The first request (cold start, measured from the owner's network) took about 1.4 s, the next
 ones about 0.2 s. With the 700 ms claim, 500 ms finish and a 3000 ms Meta timeout a cold start could exceed Supabase
 Auth's 5 s. Set `WHATSAPP_OTP_META_TIMEOUT_MS=2500` in S4, and check `duration_ms` in the acceptance.
+
+### S3–S6 results (2026-12-01, owner-approved; HOSTED; sending still off)
+
+Run by the owner from a terminal script with hidden prompts (a Supabase personal access token, the Meta token, the
+Phone Number ID and the allowlist; the hook signing secret and the ledger key were generated in memory). The
+Management API was used for the hook, the secrets and the auth settings; the script kept a full copy of the auth
+settings and checked after every change that nothing else moved (it would have restored and stopped). It printed
+statuses and counts only.
+
+| Step | Result |
+|---|---|
+| Before | Providers email, Google, Apple on; no hook enabled; phone off; `sms_autoconfirm` false; OTP length 6, expiry 60 s, resend interval **5 s**; SMS sent 30/h; `/otp` and `/verify` 30 per 5 min; no test OTP; `sms_provider` twilio (unused) |
+| S3 | Send SMS hook: HTTPS, `…/functions/v1/send-whatsapp-otp`, signing secret set (the API masks it on read), **disabled** |
+| S4 | 10 secrets set: `SEND_SMS_HOOK_SECRETS`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE_NAME=otp`, `WHATSAPP_OTP_TEMPLATE_LANGUAGES=ar,en_US`, `WHATSAPP_OTP_DEFAULT_LANGUAGE=ar`, `WHATSAPP_GRAPH_API_VERSION=v27.0`, `WHATSAPP_OTP_LEDGER_KEY`, `WHATSAPP_OTP_DESTINATION_ALLOWLIST` (1 number), `WHATSAPP_OTP_META_TIMEOUT_MS=2500`. **`WHATSAPP_OTP_ENABLED` absent.** The 9 existing secrets kept |
+| Function check | Unsigned → 401; correctly signed → 422 `whatsapp_delivery_unavailable`. Function log: `problems: "disabled"` and nothing else, so every other secret parsed as valid |
+| S5 | Hook **enabled** |
+| S6 | Phone provider on; confirmations required (`sms_autoconfirm` false); OTP 6 digits, **600 s**; resend interval **60 s** (was 5 s); SMS sent **10/h** (was 30); `/otp` and `/verify` 30 per 5 min unchanged; no test OTP; no SMS provider credentials asked for or entered; email, Google, Apple, sign-up and mailer settings unchanged |
+| Negative end-to-end test | `POST /auth/v1/otp` for a format-valid fake UAE number with `create_user: true`: the first call, a second after S6, still saw the provider off (`phone_provider_disabled`, settings propagating); the second answered **422 `whatsapp_delivery_unavailable`**: Supabase Auth signed the hook with the configured secret, the function verified it and refused because sending is off. No message. Database afterwards: 5 users, 0 with a phone, no user created in the last 2 hours, identities unchanged (apple 1, email 3, Google 4), ledger empty |
+
+**Timing (platform edge logs):** the first request on a new isolate after the secrets change took **1,324 ms** inside the
+platform (boot itself 20 ms); warm requests 143 ms (signed check) and **246 ms** (the call from Supabase Auth). The
+end-to-end `/otp` from the owner's network took 689 ms warm. Worst case for a real send on a cold isolate: about
+1.3 s + 0.7 s (claim) + 2.5 s (Meta timeout) + 0.5 s (finish) ≈ **5.0 s**, at Supabase Auth's limit: a cold start
+combined with a slow Meta answer can time out (Supabase Auth then stores no code; the user is told and asks again). A
+typical cold send should be about 2–2.5 s. Recommended with S7: `WHATSAPP_OTP_META_TIMEOUT_MS=2000` (worst case about
+4.5 s), then read `duration_ms` in the acceptance.
+
+Known exposure until S7: `/auth/v1/otp` for phone is public, so anyone can make Supabase Auth call the hook; every such
+request is refused (no message, no account) but uses one of the 10 SMS slots per hour.
 
 Acceptance cases (owner's numbers only): new-number sign-up, returning login, unknown-number login, wrong, expired and
 reused code, resend after 60 s, a number without WhatsApp, a number outside the allowlist (refused, no account),

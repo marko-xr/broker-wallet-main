@@ -246,7 +246,7 @@ the CLI never applies the unrelated pending subscription files.
   provider. Hence: backup, the existing rollback-only validations on the hosted database first, then the apply, then
   an email/Google/Apple regression check. Preflight read-only query: no `auth.users` row with both an email and a phone.
 
-## 6. Hosted activation: the smallest safe plan (owner-only; S1–S7 done 2026-12-01; Android phone login owner-verified, sign-up not verified)
+## 6. Hosted activation: the smallest safe plan (owner-only; S1–S7 done 2026-12-01; Android phone login owner-verified with the fixes, sign-up and session persistence not verified, iPhone not run)
 
 Final review (2026-12-01): the first deployment needs **only** the ledger migration, the function, the hook, its
 secrets and the phone settings. B1 and Model X are **not** in it: phone sign-up works on the current hosted schema
@@ -469,9 +469,28 @@ late message carries a code that does not work: the user is told it failed and a
 | Android build | Debug APK of `776181b` from a `git archive` export, `PHONE_AUTH_ENABLED=true`, arm64; same package and signing certificate as the installed app; installed in place with `adb install -r --user 0` (first-install time and data directories unchanged) |
 | Android phone **login** (16:20 UTC, owner) | Sign in → phone tab → new WhatsApp code (`duration_ms` 1,444, warm, `accepted`) → code entered → Home; Profile and Edit Profile opened. **OWNER-VERIFIED PASS on the Samsung.** Login sends `create_user: false` (`LoginViewModel` → `requestPhoneSignInCode(createAccount: false)` → `shouldCreateUser: false`), so it found the account the delivery test had created and confirmed it; it cannot create an unknown user |
 | Phone **sign-up** | **NOT VERIFIED** (not run on a device) |
+| Fixed build installed (21:03 UTC; 2026-12-02 01:03 Gulf time, owner-approved) | APK of `7e29963` (sha256 `b1817b0f…3b75`), after checks: device `R5CY10YYLSM`, installed build was the `776181b` one, same package, same signing certificate (`6dcf85…9f61`). One `adb install -r --user 0`: Success; first-install time and data directories (`ceDataInode`, `deDataInode`) unchanged, so data kept |
+| Android phone **login with the fix** (21:20 UTC, owner) | One new WhatsApp code (`duration_ms` 2,045, `accepted`); the owner checked six items, all **OWNER-VERIFIED PASS**: (1) launch and logout; (2) phone login with the existing account; (3) the whole number on its own centered line; (4) the new code received and verified; (5) Home directly, **no Sign in or Welcome flash**; (6) Home and Profile with the correct account and data |
+| Read-only check after it (21:24 UTC) | Users 6, profiles 6 (no new account). One phone user, confirmed, one identity (`phone`), no duplicate identities anywhere; one live profile. One auth session (created 21:20:33); `user_active_sessions` holds exactly that session, claimed the same second, with its claim row. `app_session_claims` also keeps the 16:20 claim of the earlier, ended session: claim history kept by design so an old JWT cannot reclaim. Ledger: the earlier rows expired and were cleaned up; one `accepted` send, nothing pending, rejected or unknown |
+| Android **session persistence** (cold start after a force close) | **NOT VERIFIED**: not part of the owner's confirmed checks |
 | Read-only check (2026-12-02, counts and booleans only) | Users 6, profiles 6 (unchanged since the delivery test). One phone user, confirmed, no email, identities `phone` only; exactly one live profile, `is_phone_verified` true, `phone_e164` null (the hosted triggers leave it null for `971…`, section 7), name empty. One auth session and one Single Active Device claim, which is that latest session; no orphan claims. Ledger: webhook `seen` 2, send `accepted` 2, nothing pending, rejected or unknown. Function logs: exactly two real sends since S7 (16:15:55 and 16:20:31 UTC), both to that account |
 
-Issues the owner saw in the login, fixed on 2026-12-02 (source, tests; not yet on the device):
+iPhone handoff (owner's Mac; nothing hosted changes, one WhatsApp code to the allowlisted number):
+
+1. Push `feature/auth-phone-otp` from GitHub Desktop on Windows (the code under test is `7e29963`; the branch tip is
+   the documentation commit after it, with identical code). On the Mac: `git fetch`, `git switch feature/auth-phone-otp`,
+   `git pull --ff-only`, and check that `git log --oneline -2` shows that tip over `7e29963`.
+2. `flutter pub get`, then `cd ios && pod install && cd ..`.
+3. `flutter run -d <iPhone id> --release --dart-define=PHONE_AUTH_ENABLED=true` (no other flag is needed for phone
+   login; Apple and Google stay off unless their own flags are added).
+4. In Arabic: Sign in → phone tab → the allowlisted number → one code. Check the sentence alone, the whole number on
+   its own centered left-to-right line, Home with no Sign in or Welcome flash, Profile showing the same account. Then
+   close the app from the app switcher and reopen it: Home without signing in again (session persistence on iOS).
+5. Expected side effect: the iPhone login takes the Single Active Device claim, so the Samsung's session ends and it
+   shows the "signed in on another device" notice on its next check.
+
+Issues the owner saw in the first login, fixed on 2026-12-02 in `7e29963` (source and tests, then owner-verified on the
+Samsung, rows above):
 
 - **Sign in flashed between the code screen and Home.** Cause (go_router 16.3.0 source and test R2 in
   `test/auth/phone_otp_route_refresh_test.dart`): after a navigation GoRouter stores the route stack in serialized form
@@ -555,7 +574,7 @@ Android acceptance fixes (2026-12-02, agent-run on Windows):
 |---|---|
 | `flutter analyze` on the 3 changed Dart files and the 2 test files | No issues |
 | `flutter test` (one run): `phone_otp_route_refresh_test.dart` (new: R1 the route extra round trip, R2 the go_router cause reproduced, R3 sign-in and sign-up keep the same code screen and its view model when verification starts and when a code is refused), `phone_whatsapp_copy_test.dart` (W1 now at 393×852 en and ar, 320×568 ar at 2× text, 280×600 dark at 2× text: the description alone, the whole number on one left-to-right line below it, 20sp semibold, centered, inside the screen), `r4_auth_responsive_test.dart`, `route_authorization_test.dart`, `navigation_authority_test.dart`, `phone_sign_in_test.dart`, `phone_account_lifecycle_test.dart`, `google_web_sign_in_test.dart` | **210/210 PASS** |
-| Device | Not yet: the fixed build needs the owner's approval to install |
+| Device | **OWNER-VERIFIED PASS** on the Samsung with the `7e29963` APK (section 6, "S7 results"): number line and no Sign in flash. Session persistence and phone sign-up NOT VERIFIED |
 
 ## 8. Open follow-ups
 

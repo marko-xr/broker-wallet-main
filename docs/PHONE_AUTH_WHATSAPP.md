@@ -284,6 +284,15 @@ M2 are NOT VERIFIED. The name typed for the template ("Broker Wallet") is not a 
 letters, digits and underscores, listed in WhatsApp Manager → Message templates (category Authentication). Next: a
 System User token as in M2, then M3 again.
 
+**M3 re-runs (2026-12-01, same method):** with a System User token (never expires, both WhatsApp permissions) every
+token, WABA (ACTIVE, business verified, review APPROVED, WABA limit TIER_2K) and app check passes; the number is
+CONNECTED, on the Cloud API, `account_mode` LIVE, quality GREEN. Template **`otp`** has **`ar` and `en_US`**, both
+APPROVED with a Copy Code button and one body variable (function settings: `WHATSAPP_OTP_TEMPLATE_NAME=otp`,
+`WHATSAPP_OTP_TEMPLATE_LANGUAGES=ar,en_US`). Still open: the display name is **PENDING_REVIEW**, so the number is LIMITED
+(TIER_250) and the repository preflight fails on that line only; billing and app Live mode need a manual check (the
+funding source read was refused, Graph error 10); neither template shows a code expiry, so the Supabase OTP expiry
+follows the templates' 600-second message TTL.
+
 Every S step writes to the shared production project and needs the owner's approval of that exact step. The
 agent never types a secret; the owner sets secrets and Meta values.
 
@@ -300,6 +309,76 @@ agent never types a secret; the owner sets secrets and Meta values.
 | S5 | Enable the Send SMS hook | Hook enabled. With the Phone provider still off, only `updateUser(phone)` can reach it, and the function answers "unavailable" (sending is off) | Disable the hook |
 | S6 | Auth → Phone: provider on, sign-up allowed, confirmations ON, OTP length 6, OTP expiry 300–600 s (= template footer), resend interval 60 s, no test OTPs; Rate limits: "SMS sent" low (for example 10 per hour), keep the per-IP `/otp` and `/verify` limits; no CAPTCHA yet | Settings read back in the Dashboard | Provider off |
 | S7 | `WHATSAPP_OTP_ENABLED=true`, then the owner's acceptance on a build of `feature/auth-phone-otp` with `PHONE_AUTH_ENABLED=true` (each new number creates a production account: approve it first) | Function logs: `submitted` lines, no number, code or token; a read-only look at the ledger: hex keys, states and times only; `auth.users` grows only by the owner's numbers | Unset `WHATSAPP_OTP_ENABLED` (instant), then S6, S5 |
+
+### S0 preflight (2026-12-01, read-only; nothing written)
+
+Method: the Supabase connector's SQL (SELECT only; session role `postgres`, not a superuser; no CLI, so no temporary
+login role), the public `GET /auth/v1/settings` and `/auth/v1/health`, and the security advisor. Counts and object
+names only.
+
+| Area | Hosted state |
+|---|---|
+| Project | ACTIVE_HEALTHY, PostgreSQL 17.6; Supabase Auth **v2.199.0** |
+| Auth settings | email, google, apple on; **phone off**; `phone_autoconfirm` false; `sms_provider` twilio (unused); sign-ups on. Hooks are not readable without exposing secrets: the owner confirms in the Dashboard (Authentication → Hooks) that none is enabled |
+| Accounts | 5 users, all with email; 0 with a phone, 0 phone confirmed, 0 pending phone change, 0 with email and phone (Model X precondition holds); 0 anonymous, SSO, banned or deleted. Identities: apple 1, email 3, google 4. Profiles 5; no user without a profile and no profile without a user; 13 sessions |
+| Migrations | 21 rows, `20260821000100` … `20261121090000`. Not applied: the ledger, B1, Model X, phone deletion, subscriptions |
+| Conflicts | No relation or function named like `whatsapp` / `otp_ledger` / `otp_send` in any schema; no B1 or Model X object; triggers on `auth.users`: the expected three |
+| Schema | public 42 tables / 1 view / 61 functions / 113 policies / 33 triggers, 0 tables without RLS (= the 2026-11-26 runbook baseline) |
+| Privileges | `postgres` default privileges in `public` grant tables, functions and sequences to anon, authenticated and service_role (the migration revokes them on its objects); `postgres` is a member of `service_role` (the validation's preflight holds); event trigger `pgrst_ddl_watch` present (PostgREST reloads after DDL). Precedent `push_dispatch_nonces`: table `{postgres=arwdDxtm/postgres}`, function `{postgres=X/postgres,service_role=X/postgres}`, exactly what the ledger's read-back expects |
+| Edge Functions | `push-dispatch` only (`verify_jwt` false) |
+| Security advisor | INFO `rls_enabled_no_policy` ×7; WARN authenticated SECURITY DEFINER ×8 (the app's own RPCs); WARN leaked-password protection off. Expected after S1: INFO ×8 (the ledger), nothing else |
+
+Schema snapshot (`supabase/validation/whatsapp_otp_delivery_ledger_snapshot.sql`, which excludes the ledger's own objects, so
+the values must be identical after a correct apply):
+
+| Item | n | md5 |
+|---|---|---|
+| functions (public, auth) | 65 | `5d511e6b49affe2ad5db9a08f3abb618` |
+| public columns | | `5f7dba752882877b5f1bcc0c2dbe6954` |
+| triggers (public, auth) | 36 | `e77ee6623079ef36777b498fb1af0df0` |
+| public indexes | | `7ae2f90978b9257ec9ab0a7d7b804486` |
+| public constraints | | `b55197cf751967128c812122e8f2408f` |
+| public policies | 113 | `62da75fd3e6e4ff7bce211d882d9130e` |
+| public relation ACLs and RLS | | `389eeff22138e605995408f2aae5c6d0` |
+| default privileges | | `751154f97a59fa70ccc2983587f36785` |
+| migration history (without the ledger row) | 21 | `f51d6cb4264b13a3d423d06eba57c74a` |
+| users / identities / profiles | 5 / 8 / 5 | (changes with real use) |
+
+Backup readiness: GnuPG 2.4.5, `pg_dump`/`psql` 17.12 and Supabase CLI 2.109.1 are installed; `supabase/backup/backup_production.sh`
+and the SELECT-only `baseline.sql` are in the repository; **the backup SSD (F:) was not connected**. The last backup is
+from 2026-11-26. There is no managed backup or PITR, and an isolated full restore has never been tested (Task 01B), so
+the ledger's own rollback is its down script, not a restore. The CLI dump uses the CLI's temporary login role: a hosted
+side effect the owner approves with the backup.
+
+### S1 procedure (each numbered step needs the owner's approval; not run)
+
+1. **Backup** (S0): connect the SSD; `baseline.json` from `supabase/backup/baseline.sql`; `backup_production.sh` (the owner
+   types the passphrase); verify (SHA-256, decryption, counts); record its time and SHA-256 in `docs/CURRENT_CHECKPOINT.md`.
+2. **Snapshot before**: run the snapshot (read-only). Every schema digest must equal the table above; any difference is
+   unexplained drift: stop and report.
+3. **Build the single-file validation**: `node supabase/validation/build_whatsapp_otp_hosted_validation.mjs <file outside the repo>`.
+   Expected SHA-256 (Git bytes): migration `beafc7422ae5eda7efb3d71be57d344b5249008fec2f79af4229b6ce106e8606`, validation
+   `ea7d26269655665db3c64af04ae4259b60ff63c1d5f22d4b6270bbf2b1bb2467`, single file
+   `39e4e57726c6a5635038f7e52ea275b6ba2a555ea24eef93cb5ca9c07f2320fe`. Rehearsed on PGlite: PASS, nothing left behind,
+   snapshot unchanged.
+4. **Hosted rollback-only validation**: send that file as one request as `postgres` (the connector's SQL, which needs no
+   login role, or `supabase db query --linked -f`). Pass: the last row reads `PASS rolled back, ledger absent: true`.
+   Any error: **stop**; do not apply, do not edit the script; report the failing assertion.
+5. **Apply**: `supabase db push --linked --yes` from a scratch project whose `supabase/migrations/` holds the 21 applied
+   files plus `20261201120000_whatsapp_otp_delivery_ledger.sql`, all as Git (LF) bytes, so exactly one migration is pending
+   (the established recipe; the CLI's temporary login role). The connector's `apply_migration` is not used: it would
+   record a different version.
+6. **Read-back**: `supabase/validation/whatsapp_otp_delivery_ledger_readback.sql` (read-only): every row ok; the snapshot
+   equals step 2; the migration list ends with `20261201120000`; the advisor shows one more INFO `rls_enabled_no_policy`
+   and nothing else new.
+7. **Abort and rollback**: a failed validation stops before the apply. A failed apply leaves nothing (the push runs in a
+   transaction; confirm with the read-back). A failed read-back stops the activation; then, with approval,
+   `supabase/rollback/20261201120000_whatsapp_otp_delivery_ledger_down.sql` removes only the ledger's objects and its
+   history row (the hook is not enabled before S5, and the table holds nothing worth keeping).
+
+Effect on existing accounts: none expected. The migration adds one table and two functions, with no trigger, no foreign
+key, no change to `auth`, profiles or any existing grant, policy or function; the only shared effect is PostgREST
+reloading its schema once. B1 and Model X stay out of S1 and of the owner-only acceptance (section 5).
 
 Acceptance cases (owner's numbers only): new-number sign-up, returning login, unknown-number login, wrong, expired and
 reused code, resend after 60 s, a number without WhatsApp, a number outside the allowlist (refused, no account),

@@ -245,7 +245,7 @@ the CLI never applies the unrelated pending subscription files.
   provider. Hence: backup, the existing rollback-only validations on the hosted database first, then the apply, then
   an email/Google/Apple regression check. Preflight read-only query: no `auth.users` row with both an email and a phone.
 
-## 6. Hosted activation: the smallest safe plan (owner-only; none done)
+## 6. Hosted activation: the smallest safe plan (owner-only; S1 and S2 done 2026-12-01)
 
 Final review (2026-12-01): the first deployment needs **only** the ledger migration, the function, the hook, its
 secrets and the phone settings. B1 and Model X are **not** in it: phone sign-up works on the current hosted schema
@@ -379,6 +379,40 @@ side effect the owner approves with the backup.
 Effect on existing accounts: none expected. The migration adds one table and two functions, with no trigger, no foreign
 key, no change to `auth`, profiles or any existing grant, policy or function; the only shared effect is PostgREST
 reloading its schema once. B1 and Model X stay out of S1 and of the owner-only acceptance (section 5).
+
+### S1 and S2 results (2026-12-01, owner-approved; HOSTED)
+
+The owner treats the current accounts and data as disposable test data and waived the encrypted backup for this step;
+the schema snapshot and the down script were the safety net.
+
+**S1, ledger migration (applied).** Scratch project outside the repository, linked to the project, holding the 21
+applied migration files plus `20261201120000_whatsapp_otp_delivery_ledger.sql` as Git bytes (SHA-256
+`beafc742…8606`): `migration list` showed exactly one pending migration and `db push --dry-run` named only it.
+- Snapshot before = the S0 digests (all nine).
+- Rollback-only validation on the hosted database (single file `39e4e577…20fe`, one request): `PASS rolled back,
+  ledger absent: true`.
+- `supabase db push --linked`: applied; history row `20261201120000 whatsapp_otp_delivery_ledger` (10 statements).
+  The CLI's "failed to cache migrations catalog … docker" warning is local and harmless.
+- Read-back (`whatsapp_otp_delivery_ledger_readback.sql`): every check ok; table ACL `{postgres=arwdDxtm/postgres}`,
+  function ACLs `{postgres=X/postgres,service_role=X/postgres}`; function bodies equal to the migration (md5
+  `c49e566f…b012` / 1823 and `8b90ce6e…4b4a` / 490); the ledger is empty.
+- Snapshot after = before (all nine digests): nothing else changed. Security advisor: one new INFO
+  `rls_enabled_no_policy` for `whatsapp_otp_ledger` (by design), nothing else new.
+- Real API as anon: both RPCs and the table answer 401 / 42501 (permission denied; PostgREST already knows the
+  functions).
+- Side effect: the CLI's temporary login role (as in every earlier hosted apply).
+
+**S2, function deployed disabled.** `supabase functions deploy send-whatsapp-otp --no-verify-jwt --use-api` from the same
+scratch project, with only the nine production modules (Git bytes; no test file). Listed ACTIVE, version 1,
+`verify_jwt` false; `push-dispatch` unchanged (version 5, same bundle hash). Project secrets hold no `WHATSAPP_*` and
+no `SEND_SMS_HOOK_SECRETS` (names read, values never shown), so the function refuses everything: `GET` → 405,
+an unsigned `POST` and a `POST` with a fake signature → 500 `not_configured`, before any parsing. It cannot send:
+it has no hook secret, no Meta token and no enable flag. No hook, provider or secret was changed. The deployed
+entrypoint path shows the scratch folder it was uploaded from (cosmetic).
+
+**Timing finding for S4.** The first request (cold start, measured from the owner's network) took about 1.4 s, the next
+ones about 0.2 s. With the 700 ms claim, 500 ms finish and a 3000 ms Meta timeout a cold start could exceed Supabase
+Auth's 5 s. Set `WHATSAPP_OTP_META_TIMEOUT_MS=2500` in S4, and check `duration_ms` in the acceptance.
 
 Acceptance cases (owner's numbers only): new-number sign-up, returning login, unknown-number login, wrong, expired and
 reused code, resend after 60 s, a number without WhatsApp, a number outside the allowlist (refused, no account),

@@ -260,14 +260,38 @@ Release-critical settings for this plan (each one, if wrong, lets a phone accoun
 - **`WHATSAPP_OTP_PHONE_CHANGE` unset** (`refuse`). Until Model X exists, this is the only control on Supabase's
   self-service phone change (F-AP-1).
 
+Starting M3 from the repository root (PowerShell 7). The child `pwsh` ends with the check, so the token never stays in
+the session; the IDs and the template name are not secrets:
+
+```powershell
+pwsh -NoProfile -Command {
+  $s = Read-Host -AsSecureString 'Meta access token (hidden)'
+  $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+  try {
+    $env:WHATSAPP_ACCESS_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b)
+    $env:WHATSAPP_WABA_ID = Read-Host 'WhatsApp Business Account ID'
+    $env:WHATSAPP_PHONE_NUMBER_ID = Read-Host 'Phone Number ID'
+    $env:WHATSAPP_OTP_TEMPLATE_NAME = Read-Host 'Authentication template name'
+    $env:WHATSAPP_OTP_TEMPLATE_LANGUAGES = 'ar,en'
+    deno run --no-config --no-prompt --allow-net=graph.facebook.com --allow-env=WHATSAPP_ACCESS_TOKEN,WHATSAPP_PHONE_NUMBER_ID,WHATSAPP_WABA_ID,WHATSAPP_GRAPH_API_VERSION,WHATSAPP_OTP_TEMPLATE_NAME,WHATSAPP_OTP_TEMPLATE_LANGUAGES supabase/deploy/whatsapp_otp_meta_preflight.ts
+  } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+```
+
+**M3 attempt (2026-12-01, owner's token through a hidden prompt, read-only):** every Graph request (token, WABA, number,
+health, templates) answered HTTP 401, Graph error **190/463, session expired**. Nothing else could be read, so M1 and
+M2 are NOT VERIFIED. The name typed for the template ("Broker Wallet") is not a template name: Meta names are lowercase
+letters, digits and underscores, listed in WhatsApp Manager → Message templates (category Authentication). Next: a
+System User token as in M2, then M3 again.
+
 Every S step writes to the shared production project and needs the owner's approval of that exact step. The
 agent never types a secret; the owner sets secrets and Meta values.
 
 | # | Step | Verify | Roll back |
 |---|---|---|---|
 | M1 | WhatsApp Manager: one AUTHENTICATION template, Copy Code button, security recommendation on, expiry footer = the OTP expiry of S6, languages `ar` and `en`, wait for APPROVED | Preflight template lines PASS | Delete the template |
-| M2 | System User token with `whatsapp_business_messaging` (+ `whatsapp_business_management` for the preflight), assigned to the WABA; payment method on the WABA; display name approved; number CONNECTED; app in Live mode | Preflight token and number lines PASS; billing and app mode checked by hand | Revoke the token |
-| M3 | Owner's machine: `supabase/deploy/whatsapp_otp_meta_preflight.ts` (read-only GETs, never prints the token) | `RESULT PASS` | – |
+| M2 | A **System User** token (Business settings → Users → System users → the user, with the WABA and the app assigned as assets → Generate new token → the app → Token expiration **Never** → `whatsapp_business_messaging` and `whatsapp_business_management`). A token copied from the app's WhatsApp **API Setup** page is temporary and stops working within about a day. Also: payment method on the WABA; display name approved; number CONNECTED; app in Live mode | Preflight token and number lines PASS; billing and app mode checked by hand | Revoke the token |
+| M3 | Owner's machine: `supabase/deploy/whatsapp_otp_meta_preflight.ts` (read-only GETs, never prints the token), started as below so the token goes into a hidden prompt, never into a command line or a typed `$env:` line (both land in shell history). Graph serves `debug_token` only to an app token or an app developer's user token and does not document its `type` field: with a valid System User token those token lines may FAIL, and then count as NOT VERIFIED; the gate is the WABA, number, template and health lines | `RESULT PASS`, or only the two `debug_token` lines failing | – |
 | S0 | Encrypted backup (`docs/PRODUCTION_DATABASE_BACKUP_RUNBOOK.md`) and the read-only "everything else" digest snapshot of the hosted recipe | Backup verified by decryption | – |
 | S1 | Ledger: `whatsapp_otp_delivery_ledger_validation.sql` (rollback-only, as `postgres`) → apply `20261201120000` alone from a scratch-linked project (one pending migration, LF bytes from Git) | `whatsapp_otp_delivery_ledger_readback.sql` (SELECT-only): every row `ok = true`, ACLs `{postgres=arwdDxtm/postgres}` and `{postgres=X/postgres,service_role=X/postgres}`; the digest snapshot unchanged apart from the new objects | `supabase/rollback/20261201120000_whatsapp_otp_delivery_ledger_down.sql` |
 | S2 | Deploy `send-whatsapp-otp` from the repository (`verify_jwt = false` comes from `supabase/config.toml`) with **no secrets yet** | Function listed with JWT verification off; `GET` → 405; an unsigned `POST` → 500 `not_configured` (no hook secret yet). Nothing can send | Delete the function |
@@ -356,6 +380,10 @@ Also not verified: a device; the real Supabase Auth → hook exchange end to end
 - **FU-02C-DELIVERY-WEBHOOK**: Meta status webhooks (`failed`, 131026) for monitoring and cost; not built.
 - **FU-02C-LANGUAGE**: the app does not tell the function the user's language; the default template language applies.
 - **FU-02C-CAPTCHA**: decide after the acceptance, from the rate-limit and cost data.
+- **FU-02C-PREFLIGHT-CHECKS**: teach the repository preflight what the 2026-12-01 M3 run checked from the session
+  scratchpad: NOT VERIFIED instead of FAIL when `debug_token` is refused, `/me/permissions` as a fallback, WABA
+  `business_verification_status` and `primary_funding_id`, `health_status` of the WABA, number and template, the number's
+  `account_mode`, and a list of the WABA's authentication templates when no name is given.
 - **FU-02C-PARALLEL-SQL**: run the ledger's concurrency against a real PostgreSQL server (a local Supabase stack or
   the hosted rollback-only validation) when one is available.
 - Closed: **FU-02C-REPLAY-LEDGER** (owner chose the migration; prepared and tested locally, section 3.3).

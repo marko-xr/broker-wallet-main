@@ -348,8 +348,10 @@ no API role touches the table, caller search_path cannot redirect them); a SELEC
 The first deployment excludes B1 and Model X (owner): phone sign-up works on the current hosted schema, and they are a
 gate before any non-owner phone account (Model X refuses to apply once a phone account has added an email). Open owner
 decisions: FU-02C-NEW-NUMBER-PROOF, FU-02C-LOGIN-ENUMERATION. Details: `docs/PHONE_AUTH_WHATSAPP.md`.
-**NOW:** the owner completes the Meta side (M1 template in `ar` and `en`, M2 token, number, billing, app mode) and runs
-the read-only preflight (M3) of `docs/PHONE_AUTH_WHATSAPP.md` section 6.
+**NOW:** the first read-only Meta check (M3, 2026-12-01) found the owner's access token **expired** (Graph 190/463 on
+every request), so nothing on the Meta side is verified yet. The owner generates a System User token (expiration Never,
+`whatsapp_business_messaging` and `whatsapp_business_management`, the WABA assigned), finds the authentication
+template's real name, and runs M3 again (`docs/PHONE_AUTH_WHATSAPP.md` section 6).
 **NEXT:** steps S0–S7 of that section, one owner-approved step at a time (backup, the ledger migration with its
 rollback-only validation and read-back, deploy, hook, secrets with the owner-only allowlist, phone settings, sending
 on), then the owner's WhatsApp

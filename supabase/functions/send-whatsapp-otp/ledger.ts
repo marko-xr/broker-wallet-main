@@ -1,109 +1,130 @@
-// Replay and duplicate-send ledger.
+// Durable replay and duplicate-send ledger (migration
+// 20261201120000_whatsapp_otp_delivery_ledger.sql).
 //
-// Two kinds of key:
-//   "id:<webhook-id>"      a signed request is processed once; a captured
-//                          request replayed within the timestamp window is
-//                          refused.
-//   "send:<HMAC digest>"   one message per (account, number, code). Supabase
-//                          Auth retries a hook with a NEW webhook-id but the
-//                          same payload, so only this key stops a retry, a
-//                          replay or a racing duplicate from sending twice.
-// The digest is keyed with a server secret, so the ledger never holds a code.
+// One claim per delivery, in one database transaction:
+//   webhook key  a signed request is processed once (replay protection);
+//   send key     one message per (account, number, code). Supabase Auth
+//                retries a hook with a NEW webhook-id and the same payload,
+//                so only this key stops a retry, a replay or a racing
+//                duplicate from sending twice.
+// Both keys are HMAC-SHA256 with WHATSAPP_OTP_LEDGER_KEY, a secret the
+// database never sees: the table holds no code, number, account id or token.
 //
-// The in-memory ledger below lives in one Edge Function isolate. Supabase
-// runs several isolates and restarts them at will, so it is NOT a complete
-// production control: a replay that reaches another isolate is not seen.
-// A durable ledger needs a database table and function (a migration), which
-// is an owner decision; see docs/PHONE_AUTH_WHATSAPP.md, "Durable replay
-// ledger". Until then the function refuses to send unless the operator sets
-// WHATSAPP_OTP_REPLAY_STORE=memory-acknowledged.
+// The ledger lives in the database, not in the isolate, so it holds across
+// isolates and restarts. When it cannot answer (timeout, HTTP error, an
+// unexpected value) the claim throws and the handler refuses to send. There
+// is no in-memory fallback.
 
-export type SendState = 'pending' | 'sent' | 'ambiguous';
-
-export type SendClaim = 'claimed' | 'already_sent' | 'in_doubt' | 'unavailable';
+export type ClaimOutcome = 'claimed' | 'replayed_webhook' | 'already_sent' | 'in_doubt';
+export type FinishOutcome = 'accepted' | 'rejected' | 'unknown';
 
 export interface DeliveryLedger {
-  /** True the first time [id] is seen within [ttlSeconds]. */
-  claimWebhookId(id: string, ttlSeconds: number): Promise<boolean | 'unavailable'>;
-  /** Claims one send; anything but 'claimed' means do not send. */
-  claimSend(key: string, ttlSeconds: number): Promise<SendClaim>;
-  /** Records the outcome of a claimed send. */
-  finishSend(key: string, state: 'sent' | 'ambiguous', ttlSeconds: number): Promise<void>;
-  /** Forgets a claimed send that certainly sent nothing (Meta refused it). */
-  releaseSend(key: string): Promise<void>;
+  /** Throws when the ledger cannot answer. */
+  claim(webhookKey: string, sendKey: string): Promise<ClaimOutcome>;
+  /** Records the Meta outcome of a claimed send; false when nothing was
+   * pending for the key. Throws when the ledger cannot answer. */
+  finish(sendKey: string, outcome: FinishOutcome): Promise<boolean>;
 }
 
-interface Entry {
-  state: SendState | 'seen';
-  expiresAt: number;
+export class LedgerError extends Error {}
+
+const CLAIM_OUTCOMES = new Set<string>(['claimed', 'replayed_webhook', 'already_sent', 'in_doubt']);
+
+/** The two functions of the migration, called through PostgREST as
+ * service_role (the only role that may execute them). */
+export class PostgrestDeliveryLedger implements DeliveryLedger {
+  private readonly url: string;
+  private readonly serviceRoleKey: string;
+  private readonly fetchImpl: typeof fetch;
+  private readonly claimTimeoutMs: number;
+  private readonly finishTimeoutMs: number;
+
+  constructor(options: {
+    supabaseUrl: string;
+    serviceRoleKey: string;
+    fetch: typeof fetch;
+    claimTimeoutMs: number;
+    finishTimeoutMs: number;
+  }) {
+    this.url = options.supabaseUrl.replace(/\/+$/, '');
+    this.serviceRoleKey = options.serviceRoleKey;
+    this.fetchImpl = options.fetch;
+    this.claimTimeoutMs = options.claimTimeoutMs;
+    this.finishTimeoutMs = options.finishTimeoutMs;
+  }
+
+  private async rpc(name: string, args: Record<string, string>, timeoutMs: number): Promise<unknown> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.url}/rest/v1/rpc/${name}`, {
+        method: 'POST',
+        headers: {
+          apikey: this.serviceRoleKey,
+          Authorization: `Bearer ${this.serviceRoleKey}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(args),
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: 'error',
+      });
+    } catch {
+      throw new LedgerError(`ledger_${name}_unreachable`);
+    }
+    // Status only: a PostgREST error body can echo the arguments.
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new LedgerError(`ledger_${name}_http_${response.status}`);
+    }
+    try {
+      return await response.json();
+    } catch {
+      throw new LedgerError(`ledger_${name}_unreadable`);
+    }
+  }
+
+  async claim(webhookKey: string, sendKey: string): Promise<ClaimOutcome> {
+    const value = await this.rpc(
+      'claim_whatsapp_otp_send',
+      { p_webhook_key: webhookKey, p_send_key: sendKey },
+      this.claimTimeoutMs,
+    );
+    if (typeof value !== 'string' || !CLAIM_OUTCOMES.has(value)) {
+      throw new LedgerError('ledger_claim_unexpected');
+    }
+    return value as ClaimOutcome;
+  }
+
+  async finish(sendKey: string, outcome: FinishOutcome): Promise<boolean> {
+    const value = await this.rpc(
+      'finish_whatsapp_otp_send',
+      { p_send_key: sendKey, p_outcome: outcome },
+      this.finishTimeoutMs,
+    );
+    if (typeof value !== 'boolean') throw new LedgerError('ledger_finish_unexpected');
+    return value;
+  }
 }
 
-export class MemoryDeliveryLedger implements DeliveryLedger {
-  private readonly entries = new Map<string, Entry>();
-
-  constructor(
-    private readonly nowMs: () => number = Date.now,
-    private readonly maxEntries = 20_000,
-  ) {}
-
-  private live(key: string): Entry | null {
-    const entry = this.entries.get(key);
-    if (entry === undefined) return null;
-    if (entry.expiresAt <= this.nowMs()) {
-      this.entries.delete(key);
-      return null;
-    }
-    return entry;
-  }
-
-  /** False when full of live entries: then nothing new is accepted. */
-  private makeRoom(): boolean {
-    if (this.entries.size < this.maxEntries) return true;
-    const now = this.nowMs();
-    for (const [key, entry] of this.entries) {
-      if (entry.expiresAt <= now) this.entries.delete(key);
-    }
-    return this.entries.size < this.maxEntries;
-  }
-
-  claimWebhookId(id: string, ttlSeconds: number): Promise<boolean | 'unavailable'> {
-    const key = `id:${id}`;
-    if (this.live(key) !== null) return Promise.resolve(false);
-    if (!this.makeRoom()) return Promise.resolve('unavailable');
-    this.entries.set(key, { state: 'seen', expiresAt: this.nowMs() + ttlSeconds * 1000 });
-    return Promise.resolve(true);
-  }
-
-  claimSend(key: string, ttlSeconds: number): Promise<SendClaim> {
-    const entryKey = `send:${key}`;
-    const entry = this.live(entryKey);
-    if (entry !== null) {
-      return Promise.resolve(entry.state === 'sent' ? 'already_sent' : 'in_doubt');
-    }
-    if (!this.makeRoom()) return Promise.resolve('unavailable');
-    this.entries.set(entryKey, { state: 'pending', expiresAt: this.nowMs() + ttlSeconds * 1000 });
-    return Promise.resolve('claimed');
-  }
-
-  finishSend(key: string, state: 'sent' | 'ambiguous', ttlSeconds: number): Promise<void> {
-    this.entries.set(`send:${key}`, { state, expiresAt: this.nowMs() + ttlSeconds * 1000 });
-    return Promise.resolve();
-  }
-
-  releaseSend(key: string): Promise<void> {
-    this.entries.delete(`send:${key}`);
-    return Promise.resolve();
-  }
+function hex(bytes: ArrayBuffer): string {
+  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** HMAC-SHA256 of the send identity, hex. The code never leaves this call. */
-export async function sendKey(
-  dedupKey: CryptoKey,
-  userId: string,
-  destination: string,
-  otp: string,
-): Promise<string> {
-  const content = new TextEncoder().encode(`bw-whatsapp-otp-send-v1|${userId}|${destination}|${otp}`);
-  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', dedupKey, content));
-  return Array.from(mac, (b) => b.toString(16).padStart(2, '0')).join('');
+/** The two ledger keys. The code goes into an HMAC and nowhere else. */
+export async function ledgerKeys(
+  ledgerKey: CryptoKey,
+  input: { webhookId: string; userId: string; destination: string; otp: string },
+): Promise<{ webhookKey: string; sendKey: string }> {
+  const encode = (text: string) => new TextEncoder().encode(text);
+  const webhookKey = hex(
+    await crypto.subtle.sign('HMAC', ledgerKey, encode(`bw-whatsapp-otp-ledger-v1|webhook|${input.webhookId}`)),
+  );
+  const sendKey = hex(
+    await crypto.subtle.sign(
+      'HMAC',
+      ledgerKey,
+      encode(`bw-whatsapp-otp-ledger-v1|send|${input.userId}|${input.destination}|${input.otp}`),
+    ),
+  );
+  return { webhookKey, sendKey };
 }

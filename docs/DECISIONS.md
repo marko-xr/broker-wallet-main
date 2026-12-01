@@ -945,3 +945,6 @@ section of `docs/archive/CURRENT_CHECKPOINT_HISTORY_TO_2026-11-27.md`.
   - The app keeps the `sms` channel internally (Supabase's own WhatsApp channel is Twilio-only and the channel does not
     reach the hook) and tells the user the code arrives in WhatsApp.
   - The hook refuses Supabase phone changes by default (Model X never uses them).
+  - Replay and duplicate-send protection is a durable PostgreSQL ledger (migration `20261201120000`, keyed HMAC keys
+    only, service_role only); the hook refuses to send when the ledger cannot answer and never falls back to memory
+    (owner, 2026-12-01).

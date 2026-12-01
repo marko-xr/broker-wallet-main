@@ -8,17 +8,19 @@
 // Order (fail closed at every step):
 //   1. POST only, body at most 32 KB.
 //   2. Standard Webhooks signature, id and timestamp (5-minute window).
-//   3. The webhook id is processed once (replay).
-//   4. Configuration complete and WHATSAPP_OTP_ENABLED=true.
-//   5. Payload schema; the destination is `sms.phone`, which must be the
+//   3. Configuration complete and WHATSAPP_OTP_ENABLED=true.
+//   4. Payload schema; the destination is `sms.phone`, which must be the
 //      account's number or its pending new number.
-//   6. Delivery policy: allowed prefixes (UAE mobile by default), optional
+//   5. Delivery policy: allowed prefixes (UAE mobile by default), optional
 //      allowlist, phone changes refused unless explicitly allowed.
-//   7. One send per (account, number, code): a Supabase Auth retry or a
-//      replay of the same code never sends twice.
-//   8. Meta accepts → 200 {} (Supabase Auth then stores the code's hash).
+//   6. Durable ledger claim, one database transaction (ledger.ts): the
+//      webhook id is processed once (replay) and the (account, number, code)
+//      is sent at most once (a Supabase Auth retry has a new webhook id).
+//      A ledger that cannot answer means no send.
+//   7. Meta accepts → 200 {} (Supabase Auth then stores the code's hash).
 //      Anything else → a hook error, so Supabase Auth stores nothing and the
-//      app shows a delivery failure.
+//      app shows a delivery failure. The outcome is recorded in the ledger;
+//      an ambiguous one is never sent again.
 //
 // Errors for Supabase Auth use the hook error shape with HTTP 200:
 //   {"error":{"http_code":N,"message":"<fixed code>"}}
@@ -26,7 +28,7 @@
 // project's own fixed codes (mapped in AuthFailure.fromSupabasePhoneSignIn).
 
 import { chooseLanguage, type LoadedConfig } from './config.ts';
-import { type DeliveryLedger, sendKey } from './ledger.ts';
+import { type DeliveryLedger, type FinishOutcome, ledgerKeys } from './ledger.ts';
 import { type Logger, userRef } from './log.ts';
 import { type MetaOutcome, sendTemplate } from './meta.ts';
 import { parseHookPayload } from './payload.ts';
@@ -34,7 +36,6 @@ import { destinationRefusal, logCountry } from './phone.ts';
 import { verifyWebhook } from './webhook.ts';
 
 export const MAX_BODY_BYTES = 32 * 1024;
-const LEDGER_TTL_SECONDS = 15 * 60;
 
 export const HookMessage = {
   unavailable: 'whatsapp_delivery_unavailable',
@@ -46,7 +47,8 @@ export const HookMessage = {
 
 export interface HandlerDeps {
   config: LoadedConfig;
-  ledger: DeliveryLedger;
+  /** Null only when the configuration is incomplete (then nothing is sent). */
+  ledger: DeliveryLedger | null;
   fetch: typeof fetch;
   nowMs: () => number;
   log: Logger;
@@ -100,6 +102,17 @@ function outcomeResponse(outcome: MetaOutcome): Response {
   return hookError(422, HookMessage.unavailable);
 }
 
+function ledgerOutcome(outcome: MetaOutcome): FinishOutcome {
+  switch (outcome.kind) {
+    case 'accepted':
+      return 'accepted';
+    case 'rejected':
+      return 'rejected';
+    case 'ambiguous':
+      return 'unknown';
+  }
+}
+
 export function createHandler(deps: HandlerDeps): (request: Request) => Promise<Response> {
   const { config, ledger, log } = deps;
 
@@ -134,21 +147,8 @@ export function createHandler(deps: HandlerDeps): (request: Request) => Promise<
       return json(401, { error: 'unauthorized' });
     }
 
-    // Only authenticated requests reach the ledger, so it cannot be filled by
-    // anyone without the hook secret.
-    const firstUse = await ledger.claimWebhookId(verified.id, config.timestampToleranceSeconds * 2 + 60)
-      .catch(() => 'unavailable' as const);
-    if (firstUse === 'unavailable') {
-      done({ outcome: 'refused', reason: 'ledger_unavailable' });
-      return hookError(422, HookMessage.unavailable);
-    }
-    if (!firstUse) {
-      done({ outcome: 'refused', reason: 'replayed_webhook_id' });
-      return json(409, { error: 'replayed' });
-    }
-
     const delivery = config.delivery;
-    if (delivery === null) {
+    if (delivery === null || ledger === null) {
       done({ outcome: 'refused', reason: 'not_configured', problems: config.problems.join(',') });
       return hookError(422, HookMessage.unavailable);
     }
@@ -179,17 +179,34 @@ export function createHandler(deps: HandlerDeps): (request: Request) => Promise<
       return hookError(403, HookMessage.phoneChangeNotAllowed);
     }
 
-    const key = await sendKey(delivery.dedupKey, hook.userId, hook.destination, hook.otp);
-    const claim = await ledger.claimSend(key, LEDGER_TTL_SECONDS).catch(() => 'unavailable' as const);
-    if (claim === 'already_sent') {
-      // A retry or replay of a code Meta already accepted: the first request
-      // delivered it, so this one succeeds without a second message.
-      done({ outcome: 'duplicate_suppressed', reason: 'already_sent', kind: hook.kind, country, user_ref: ref });
-      return json(200, {});
-    }
-    if (claim !== 'claimed') {
-      done({ outcome: 'refused', reason: `send_${claim}`, kind: hook.kind, country, user_ref: ref });
+    const keys = await ledgerKeys(delivery.ledgerKey, {
+      webhookId: verified.id,
+      userId: hook.userId,
+      destination: hook.destination,
+      otp: hook.otp,
+    });
+    let claim;
+    try {
+      claim = await ledger.claim(keys.webhookKey, keys.sendKey);
+    } catch {
+      // No durable answer, no send. Never an in-memory fallback.
+      done({ outcome: 'refused', reason: 'ledger_unavailable', kind: hook.kind, country, user_ref: ref });
       return hookError(422, HookMessage.unavailable);
+    }
+    switch (claim) {
+      case 'replayed_webhook':
+        done({ outcome: 'refused', reason: 'replayed_webhook_id', kind: hook.kind, country, user_ref: ref });
+        return json(409, { error: 'replayed' });
+      case 'already_sent':
+        // A retry or replay of a code Meta already accepted: the first request
+        // delivered it, so this one succeeds without a second message.
+        done({ outcome: 'duplicate_suppressed', reason: 'already_sent', kind: hook.kind, country, user_ref: ref });
+        return json(200, {});
+      case 'in_doubt':
+        done({ outcome: 'refused', reason: 'send_in_doubt', kind: hook.kind, country, user_ref: ref });
+        return hookError(422, HookMessage.unavailable);
+      case 'claimed':
+        break;
     }
 
     const language = chooseLanguage(delivery, hook.languageHint);
@@ -205,14 +222,22 @@ export function createHandler(deps: HandlerDeps): (request: Request) => Promise<
       fetch: deps.fetch,
     });
 
-    const common = { kind: hook.kind, country, language, user_ref: ref };
+    // Recording the outcome never changes the answer: if it fails, the claim
+    // stays pending, which the ledger treats like an unknown outcome (the
+    // code is never sent again), and the row expires.
+    const recorded = await ledger.finish(keys.sendKey, ledgerOutcome(outcome)).catch(() => false);
+    const common = {
+      kind: hook.kind,
+      country,
+      language,
+      user_ref: ref,
+      problems: recorded ? null : 'ledger_finish_failed',
+    };
     switch (outcome.kind) {
       case 'accepted':
-        await ledger.finishSend(key, 'sent', LEDGER_TTL_SECONDS).catch(() => undefined);
         done({ ...common, outcome: 'submitted', meta_status: outcome.status });
         return json(200, {});
       case 'rejected':
-        await ledger.releaseSend(key).catch(() => undefined);
         done({
           ...common,
           outcome: 'meta_rejected',
@@ -222,9 +247,8 @@ export function createHandler(deps: HandlerDeps): (request: Request) => Promise<
         });
         return outcomeResponse(outcome);
       case 'ambiguous':
-        // Meta may have sent it. Never send this code again; Supabase Auth
-        // stores nothing, so a late message carries a code that never works.
-        await ledger.finishSend(key, 'ambiguous', LEDGER_TTL_SECONDS).catch(() => undefined);
+        // Meta may have sent it; Supabase Auth stores nothing, so a late
+        // message carries a code that never works.
         done({
           ...common,
           outcome: 'meta_ambiguous',

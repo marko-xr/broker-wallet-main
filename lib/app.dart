@@ -453,6 +453,17 @@ Widget buildOfferDetailsByIdRoute(
   return OfferDetailsLoader(offerId: offerId);
 }
 
+/// Builder for `/phone-otp`. GoRouter rebuilds the pushed route from its
+/// serialized copy on every auth notification, so the arguments arrive either
+/// as [PhoneOtpArgs] or as its JSON map; both open the code screen.
+Widget buildPhoneOtpRoute(BuildContext context, GoRouterState state) {
+  final args = PhoneOtpArgs.fromRouteExtra(state.extra);
+  // No number means there is no pending code to verify (for example after
+  // the process was restarted): start again from Sign in.
+  if (args == null) return const SignInView();
+  return PhoneOtpView(args: args);
+}
+
 /// The app's real router, so a test can see every declared route. Nothing is
 /// built until a page is shown.
 @visibleForTesting
@@ -554,27 +565,7 @@ GoRouter _createRouter(
       ),
       GoRoute(
         path: '/phone-otp',
-        builder: (context, state) {
-          final extra = state.extra;
-          PhoneOtpArgs? args;
-
-          if (extra is PhoneOtpArgs) {
-            args = extra;
-          } else if (extra is Map<String, dynamic>) {
-            args = PhoneOtpArgs(
-              phoneNumber: extra['phoneNumber'] as String? ?? '',
-              isSignup: extra['isSignup'] as bool? ?? false,
-              displayName: extra['displayName'] as String?,
-            );
-          }
-
-          // No number means there is no pending code to verify (for example
-          // after the process was restarted): start again from Sign in.
-          if (args == null || args.phoneNumber.isEmpty) {
-            return const SignInView();
-          }
-          return PhoneOtpView(args: args);
-        },
+        builder: buildPhoneOtpRoute,
       ),
 
       GoRoute(

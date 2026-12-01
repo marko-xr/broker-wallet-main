@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +18,9 @@ class PhoneOtpView extends StatefulWidget {
   final bool? phoneAuthEnabled;
 
   const PhoneOtpView({super.key, required this.args, this.phoneAuthEnabled});
+
+  /// The line that shows the number the code was sent to.
+  static const Key phoneNumberKey = ValueKey('phoneOtpNumber');
 
   @override
   State<PhoneOtpView> createState() => _PhoneOtpViewState();
@@ -101,10 +105,6 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
       )..initialize(widget.args),
       child: Consumer<PhoneOtpViewModel>(
         builder: (context, vm, _) {
-          final subtitle = loc
-              .translate('otpSentTo')
-              .replaceFirst('{phone}', vm.args.formattedPhone);
-
           final errorText =
               vm.errorKey == null ? null : loc.translate(vm.errorKey!);
 
@@ -157,10 +157,12 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                     end: Alignment.bottomRight,
                                   ),
                                 ),
-                                child: Icon(
-                                  Icons.sms_rounded,
-                                  color: colors.onPrimary,
-                                  size: 40,
+                                child: Center(
+                                  child: FaIcon(
+                                    FontAwesomeIcons.whatsapp,
+                                    color: colors.onPrimary,
+                                    size: 40,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 28),
@@ -176,11 +178,13 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 12),
+                              // The code is delivered through WhatsApp,
+                              // never by SMS.
                               Padding(
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 12),
                                 child: Text(
-                                  subtitle,
+                                  loc.translate('otpSentToWhatsApp'),
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodyMedium
@@ -191,6 +195,36 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                   textAlign: TextAlign.center,
                                 ),
                               ),
+                              const SizedBox(height: 8),
+                              // The number on its own line, whole and left to
+                              // right in every language: a phone number's
+                              // digits never reverse. A large text size on a
+                              // narrow screen scales it down instead of
+                              // wrapping it.
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      vm.args.formattedPhone,
+                                      key: PhoneOtpView.phoneNumberKey,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: colors.onSurface,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                               const SizedBox(height: 32),
                               OtpCodeField(
                                 controller: _pinController,
@@ -198,7 +232,10 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                 semanticLabel: loc.translate('enterOTP'),
                                 verifying: vm.isVerifying,
                                 errorText: errorText,
-                                smsAutofill: true,
+                                // The code arrives in WhatsApp, not by SMS:
+                                // no SMS listener. The one-time-code hint
+                                // (keyboard suggestion) still applies.
+                                smsAutofill: false,
                                 // Typing clears the error; a programmatic
                                 // clear (Pinput reports it too) does not.
                                 onChanged: (value) {

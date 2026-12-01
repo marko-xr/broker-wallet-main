@@ -17,6 +17,7 @@ One topic, one source of truth. When two documents disagree, the one named here 
 | `docs/PROJECT_STATE.md` | How the verified behaviour works (auth, recovery, deletion, media) and its verification history |
 | `docs/DECISIONS.md` | Durable decisions, including security decisions; superseded ones stay, marked with what replaced them |
 | `docs/PHONE_ACCOUNT_SECURITY_DESIGN.md` | Phone account design (Model X) |
+| `docs/PHONE_AUTH_WHATSAPP.md` | Phone codes through Meta WhatsApp (task 02C): Send SMS hook design, `send-whatsapp-otp`, abuse controls, hosted activation steps |
 | `docs/GOOGLE_SIGN_IN_ANDROID.md` | Google sign-in on Android: design, SDK choice, owner setup, device acceptance, gaps |
 | `docs/GOOGLE_SIGN_IN_IOS.md` | Google sign-in on iOS: native client ID / URL scheme setup, 7.x nonce design, owner actions, iPhone acceptance |
 | `docs/GOOGLE_SIGN_IN_WEB.md` | Google sign-in on Flutter Web: OAuth/PKCE redirect design, return address, owner hosted checks, browser acceptance |

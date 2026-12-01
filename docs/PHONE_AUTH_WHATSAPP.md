@@ -246,7 +246,7 @@ the CLI never applies the unrelated pending subscription files.
   provider. Hence: backup, the existing rollback-only validations on the hosted database first, then the apply, then
   an email/Google/Apple regression check. Preflight read-only query: no `auth.users` row with both an email and a phone.
 
-## 6. Hosted activation: the smallest safe plan (owner-only; S1–S7 done 2026-12-01; Android phone login owner-verified with the fixes, sign-up and session persistence not verified, iPhone not run)
+## 6. Hosted activation: the smallest safe plan (owner-only; S1–S7 done 2026-12-01; phone login owner-verified on Android and iPhone; new-account sign-up DEFERRED / NOT VERIFIED)
 
 Final review (2026-12-01): the first deployment needs **only** the ledger migration, the function, the hook, its
 secrets and the phone settings. B1 and Model X are **not** in it: phone sign-up works on the current hosted schema
@@ -489,6 +489,23 @@ iPhone handoff (owner's Mac; nothing hosted changes, one WhatsApp code to the al
 5. Expected side effect: the iPhone login takes the Single Active Device claim, so the Samsung's session ends and it
    shows the "signed in on another device" notice on its next check.
 
+iPhone acceptance (2026-12-01 21:47 UTC; 2026-12-02 01:47 Gulf time), owner-run on an **iPhone XS Max, iOS 18.7.9**,
+built on the owner's Mac from the pushed branch: **9/9 OWNER-VERIFIED PASS** (owner's report). The checks the owner
+named: the code screen layout (the sentence alone, the whole number on its own centered left-to-right line), the
+WhatsApp code received and verified, Home with **no Sign in or Welcome flash**, **session persistence** (Home again after
+the app was closed and reopened), and **Single Active Device: the iPhone login invalidated the Samsung's session**.
+
+| Read-only check (21:52 UTC, counts and booleans only) | Result |
+|---|---|
+| Delivery | One new code for the iPhone login: function log 21:47:28, `duration_ms` 1,433, `accepted`; no other send |
+| Accounts | Users 6, profiles 6: no new account. One phone user, confirmed, one identity (`phone`), one live profile |
+| Single Active Device | One auth session left for the account, created 21:47:40 (the iPhone login); `user_active_sessions` holds exactly that session, claimed the same second. The Samsung's 21:20:33 session no longer exists. Claim history: 3 rows (16:20, 21:20, 21:47), kept by design |
+| Ledger | Nothing pending, rejected or unknown |
+
+Platform status after both devices: phone **login** OWNER-VERIFIED on Android (6/6) and iPhone (9/9); session
+persistence verified on the iPhone only (Android NOT VERIFIED); **new-account phone sign-up DEFERRED / NOT VERIFIED**
+(FU-02C-SIGNUP-ACCEPTANCE).
+
 Issues the owner saw in the first login, fixed on 2026-12-02 in `7e29963` (source and tests, then owner-verified on the
 Samsung, rows above):
 
@@ -578,6 +595,18 @@ Android acceptance fixes (2026-12-02, agent-run on Windows):
 
 ## 8. Open follow-ups
 
+Task 02C is closed (2026-12-02) for owner-number phone login: merged locally into
+`integration/broker-wallet-development`, not pushed. **Not PRODUCTION_READY.** Release blockers that stay open:
+
+- **Production-wide rollout:** sending is limited to the one allowlisted number. Before any non-owner phone account or a
+  public build: B1 then Model X (section 5) with backup and their validations, the B1 allowlist/open decision, the
+  CAPTCHA decision, and Meta delivery webhooks (section 6, "Gate").
+- **Meta:** display name approval (PENDING_REVIEW; the number stays LIMITED at TIER_250 until then); billing and app
+  mode, checked by hand only.
+- **Account security still unresolved:** FU-02C-NEW-NUMBER-PROOF (Change Phone and the email account's contact number),
+  FU-02C-LOGIN-ENUMERATION, and phone-only Delete Account and reauthentication (task 02D).
+- **Not verified:** new-account phone sign-up (DEFERRED, FU-02C-SIGNUP-ACCEPTANCE) and Android session persistence.
+
 - **FU-02C-NEW-NUMBER-PROOF**: how Change Phone proves the new number and how an email account verifies a contact
   number, now that the provider is Meta (section 4).
 - **FU-02C-LOGIN-ENUMERATION**: keep or hide "no account for this number".
@@ -590,7 +619,8 @@ Android acceptance fixes (2026-12-02, agent-run on Windows):
   `account_mode`, and a list of the WABA's authentication templates when no name is given.
 - **FU-02C-PARALLEL-SQL**: run the ledger's concurrency against a real PostgreSQL server (a local Supabase stack or
   the hosted rollback-only validation) when one is available.
-- **FU-02C-SIGNUP-ACCEPTANCE**: phone sign-up is not verified on a device. When it is, check that the name is saved:
+- **FU-02C-SIGNUP-ACCEPTANCE** (DEFERRED by the owner at the 02C closeout, 2026-12-02): new-account phone sign-up is
+  not verified on a device. When it is, check that the name is saved:
   the code screen saves it after access is granted, while the router is already moving to Home, so a failed name save
   is not shown to the user (the profile keeps an empty name, which Edit Profile can set). The owner's number already has
   an account, so a sign-up with it signs in to that account; a genuinely new account needs another allowlisted number

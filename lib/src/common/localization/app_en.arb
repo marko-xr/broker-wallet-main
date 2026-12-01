@@ -2508,7 +2508,7 @@
   "phoneSignUpUnavailable": "Phone registration isn't available yet. Please create your account with an email address.",
   "sendCodeViaWhatsApp": "Send code via WhatsApp",
   "whatsAppCodeHint": "Your code arrives in WhatsApp, not by SMS. Use a number that has WhatsApp.",
-  "otpSentToWhatsApp": "We sent a 6-digit code to WhatsApp on {phone}",
+  "otpSentToWhatsApp": "We sent a 6-digit code via WhatsApp to",
   "phoneWhatsAppUnavailable": "We couldn't send your code via WhatsApp. Make sure this number uses WhatsApp, then try again later.",
   "changePhoto": "Change photo",
   "editProfileSaveScope": "Saves your name and photo. Email and phone are confirmed separately.",

@@ -172,7 +172,8 @@ Changed in this task:
 | Repository | `channel: OtpChannel.sms` explicit, with the reason (G2) |
 | `AuthFailure.fromSupabasePhoneSignIn` | Maps the hook messages of 3.1 |
 | `PhoneOtpViewModel.errorKeyFor` | `smsUnavailable` → `phoneWhatsAppUnavailable` (sign-in flow only; Add Phone and Change Phone keep their own keys) |
-| Code screen | "We sent a 6-digit code to WhatsApp on {phone}", the number in a left-to-right isolate (U+2066…U+2069) so `+971 50 123 4567` reads correctly in Arabic, a WhatsApp icon instead of the SMS icon, no Android SMS listener (the one-time-code keyboard hint stays) |
+| Code screen | "We sent a 6-digit code via WhatsApp to", then the whole number on its own centered line (title style, 20sp semibold, forced left to right so `+971 50 123 4567` keeps its order in Arabic, one line, scaled down instead of wrapped at large text sizes on narrow screens; 2026-12-02 after the Android acceptance, replacing a number embedded in the sentence that wrapped in Arabic), a WhatsApp icon instead of the SMS icon, no Android SMS listener (the one-time-code keyboard hint stays) |
+| `/phone-otp` route | `PhoneOtpArgs.toJson` / `fromRouteExtra` and `buildPhoneOtpRoute` (2026-12-02, section 6 "S7 results"): the code screen keeps its arguments when GoRouter rebuilds the stack, so Sign in no longer replaces it during verification |
 | Sign-in and Sign-up phone tabs | Button "Send code via WhatsApp"; one hint line under the number: the code arrives in WhatsApp, not by SMS |
 | ARB (en, ar) | `sendCodeViaWhatsApp`, `whatsAppCodeHint`, `otpSentToWhatsApp`, `phoneWhatsAppUnavailable` |
 
@@ -245,7 +246,7 @@ the CLI never applies the unrelated pending subscription files.
   provider. Hence: backup, the existing rollback-only validations on the hosted database first, then the apply, then
   an email/Google/Apple regression check. Preflight read-only query: no `auth.users` row with both an email and a phone.
 
-## 6. Hosted activation: the smallest safe plan (owner-only; S1–S6 done 2026-12-01, S7 not started)
+## 6. Hosted activation: the smallest safe plan (owner-only; S1–S7 done 2026-12-01; Android phone login owner-verified, sign-up not verified)
 
 Final review (2026-12-01): the first deployment needs **only** the ledger migration, the function, the hook, its
 secrets and the phone settings. B1 and Model X are **not** in it: phone sign-up works on the current hosted schema
@@ -459,6 +460,39 @@ Time budget in practice: the function logs `duration_ms`. If the acceptance show
 a slow Meta answer), lower `WHATSAPP_OTP_META_TIMEOUT_MS`. When Supabase Auth gives up at 5 s it stores no code, so a
 late message carries a code that does not work: the user is told it failed and asks again.
 
+### S7 results (2026-12-01, owner-approved; HOSTED; sending on, allowlist of one number)
+
+| Step | Result |
+|---|---|
+| Secrets | `WHATSAPP_OTP_META_TIMEOUT_MS=2000` and `WHATSAPP_OTP_ENABLED=true` set with the CLI from the linked scratch project (11 hook and WhatsApp secrets). Unsigned POST still 401 |
+| Controlled delivery (16:15 UTC) | One `POST /auth/v1/otp` (`create_user: true`) for the owner's allowlisted number, typed into a hidden prompt: HTTP 200 in 4,098 ms at the client. Function log: `duration_ms` 2,396 (cold isolate), `outcome: submitted`, `meta_status: accepted`, language `ar`; edge execution 2,675 ms. The message arrived. This request **created the phone account** (unconfirmed, no name); its code was not entered |
+| Android build | Debug APK of `776181b` from a `git archive` export, `PHONE_AUTH_ENABLED=true`, arm64; same package and signing certificate as the installed app; installed in place with `adb install -r --user 0` (first-install time and data directories unchanged) |
+| Android phone **login** (16:20 UTC, owner) | Sign in → phone tab → new WhatsApp code (`duration_ms` 1,444, warm, `accepted`) → code entered → Home; Profile and Edit Profile opened. **OWNER-VERIFIED PASS on the Samsung.** Login sends `create_user: false` (`LoginViewModel` → `requestPhoneSignInCode(createAccount: false)` → `shouldCreateUser: false`), so it found the account the delivery test had created and confirmed it; it cannot create an unknown user |
+| Phone **sign-up** | **NOT VERIFIED** (not run on a device) |
+| Read-only check (2026-12-02, counts and booleans only) | Users 6, profiles 6 (unchanged since the delivery test). One phone user, confirmed, no email, identities `phone` only; exactly one live profile, `is_phone_verified` true, `phone_e164` null (the hosted triggers leave it null for `971…`, section 7), name empty. One auth session and one Single Active Device claim, which is that latest session; no orphan claims. Ledger: webhook `seen` 2, send `accepted` 2, nothing pending, rejected or unknown. Function logs: exactly two real sends since S7 (16:15:55 and 16:20:31 UTC), both to that account |
+
+Issues the owner saw in the login, fixed on 2026-12-02 (source, tests; not yet on the device):
+
+- **Sign in flashed between the code screen and Home.** Cause (go_router 16.3.0 source and test R2 in
+  `test/auth/phone_otp_route_refresh_test.dart`): after a navigation GoRouter stores the route stack in serialized form
+  and, whenever its refresh listenable fires, rebuilds the stack from that copy. In the app the listenable includes
+  `AuthViewModel`, which notifies the moment verification starts (`_beginOperation`). `PhoneOtpArgs` had no JSON form,
+  so the copy held `null`, and the `/phone-otp` builder treated "no arguments" as "no pending code" and returned
+  `SignInView` in place of the code screen until the authenticated refresh redirected to Home. It was not the Single
+  Active Device claim or the redirect rules: access still waits for the claim. The same cause also disposed the code
+  screen's view model, so a refused code would have left the user on Sign in, and a phone sign-up would have skipped
+  saving its name (both by code reading, not run on a device). Fix: `PhoneOtpArgs.toJson` and
+  `PhoneOtpArgs.fromRouteExtra` (the object or its JSON map; a map without a number is still "no pending code") and a
+  `buildPhoneOtpRoute` builder in `lib/app.dart`. No delay, no change to the redirect or the claim. Side effect: the
+  route state now carries the number, the sign-up name and the send time. On Android and iOS it stays in memory (no
+  state restoration is configured); on the web it is kept in that tab's browser history state, never in the address.
+- **Number split across two lines in Arabic.** The sentence and the number are now separate (section 4).
+- **Phone number shown as the name in Home and Profile, empty name in Edit Profile.** Expected, not a defect: the
+  account was created by the delivery test with no name and Login never asks for one, so the profile name is empty and
+  the app falls back to the phone number for display (`AuthViewModel._computeDisplayName`: name, then email, then
+  phone). The owner sets a name in Edit Profile. A phone sign-up passes its name to the code screen, which saves it after
+  verification.
+
 ## 7. Verification (agent-run on Windows; never hosted)
 
 Task 02C delivery code (2026-12-01, commit `6df55c8`):
@@ -513,6 +547,15 @@ every Meta fact (template approval, Copy Code payload, language codes, token per
 mode, delivery, whether 131026 comes back synchronously).
 
 Also not verified: a device; the real Supabase Auth → hook exchange end to end (no local Supabase stack was run).
+Both were later exercised on the hosted project and the owner's Samsung (section 6, "S7 results").
+
+Android acceptance fixes (2026-12-02, agent-run on Windows):
+
+| Check | Result |
+|---|---|
+| `flutter analyze` on the 3 changed Dart files and the 2 test files | No issues |
+| `flutter test` (one run): `phone_otp_route_refresh_test.dart` (new: R1 the route extra round trip, R2 the go_router cause reproduced, R3 sign-in and sign-up keep the same code screen and its view model when verification starts and when a code is refused), `phone_whatsapp_copy_test.dart` (W1 now at 393×852 en and ar, 320×568 ar at 2× text, 280×600 dark at 2× text: the description alone, the whole number on one left-to-right line below it, 20sp semibold, centered, inside the screen), `r4_auth_responsive_test.dart`, `route_authorization_test.dart`, `navigation_authority_test.dart`, `phone_sign_in_test.dart`, `phone_account_lifecycle_test.dart`, `google_web_sign_in_test.dart` | **210/210 PASS** |
+| Device | Not yet: the fixed build needs the owner's approval to install |
 
 ## 8. Open follow-ups
 
@@ -528,5 +571,10 @@ Also not verified: a device; the real Supabase Auth → hook exchange end to end
   `account_mode`, and a list of the WABA's authentication templates when no name is given.
 - **FU-02C-PARALLEL-SQL**: run the ledger's concurrency against a real PostgreSQL server (a local Supabase stack or
   the hosted rollback-only validation) when one is available.
+- **FU-02C-SIGNUP-ACCEPTANCE**: phone sign-up is not verified on a device. When it is, check that the name is saved:
+  the code screen saves it after access is granted, while the router is already moving to Home, so a failed name save
+  is not shown to the user (the profile keeps an empty name, which Edit Profile can set). The owner's number already has
+  an account, so a sign-up with it signs in to that account; a genuinely new account needs another allowlisted number
+  or the removal of the current test phone account first (each a hosted change needing its own approval).
 - Closed: **FU-02C-REPLAY-LEDGER** (owner chose the migration; prepared and tested locally, section 3.3).
 - Task 02D: phone-only Delete Account and reauthentication (designs in `docs/PHONE_ACCOUNT_SECURITY_DESIGN.md`).

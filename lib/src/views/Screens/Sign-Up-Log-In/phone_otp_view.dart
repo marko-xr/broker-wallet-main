@@ -19,16 +19,14 @@ class PhoneOtpView extends StatefulWidget {
 
   const PhoneOtpView({super.key, required this.args, this.phoneAuthEnabled});
 
+  /// The line that shows the number the code was sent to.
+  static const Key phoneNumberKey = ValueKey('phoneOtpNumber');
+
   @override
   State<PhoneOtpView> createState() => _PhoneOtpViewState();
 }
 
 class _PhoneOtpViewState extends State<PhoneOtpView> {
-  /// U+2066 LEFT-TO-RIGHT ISOLATE and U+2069 POP DIRECTIONAL ISOLATE: the
-  /// number keeps its `+971 50 123 4567` order inside Arabic text.
-  static const int _ltrIsolate = 0x2066;
-  static const int _popDirectionalIsolate = 0x2069;
-
   final TextEditingController _pinController = TextEditingController();
   final FocusNode _pinFocusNode = FocusNode();
 
@@ -107,13 +105,6 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
       )..initialize(widget.args),
       child: Consumer<PhoneOtpViewModel>(
         builder: (context, vm, _) {
-          // The code is delivered through WhatsApp, never by SMS.
-          final subtitle = loc.translate('otpSentToWhatsApp').replaceFirst(
-              '{phone}',
-              '${String.fromCharCode(_ltrIsolate)}'
-                  '${vm.args.formattedPhone}'
-                  '${String.fromCharCode(_popDirectionalIsolate)}');
-
           final errorText =
               vm.errorKey == null ? null : loc.translate(vm.errorKey!);
 
@@ -187,11 +178,13 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 12),
+                              // The code is delivered through WhatsApp,
+                              // never by SMS.
                               Padding(
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 12),
                                 child: Text(
-                                  subtitle,
+                                  loc.translate('otpSentToWhatsApp'),
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodyMedium
@@ -200,6 +193,36 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                             .withValues(alpha: 0.7),
                                       ),
                                   textAlign: TextAlign.center,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              // The number on its own line, whole and left to
+                              // right in every language: a phone number's
+                              // digits never reverse. A large text size on a
+                              // narrow screen scales it down instead of
+                              // wrapping it.
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      vm.args.formattedPhone,
+                                      key: PhoneOtpView.phoneNumberKey,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: colors.onSurface,
+                                          ),
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 32),

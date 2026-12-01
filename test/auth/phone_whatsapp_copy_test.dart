@@ -40,9 +40,6 @@ void main() {
     await prepareResponsiveAssets();
   });
 
-  final lri = String.fromCharCode(0x2066);
-  final pdi = String.fromCharCode(0x2069);
-
   test('W0 the WhatsApp copy exists in both languages and names WhatsApp', () {
     final en = _arb('en');
     final ar = _arb('ar');
@@ -55,16 +52,21 @@ void main() {
       expect(en[key], contains('WhatsApp'), reason: 'en $key');
       expect(ar[key], contains('واتساب'), reason: 'ar $key');
     }
-    expect(en['otpSentToWhatsApp'], contains('{phone}'));
-    expect(ar['otpSentToWhatsApp'], contains('{phone}'));
+    // The number is no longer embedded in the sentence: it has its own line.
+    expect(en['otpSentToWhatsApp'], isNot(contains('{phone}')));
+    expect(ar['otpSentToWhatsApp'], isNot(contains('{phone}')));
   });
 
-  for (final code in const ['en', 'ar']) {
+  for (final scenario in const [
+    ResponsiveCase(Size(393, 852)),
+    ResponsiveCase(Size(393, 852), locale: Locale('ar')),
+    ResponsiveCase(Size(320, 568), locale: Locale('ar'), textScale: 2),
+    ResponsiveCase(Size(280, 600), dark: true, textScale: 2),
+  ]) {
     testWidgets(
-        'W1 [$code] the code screen says WhatsApp and isolates the number',
-        (tester) async {
-      final scenario =
-          ResponsiveCase(const Size(393, 852), locale: Locale(code));
+        'W1 [$scenario] the code screen says WhatsApp and shows the whole '
+        'number on its own left-to-right line', (tester) async {
+      final code = scenario.locale.languageCode;
       await pumpResponsive(
         tester,
         scenario,
@@ -72,14 +74,31 @@ void main() {
           args: PhoneOtpArgs(phoneNumber: '+971501234567', isSignup: false),
         ),
       );
-      // The display formatter already starts with a left-to-right mark; that
-      // alone does not keep "50 123 4567" in order inside Arabic text, so
-      // the whole number is wrapped in a left-to-right isolate.
       const args = PhoneOtpArgs(phoneNumber: '+971501234567', isSignup: false);
       expect(args.formattedPhone, endsWith('+971 50 123 4567'));
-      final expected = (_arb(code)['otpSentToWhatsApp'] as String)
-          .replaceFirst('{phone}', '$lri${args.formattedPhone}$pdi');
-      expect(find.text(expected), findsOneWidget);
+      expect(find.text(_arb(code)['otpSentToWhatsApp'] as String),
+          findsOneWidget);
+
+      // Its own line: the complete number, never wrapped, ~20sp semibold,
+      // laid out left to right even in Arabic, and inside the screen even
+      // at twice the text size on a narrow phone.
+      final number = find.byKey(PhoneOtpView.phoneNumberKey);
+      final text = tester.widget<Text>(number);
+      expect(text.data, args.formattedPhone);
+      expect(text.maxLines, 1);
+      expect(text.softWrap, isFalse);
+      expect(text.style?.fontSize, 20);
+      expect(text.style?.fontWeight, FontWeight.w600);
+      expect(Directionality.of(tester.element(number)), TextDirection.ltr);
+      final rect = tester.getRect(number);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(scenario.size.width));
+      final description =
+          tester.getRect(find.text(_arb(code)['otpSentToWhatsApp'] as String));
+      expect(rect.top, greaterThanOrEqualTo(description.bottom),
+          reason: 'the number sits below the description');
+      expect(rect.center.dx, closeTo(scenario.size.width / 2, 1),
+          reason: 'centered');
       expect(
         find.byWidgetPredicate(
             (w) => w is FaIcon && w.icon == FontAwesomeIcons.whatsapp.data),
@@ -92,7 +111,9 @@ void main() {
       expectNoLayoutException(tester, scenario);
       await tester.pumpWidget(const SizedBox.shrink());
     });
+  }
 
+  for (final code in const ['en', 'ar']) {
     testWidgets('W2 [$code] the phone tabs say the code comes through WhatsApp',
         (tester) async {
       final scenario =

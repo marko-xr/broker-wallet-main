@@ -128,7 +128,8 @@ The WABA ID is not needed to send; the preflight (section 6, step M3) uses it. T
 Migration `supabase/migrations/20261201120000_whatsapp_otp_delivery_ledger.sql` (**prepared and tested locally, not
 applied**), with `supabase/rollback/20261201120000_whatsapp_otp_delivery_ledger_down.sql`,
 `supabase/validation/whatsapp_otp_delivery_ledger_validation.sql` (rollback-only) and
-`supabase/tests/whatsapp_otp_delivery_ledger_test.sql` (pgTAP, 38 assertions).
+`supabase/tests/whatsapp_otp_delivery_ledger_test.sql` (pgTAP, 38 assertions), and the SELECT-only post-apply check
+`supabase/validation/whatsapp_otp_delivery_ledger_readback.sql`.
 
 - **Table `public.whatsapp_otp_ledger`**: `ledger_key` (primary key, 64 lowercase hex), `kind` (`webhook`/`send`),
   `state`, `created_at`, `updated_at`, `expires_at`. Nothing else: no code, number, account id, token or payload.
@@ -223,8 +224,9 @@ the CLI never applies the unrelated pending subscription files.
   3. Change Phone, contact numbers and phone Delete Account (Worker routes, task 02D) need Model X's tables.
   4. B1 restricts phone sign-ups in the database (`closed` / `allowlist` / `open`, UAE mobile only, no metadata),
      independently of the function's allowlist.
-- **Recommendation:** apply B1 and Model X before the owner's first phone sign-up, so the first phone account is born
-  under the final rules; `20261122140000` with task 02D.
+- **Decision for the first deployment (owner, 2026-12-01):** B1 and Model X are not part of it. The owner-only test runs
+  without them under the guardrails of section 6; they are applied before any non-owner phone account.
+  `20261122140000` belongs to task 02D.
 
 **Effect of B1 and Model X on existing Google, Apple and Email accounts:**
 - Backfill: one `account_sign_in_methods` row per existing account, `email` (every current account has an email; an
@@ -243,34 +245,53 @@ the CLI never applies the unrelated pending subscription files.
   provider. Hence: backup, the existing rollback-only validations on the hosted database first, then the apply, then
   an email/Google/Apple regression check. Preflight read-only query: no `auth.users` row with both an email and a phone.
 
-## 6. Hosted activation (owner-approved steps, in this order; none done)
+## 6. Hosted activation: the smallest safe plan (owner-only; none done)
 
-Each step is reversible as noted. Steps S0–S8 change the shared production project.
+Final review (2026-12-01): the first deployment needs **only** the ledger migration, the function, the hook, its
+secrets and the phone settings. B1 and Model X are **not** in it: phone sign-up works on the current hosted schema
+(the profile trigger accepts a null email, and both auth→profile triggers leave `phone_e164` null for Supabase's
+`971…` form, so no constraint fires), and the function's allowlist, UAE-only prefix and phone-change refusal carry the
+owner-only test. They become a gate before any non-owner phone account (end of this section).
 
-| # | Where | Step | Risk to production | Undo |
-|---|---|---|---|---|
-| M1 | WhatsApp Manager | Create one AUTHENTICATION template (Copy Code button, security recommendation on, expiry footer equal to the Supabase OTP expiry) in `ar` and `en`; wait for APPROVED | None for Supabase | Delete the template |
-| M2 | Business settings | System User token with `whatsapp_business_messaging` (+ `whatsapp_business_management` for the preflight), assigned to the WABA; payment method on the WABA; display name approved; number CONNECTED | None for Supabase. A token that can send is a cost risk if leaked | Revoke the token |
-| M3 | Owner's machine | Run `supabase/deploy/whatsapp_otp_meta_preflight.ts` (read-only GETs; prints PASS/FAIL, never the token) | None | – |
-| S0 | Database | Encrypted backup (`docs/PRODUCTION_DATABASE_BACKUP_RUNBOOK.md`), required before any hosted migration | None (read-only) | – |
-| S1 | Database | Ledger: run `supabase/validation/whatsapp_otp_delivery_ledger_validation.sql` (rollback-only), then apply `20261201120000` | Low: one new table and two functions, service_role only, no trigger, nothing existing changes | `supabase/rollback/20261201120000_whatsapp_otp_delivery_ledger_down.sql` (hook off first) |
-| S2 | Database | B1 and Model X (section 5): preflight query, the rollback-only validations of `20261122120000` and `20261122130000`, apply both; B1 stays `closed` | **High**: triggers on `auth.users` for every account and provider | `supabase/validation/phone_identity_model_x_rollback.sql`, `phone_signup_policy_rollback.sql` |
-| S3 | Auth Hooks + database | Enable the Before User Created hook (`public.before_user_created_phone_policy`); set B1 to `allowlist` and add the owner's test numbers | **High**: the hook runs on every sign-up; a hook failure blocks all sign-ups | Disable the hook; mode `closed` |
-| S4 | Edge Functions | Deploy `send-whatsapp-otp` (`verify_jwt = false`) with **`WHATSAPP_OTP_ENABLED` unset** | A public URL that answers 401 to anything unsigned and sends nothing | Delete the function |
-| S5 | Auth Hooks | Create the Send SMS hook (HTTPS, the function URL); Supabase generates the secret | While enabled, every Supabase phone message goes to the function. With the Phone provider off only `updateUser(phone)` (which ignores that switch) can reach it, and the function refuses phone changes | Disable the hook |
-| S6 | Secrets | Set the secrets of 3.2: the hook secret from S5, the Meta values, the template settings, a new `WHATSAPP_OTP_LEDGER_KEY`, `WHATSAPP_OTP_DESTINATION_ALLOWLIST` = the owner's test numbers | A wrong value only makes the function refuse | Change or unset the secret |
-| S7 | Auth settings | Phone provider on with sign-up allowed; SMS OTP length 6; OTP expiry 300–600 s (equal to the template footer); "SMS sent" project rate limit low for the acceptance (for example 10/h); keep per-IP `/otp` and `/verify` limits; `phone_autoconfirm` stays off; no CAPTCHA yet | Anyone can now request a code for any number; the allowlists, the UAE-only prefix, B1 and the rate limits bound who receives one and the cost | Phone provider off |
-| S8 | Secrets | `WHATSAPP_OTP_ENABLED=true`, then the owner's acceptance on a build with `PHONE_AUTH_ENABLED=true` | Real WhatsApp messages to the allowlisted numbers only; each creates or signs in a production phone account | `WHATSAPP_OTP_ENABLED` unset (instant), then S7/S5 undo |
+Release-critical settings for this plan (each one, if wrong, lets a phone account bypass the hook):
+- **Phone confirmations ON** ("Enable phone confirmations"; `phone_autoconfirm` off). With autoconfirm Supabase Auth
+  creates the account and skips the hook.
+- **No test OTP numbers** configured (a test OTP skips the hook).
+- **`WHATSAPP_OTP_PHONE_CHANGE` unset** (`refuse`). Until Model X exists, this is the only control on Supabase's
+  self-service phone change (F-AP-1).
 
-Acceptance cases for S8 (owner's numbers only): sign-up of a new number (creates a production account: approve it
-first), returning login, unknown-number login, wrong code, expired code, reused code, resend after 60 s, a number
-without WhatsApp, Arabic/English, RTL number display, dark mode, logout and restart, Single Active Device against an
-email/Google/Apple session, and the email/Google/Apple regression. Phone-only test accounts cannot delete themselves
-until task 02D; the owner removes them in the Dashboard afterwards. After the first sends, a read-only look at
-`public.whatsapp_otp_ledger` should show only hex keys, states and times.
+Every S step writes to the shared production project and needs the owner's approval of that exact step. The
+agent never types a secret; the owner sets secrets and Meta values.
 
-Before any public release: lift the allowlists only as decided (B1 `allowlist`/`open`); decide CAPTCHA; Meta delivery
-webhooks for monitoring (not built); task 02D (phone-only Delete Account, reauthentication).
+| # | Step | Verify | Roll back |
+|---|---|---|---|
+| M1 | WhatsApp Manager: one AUTHENTICATION template, Copy Code button, security recommendation on, expiry footer = the OTP expiry of S6, languages `ar` and `en`, wait for APPROVED | Preflight template lines PASS | Delete the template |
+| M2 | System User token with `whatsapp_business_messaging` (+ `whatsapp_business_management` for the preflight), assigned to the WABA; payment method on the WABA; display name approved; number CONNECTED; app in Live mode | Preflight token and number lines PASS; billing and app mode checked by hand | Revoke the token |
+| M3 | Owner's machine: `supabase/deploy/whatsapp_otp_meta_preflight.ts` (read-only GETs, never prints the token) | `RESULT PASS` | – |
+| S0 | Encrypted backup (`docs/PRODUCTION_DATABASE_BACKUP_RUNBOOK.md`) and the read-only "everything else" digest snapshot of the hosted recipe | Backup verified by decryption | – |
+| S1 | Ledger: `whatsapp_otp_delivery_ledger_validation.sql` (rollback-only, as `postgres`) → apply `20261201120000` alone from a scratch-linked project (one pending migration, LF bytes from Git) | `whatsapp_otp_delivery_ledger_readback.sql` (SELECT-only): every row `ok = true`, ACLs `{postgres=arwdDxtm/postgres}` and `{postgres=X/postgres,service_role=X/postgres}`; the digest snapshot unchanged apart from the new objects | `supabase/rollback/20261201120000_whatsapp_otp_delivery_ledger_down.sql` |
+| S2 | Deploy `send-whatsapp-otp` from the repository (`verify_jwt = false` comes from `supabase/config.toml`) with **no secrets yet** | Function listed with JWT verification off; `GET` → 405; an unsigned `POST` → 500 `not_configured` (no hook secret yet). Nothing can send | Delete the function |
+| S3 | Auth Hooks: create the Send SMS hook (HTTPS, the function URL), **disabled** if the Dashboard allows it; copy the generated secret | Hook listed | Delete the hook |
+| S4 | Function secrets: `SEND_SMS_HOOK_SECRETS` (from S3), `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE_NAME`, `WHATSAPP_OTP_TEMPLATE_LANGUAGES=ar,en`, `WHATSAPP_OTP_DEFAULT_LANGUAGE`, a new random `WHATSAPP_OTP_LEDGER_KEY`, `WHATSAPP_OTP_DESTINATION_ALLOWLIST` = the owner's test numbers only. **Leave `WHATSAPP_OTP_ENABLED` unset** | `supabase secrets list` shows the names (never values); unsigned `POST` → 401 | Unset the secrets |
+| S5 | Enable the Send SMS hook | Hook enabled. With the Phone provider still off, only `updateUser(phone)` can reach it, and the function answers "unavailable" (sending is off) | Disable the hook |
+| S6 | Auth → Phone: provider on, sign-up allowed, confirmations ON, OTP length 6, OTP expiry 300–600 s (= template footer), resend interval 60 s, no test OTPs; Rate limits: "SMS sent" low (for example 10 per hour), keep the per-IP `/otp` and `/verify` limits; no CAPTCHA yet | Settings read back in the Dashboard | Provider off |
+| S7 | `WHATSAPP_OTP_ENABLED=true`, then the owner's acceptance on a build of `feature/auth-phone-otp` with `PHONE_AUTH_ENABLED=true` (each new number creates a production account: approve it first) | Function logs: `submitted` lines, no number, code or token; a read-only look at the ledger: hex keys, states and times only; `auth.users` grows only by the owner's numbers | Unset `WHATSAPP_OTP_ENABLED` (instant), then S6, S5 |
+
+Acceptance cases (owner's numbers only): new-number sign-up, returning login, unknown-number login, wrong, expired and
+reused code, resend after 60 s, a number without WhatsApp, a number outside the allowlist (refused, no account),
+Arabic/English, RTL number display, dark mode, logout and restart, Single Active Device against an
+email/Google/Apple session, and the email/Google/Apple regression. During the test **do not use Add Email on a phone
+account** (Model X would then refuse to apply) and do not set `WHATSAPP_OTP_PHONE_CHANGE=deliver`. Phone-only test
+accounts cannot delete themselves before task 02D; the owner removes them in the Dashboard afterwards (each a
+production write).
+
+Gate before any non-owner phone account or a public build: B1 then Model X (section 5) with backup, their rollback-only
+validations and an email/Google/Apple regression check; then B1 `allowlist` or `open` as decided; CAPTCHA decision;
+Meta delivery webhooks (not built); task 02D.
+
+Time budget in practice: the function logs `duration_ms`. If the acceptance shows totals near 4.5 s (a cold start plus
+a slow Meta answer), lower `WHATSAPP_OTP_META_TIMEOUT_MS`. When Supabase Auth gives up at 5 s it stores no code, so a
+late message carries a code that does not work: the user is told it failed and asks again.
 
 ## 7. Verification (agent-run on Windows; never hosted)
 
@@ -300,9 +321,32 @@ sessions were **not** run; parallel claims rely on PostgreSQL's primary-key sema
 | `ledger_pg_test.ts` with `BW_PGLITE_MODULE` set (real handler → client → PostgREST stand-in → real migration) | **7/7 PASS**: 20 concurrent calls with one code send once and leave one `accepted` row; restart refuses the replay and does not resend; Meta timeout → `unknown`, never resent; Meta refusal → `rejected`, retry sends; expiry frees the code and cleans up; dropped function → no message; the table holds no code, number, account id or key, and anon/authenticated cannot call the functions. Without the variable: 7 ignored |
 | Mutation check of the function after the change (20 mutations of signature, destination, policy, the claim and its outcomes, fallback on ledger failure, the outcome record, the client's checks, the keys, the timeout bound, Meta classification) | **20/20 caught** |
 
-Not verified: anything hosted; a real Meta call; WhatsApp delivery; the real Supabase Auth → hook exchange (no local
-Supabase stack was run); PostgREST itself; a device. Supabase Auth behaviour in section 2 is from source reading, not
-from a run.
+Final security review (2026-12-01, source and PGlite; no code defect found):
+
+| Area | Finding |
+|---|---|
+| Effective privileges (PGlite, objects owned by `postgres`, Supabase-like default grants to anon, authenticated and service_role on tables and functions) | Table ACL `{postgres=arwdDxtm/postgres}`, RLS on, not forced (the owner-run definer functions need it), no policy. Function ACLs `{postgres=X/postgres,service_role=X/postgres}`: the migration's revokes remove the default grants and PUBLIC's EXECUTE. anon, authenticated, a role with nothing (PUBLIC only) and `authenticator` are refused both the table and the functions; service_role can execute both, PostgREST-style with named arguments inside `SET LOCAL ROLE`, and cannot read or write the table directly |
+| `SECURITY DEFINER` and `search_path` | Both functions pin `search_path=""` and `lock_timeout=1s`; every object is schema-qualified. A caller that sets `search_path` to a schema with its own `now()` still gets `pg_catalog.now()` (probe: expiry stayed in the future) |
+| Schema exposure | The table is in `public` but invisible: no privilege for any API role, so PostgREST, pg_graphql and Realtime expose no row. The two RPCs exist in PostgREST's schema but answer a permission error to anon and authenticated (same pattern as `push_dispatch_nonces`, deployed since 2026-11-21) |
+| Client ↔ RPC | `POST /rest/v1/rpc/claim_whatsapp_otp_send {p_webhook_key, p_send_key}` and `…/finish_whatsapp_otp_send {p_send_key, p_outcome}` match the functions' argument names; `apikey` and `Authorization` carry the service-role key; a scalar answer (`"claimed"`, `true`) is what PostgREST returns for a scalar function. Any other status or value fails closed |
+| Atomicity and concurrency | Both claims in one transaction; second claimant of a key waits on the primary key and then sees the committed row. Lock order is webhook key then send key in every call, the cleanup never waits (`SKIP LOCKED`), so no deadlock. A claim that commits after the client's 700 ms timeout leaves `pending`: never sent, expires in 15 minutes |
+| Replay and expiry | Webhook keys outlive the ±300 s signature window (11 min); a replay of a refused request inside the window is refused; send keys live 15 min, longer than Supabase Auth's retries (seconds) |
+| Duplicate delivery and timeouts | Retries carry the same code and meet the same send key; `unknown` (timeout, 5xx, network, unreadable, `paused`) and an unfinished `pending` are never resent |
+| Phone-only accounts on the current hosted schema | Work without Model X: the baseline profile trigger inserts a null email; both auth→profile triggers leave `phone_e164` null for `971…`, so no CHECK fires; the hosted phone-change guard only acts on `phone_change` |
+| Google, Apple and Email after the ledger migration | Unaffected: no trigger, no foreign key, no change to `auth`, profiles or any existing function, grant or policy; email OTP and links do not use the Send SMS hook. The only shared effect is PostgREST reloading its schema cache once |
+| Read-back script `supabase/validation/whatsapp_otp_delivery_ledger_readback.sql` (new, SELECT-only) | PGlite: clean apply → all ok; before the apply → not ok (no error); each of 9 unsafe changes (client EXECUTE, PUBLIC EXECUTE, service_role table read, RLS off, a policy, invoker rights, search_path reset, missing history row, an extra column) → not ok |
+
+**NOT VERIFIED (needs the hosted project, PostgREST or Meta; PGlite does not prove hosted behaviour):** the hosted
+ACLs and default privileges after the apply (the read-back of step S1 checks them); PostgREST itself (named-argument
+matching, scalar JSON, schema-cache reload, the anon error code); that the hosted Edge runtime still provides
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (the deployed `push-dispatch` relies on the same two today) and how long
+its first ledger call takes; the hosted Supabase Auth version's hook payload (`sms.phone`), retry and 5-second
+behaviour, the error pass-through to the app and the sign-up rollback on refusal (all read from source); whether the
+Dashboard accepts the Phone provider with the hook and no SMS provider credentials; two parallel database sessions;
+every Meta fact (template approval, Copy Code payload, language codes, token permissions, sender status, billing, app
+mode, delivery, whether 131026 comes back synchronously).
+
+Also not verified: a device; the real Supabase Auth → hook exchange end to end (no local Supabase stack was run).
 
 ## 8. Open follow-ups
 

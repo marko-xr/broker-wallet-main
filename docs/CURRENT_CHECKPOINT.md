@@ -342,15 +342,17 @@ deployed or sent**. Replay protection (owner chose the migration, 2026-12-01): m
 ledger of keyed HMAC keys only, service_role only, prepared with rollback, rollback-only validation and pgTAP, and run
 on a local PostgreSQL engine (PGlite: pgTAP 38/38, validation and rollback PASS, 14/14 SQL mutations caught; real
 parallel database sessions not run); the function now claims through it and refuses to send when it cannot answer
-(Deno 37/37, end to end on the real SQL 7/7, 20/20 mutations caught). **Not applied.** Model X review: not required
-for a phone account to work, but B1 and Model X should be applied before the first phone sign-up (Model X refuses to
-apply once a phone account has added an email). Open owner decisions: FU-02C-NEW-NUMBER-PROOF,
-FU-02C-LOGIN-ENUMERATION. Details and the activation steps: `docs/PHONE_AUTH_WHATSAPP.md`.
-**NOW:** the owner reviews the ledger migration's design and effects (`docs/PHONE_AUTH_WHATSAPP.md` sections 3.3 and
-5) and the two local commits on `feature/auth-phone-otp`.
-**NEXT:** the hosted activation of `docs/PHONE_AUTH_WHATSAPP.md` section 6, one owner-approved step at a time (Meta
-template and token, the read-only preflight, backup, the ledger migration, B1 and Model X, then the Supabase steps
-with the allowlist), then the owner's WhatsApp
+(Deno 37/37, end to end on the real SQL 7/7, 20/20 mutations caught). **Not applied.** Final security review
+(2026-12-01): no code defect; effective privileges checked on PGlite (only service_role executes the two functions,
+no API role touches the table, caller search_path cannot redirect them); a SELECT-only post-apply read-back added.
+The first deployment excludes B1 and Model X (owner): phone sign-up works on the current hosted schema, and they are a
+gate before any non-owner phone account (Model X refuses to apply once a phone account has added an email). Open owner
+decisions: FU-02C-NEW-NUMBER-PROOF, FU-02C-LOGIN-ENUMERATION. Details: `docs/PHONE_AUTH_WHATSAPP.md`.
+**NOW:** the owner completes the Meta side (M1 template in `ar` and `en`, M2 token, number, billing, app mode) and runs
+the read-only preflight (M3) of `docs/PHONE_AUTH_WHATSAPP.md` section 6.
+**NEXT:** steps S0–S7 of that section, one owner-approved step at a time (backup, the ledger migration with its
+rollback-only validation and read-back, deploy, hook, secrets with the owner-only allowlist, phone settings, sending
+on), then the owner's WhatsApp
 acceptance on a `PHONE_AUTH_ENABLED=true` build. Task 02D, Authentication End-to-End, carries phone-only, Apple-only
 and Google-only Delete Account and Apple token revocation. A web production release of Google sign-in needs its own
 step: the production return address in Supabase Redirect URLs, a deployed build with `GOOGLE_SIGN_IN_WEB=true`, and the

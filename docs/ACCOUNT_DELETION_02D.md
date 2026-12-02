@@ -649,10 +649,11 @@ owner reports PASS on the Samsung. The server evidence splits that into two resu
    `@supabase-infra/mgmt-api`; the same request for `…978d29`, already deleted by the Worker, returned 404). There was
    no Worker deletion job for T1. T1's last Google sign-in was 17:03:41Z, before the fix.
    - Supabase: clean. Users, identities, sessions, refresh tokens, profile, media rows, Storage objects and job are 0.
-   - **Staging R2: NOT cleaned.** T1's 4 ready objects (3 images, 1 video, 5,083,290 bytes) are still in
-     `broker-wallet-media-staging` under `profiles/1f09ab77-…/`; its 3 failed uploads never had an object. No job exists,
-     so the finalizer will never remove them. Deleting exactly these 4 keys needs the owner's approval
-     (FU-02D-T1-R2-ORPHANS); the full keys are kept locally, outside Git.
+   - **Staging R2: not cleaned by the app; cleaned by hand.** T1's 4 ready objects (3 images, 1 video, 5,083,290 bytes)
+     were still in `broker-wallet-media-staging` under `profiles/1f09ab77-…/` (no job, so the finalizer would never have
+     removed them); its 3 failed uploads never had an object. With the owner's approval exactly these 4 keys were deleted
+     with `wrangler r2 object delete` on 2026-12-02 22:50–22:51Z, after checking bucket, prefix, sizes and that no
+     database row refers to the prefix. Read-back: all 7 known keys absent. The prefix was not listed.
 
 **New Google account: separate and empty.** `7a8b6460-203f-4686-8a47-c1e4e01b8cba`, created 22:29:19Z, Google only, one
 session, one profile, no listing, media, job or challenge; its only public rows are the profile and the session claim
@@ -695,8 +696,8 @@ Rule for T3–T6: delete a test account only in the app. A Dashboard deletion le
 - **FU-02D-STORAGE-KEY:** confirm on staging that Storage's delete accepts the `sb_secret_` key in `apikey` only (the
   Worker's rule for every secret-key call). If it does not, the Worker refuses deletions that find Storage objects
   (`storage_cleanup_failed`), which today is none.
-- **FU-02D-T1-R2-ORPHANS:** T1 was deleted from the Dashboard, so 4 staging objects under `profiles/1f09ab77-…/` have no
-  row and no job (section 8d). Delete exactly these keys after the owner's approval, then read them back as absent.
+- **FU-02D-T1-R2-ORPHANS: CLOSED 2026-12-02.** The 4 staging objects left by T1's Dashboard deletion were deleted with
+  the owner's approval and read back as absent (section 8d).
 - **FU-02D-SUBSCRIPTION:** before subscriptions go live, Delete Account must cancel or refuse an active paid
   agreement on the provider side (Tap agreement, Play subscription) and keep the tax records; the review sheet's
   existing note covers App Store / Play purchases only.

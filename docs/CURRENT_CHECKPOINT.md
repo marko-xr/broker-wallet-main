@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-03 (T1 retest checked: Google-only deletion PASS on other test accounts, the original T1 was removed from the Dashboard and left 4 staging R2 objects; UI tasks 03A–03C integrated into the 02D branch; task 02D implemented locally on `feature/auth-account-security`: Delete Account for every sign-in method with server-verified recent reauthentication and Apple token revocation, CODE + LOCAL_TESTED, hosted H1 rollback-only validation PASS and H2 migration `20261202120000` applied and read back, Worker not deployed; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-03 (T1 retest checked: Google-only deletion PASS on other test accounts, the original T1 was removed from the Dashboard and its 4 leftover staging R2 objects were deleted with approval; UI tasks 03A–03C integrated into the 02D branch; task 02D implemented locally on `feature/auth-account-security`: Delete Account for every sign-in method with server-verified recent reauthentication and Apple token revocation, CODE + LOCAL_TESTED, hosted H1 rollback-only validation PASS and H2 migration `20261202120000` applied and read back, Worker not deployed; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -526,10 +526,10 @@ another account); `ffb4759` corrects the tests only. The three UI tasks are not 
 - Google-only deletion on Android after the nonce fix: **PASS** through the staging Worker for four disposable Google
   accounts, all finalized; one proof was accepted 131 s after its sign-in, the condition that failed before.
 - The original T1 `…369d80`: gone from Supabase (0 rows), but removed from the **Supabase Dashboard** (22:24:28Z), not
-  by the app, so it is not a PASS of the app. Its **4 staging R2 objects remain** (no job, the finalizer never removes
-  them): FU-02D-T1-R2-ORPHANS, deletion needs the owner's approval.
+  by the app, so it is not a PASS of the app. The 4 staging R2 objects it left were deleted by hand with the owner's
+  approval (22:51Z, read back as absent): FU-02D-T1-R2-ORPHANS closed.
 - New Google account `…1b8cba`: another user id, no old data, a different Google account from T1's; preserved.
-**NEXT:** the owner decides on the 4 orphaned staging objects, then T3 (email account linked with Google, Samsung).
+**NEXT:** T3 (email account linked with Google, Samsung).
 Delete test accounts only in the app, never from the Dashboard.
 **Later (plan for T3–T6):** fresh test identities only (owner decision; plan T1–T6 and baseline T0 in section 8b): the owner creates the
 new Google account and Apple ID, gives the second UAE WhatsApp number for the allowlist (approval), types the gate key

@@ -129,6 +129,8 @@ Never promote a status without the evidence named in this page or in a linked do
 - **Task 03A, Requests Sale count and Google/Apple button wording (committed locally, not pushed):**
   `feature/ui-ux-improvements`, cut from the development baseline `9307f7b` (same tree as origin's `b3aa057`).
   Does not touch or import `feature/auth-account-security` (task 02D). See "Other areas" below.
+- **Task 03B, legacy media permission dialog removed (committed locally, not pushed):** same branch, on top of
+  `cfdbdfe`. See "Other areas" below.
 
 ## Feature status
 
@@ -271,6 +273,30 @@ from the development baseline `9307f7b`.
   Samsung and iPhone should confirm the Sale/Rent counts on a real mixed list (add one Sale request: the card must
   show 1) and the two button labels in English and Arabic, light and dark. Does not touch or import task 02D
   (`feature/auth-account-security`). Committed locally on `feature/ui-ux-improvements`; pushing is the owner's step.
+
+**Task 03B, legacy media permission dialog removed (2026-12-02, committed locally, not pushed):** same branch.
+- **Dialog:** the app-made "Media Permission Required / الحاجة لإذن الوسائط" pre-permission dialog ("Allow Access /
+  Not Now", "the next dialog will come from your device") was the private `_showPrePermissionDialog` in
+  `clean_permission_service.dart`. It ran before every request of that service: media (gallery, video, documents),
+  camera, microphone, camera + microphone, and location (`clean_location_service.dart`). Reached from Edit Profile
+  (profile photo from gallery and camera), the Owners fallback media path (`CleanMediaService.showMediaSelectionDialog`;
+  the Supabase path already uses `OfferMediaPicker`) and the location service. Offers, land/plot plan attachments,
+  Quotation, Scanner, Images to PDF, Combine PDF and Signature never used it (their source guards forbid it).
+- **Platform check, from source:** iOS deployment target 15.0, so `image_picker_ios` 0.8.13+6 opens PHPicker for the
+  gallery, which needs no photo-library authorization (the `PHPhotoLibrary requestAuthorization` path is the pre-iOS
+  14 `UIImagePickerController` fallback only). On Android `image_picker` and `file_picker` open the system picker,
+  which grants access to the picked items only. So gallery, video and document selection need no permission at all.
+  The camera does (Android declares `CAMERA`; iOS asks natively).
+- **Change:** the dialog widget and `requestStoragePermissions` (with its unused `_getAndroidSdkVersion` and
+  `_showLimitedAccessSnackBar`) are removed; `CleanMediaService` gallery/multi-image/video/document picks open the
+  system picker directly; camera, microphone and location are requested with the system dialog at the moment of use.
+  The permanently-denied Settings dialog and the denied message are unchanged; picker cancellation still returns
+  null. `AndroidManifest.xml`, `Info.plist` and the ARB files are unchanged (the dialog's keys stay, unused).
+  `permission_service.dart`'s separate rationale dialog is untouched: its only user, `MediaPermissionWrapper`, has no
+  caller.
+- **Not run** (owner's instruction: no tests, analyze or builds). **Not device-verified:** the owner checks the Edit
+  Profile gallery and camera on Samsung and iPhone (the system picker opens at once; the camera shows only the
+  system permission prompt the first time).
 
 ## NOW / NEXT
 

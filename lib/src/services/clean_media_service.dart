@@ -51,21 +51,11 @@ class CleanMediaService {
     }
   }
 
-  /// Pick image from gallery with permission handling
+  /// Pick image from gallery with the system picker
   Future<File?> pickImageFromGallery(BuildContext context) async {
     try {
-      // Request storage permission
-      final permissions =
-          await _permissionService.requestStoragePermissions(context);
-
-      final hasPermission = permissions.values.any(
-        (status) => status.isGranted || status.isLimited,
-      );
-
-      if (!hasPermission) {
-        return null;
-      }
-
+      // The system picker needs no media permission: it gives access to
+      // exactly the items the user picks (no app-made dialog before it).
       // Pick image from gallery
       final XFile? image = await _picker.pickImage(
         source: ImageSource.gallery,
@@ -89,18 +79,8 @@ class CleanMediaService {
   Future<List<File>?> pickMultipleImagesFromGallery(
       BuildContext context) async {
     try {
-      // Request storage permission
-      final permissions =
-          await _permissionService.requestStoragePermissions(context);
-
-      final hasPermission = permissions.values.any(
-        (status) => status.isGranted || status.isLimited,
-      );
-
-      if (!hasPermission) {
-        return null;
-      }
-
+      // The system picker needs no media permission: it gives access to
+      // exactly the items the user picks (no app-made dialog before it).
       // Pick multiple images
       final List<XFile> images = await _picker.pickMultiImage(
         imageQuality: 85,
@@ -163,21 +143,11 @@ class CleanMediaService {
     }
   }
 
-  /// Pick video from gallery with permission handling
+  /// Pick video from gallery with the system picker
   Future<File?> pickVideoFromGallery(BuildContext context) async {
     try {
-      // Request storage permission
-      final permissions =
-          await _permissionService.requestStoragePermissions(context);
-
-      final hasPermission = permissions.values.any(
-        (status) => status.isGranted || status.isLimited,
-      );
-
-      if (!hasPermission) {
-        return null;
-      }
-
+      // The system picker needs no media permission: it gives access to
+      // exactly the items the user picks (no app-made dialog before it).
       // Pick video from gallery
       final XFile? video = await _picker.pickVideo(
         source: ImageSource.gallery,
@@ -210,21 +180,11 @@ class CleanMediaService {
         size: await file.length(),
       );
 
-  /// Pick documents with permission handling
+  /// Pick documents with the system file picker
   Future<List<PlatformFile>?> pickDocuments(BuildContext context) async {
     try {
-      // Request storage permission
-      final permissions =
-          await _permissionService.requestStoragePermissions(context);
-
-      final hasPermission = permissions.values.any(
-        (status) => status.isGranted || status.isLimited,
-      );
-
-      if (!hasPermission) {
-        return null;
-      }
-
+      // The system picker needs no media permission: it gives access to
+      // exactly the items the user picks (no app-made dialog before it).
       // Pick documents
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,

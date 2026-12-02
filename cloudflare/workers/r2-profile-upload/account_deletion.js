@@ -414,7 +414,7 @@ async function verifyDeletionProof(identity, body, authorization, env, fetchImpl
       const verified = await verifyProviderDeletionProof(identity, 'apple', body, authorization, env, fetchImpl, now);
       return {
         method,
-        apple: { authorizationCode: body.authorizationCode, clientId: verified.aud, sub: verified.sub },
+        apple: { authorizationCode: body.authorizationCode, clientId: verified.audience, providerSubject: verified.providerSubject },
       };
     }
     case 'phone':
@@ -780,7 +780,7 @@ async function verifyProviderDeletionProof(identity, provider, body, authorizati
     }
     throw new AccountDeletionError(DeletionErrorCode.reauthenticationFailed, 403);
   }
-  if (!subjects.has(claims.sub)) {
+  if (!subjects.has(claims.providerSubject)) {
     throw new AccountDeletionError(DeletionErrorCode.providerMismatch, 403);
   }
 
@@ -792,7 +792,7 @@ async function verifyProviderDeletionProof(identity, provider, body, authorizati
 async function revokeAppleTokens(apple, env, fetchImpl, now) {
   try {
     await revokeAppleAuthorization(
-      { authorizationCode: apple.authorizationCode, clientId: apple.clientId, expectedSub: apple.sub },
+      { authorizationCode: apple.authorizationCode, clientId: apple.clientId, expectedSub: apple.providerSubject },
       env,
       { fetchImpl, nowMs: now().getTime() },
     );

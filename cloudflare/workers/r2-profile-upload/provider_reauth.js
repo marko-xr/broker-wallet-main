@@ -129,7 +129,7 @@ export function providerSubjects(identity, provider) {
 // ---------------------------------------------------------------------------
 
 /**
- * Verifies a provider ID token. Resolves to its claims; throws
+ * Verifies a provider ID token. Resolves to `{ providerSubject, audience }`; throws
  * ProviderProofError(invalid | unavailable).
  *
  *   provider          'google' | 'apple'
@@ -185,7 +185,9 @@ export async function verifyProviderIdToken(
   if (provider === 'apple' && !constantTimeEqual(claims.nonce, expectedNonceHash)) {
     throw new ProviderProofError(ProviderFailure.invalid);
   }
-  return { ...claims, aud: audience };
+  // Only what the caller needs: the provider's subject (compared with the
+  // account's own identity, never used to pick an account) and the audience.
+  return { providerSubject: claims.sub, audience };
 }
 
 function audienceOf(aud, audiences) {

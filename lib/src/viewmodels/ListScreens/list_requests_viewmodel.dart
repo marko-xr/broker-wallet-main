@@ -19,8 +19,24 @@ class RequestedListViewModel extends ChangeNotifier
       requests.where((request) => request.status.isInactive).length;
 
   // Filter state for request type
-  String? _selectedFilter; // null = all, 'rent' = rent only, 'sell' = sell only
+  String? _selectedFilter; // null = all, 'rent' = rent only, 'sale' = sale only
   String? get selectedFilter => _selectedFilter;
+
+  /// Filter key of the Sale category.
+  static const String saleFilter = 'sale';
+
+  /// Whether [requestType] is a sale request. The database stores a sale as
+  /// 'sell' (public.listing_transaction_type has only 'rent' and 'sell'), so
+  /// both spellings count as Sale.
+  static bool isSaleType(String requestType) {
+    final normalized = requestType.trim().toLowerCase();
+    return normalized == 'sell' || normalized == 'sale';
+  }
+
+  static bool _matchesFilter(String requestType, String filter) =>
+      filter == saleFilter
+          ? isSaleType(requestType)
+          : requestType.trim().toLowerCase() == filter;
 
   // Filter state for property status - determines which items to show
   bool _showInactiveOnly =
@@ -43,7 +59,8 @@ class RequestedListViewModel extends ChangeNotifier
     // Then filter by request type if selected
     if (_selectedFilter != null) {
       filteredList = filteredList
-          .where((request) => request.requestType == _selectedFilter)
+          .where((request) =>
+              _matchesFilter(request.requestType, _selectedFilter!))
           .toList();
     }
 

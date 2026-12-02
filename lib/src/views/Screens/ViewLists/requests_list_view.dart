@@ -544,15 +544,20 @@ class _RequestedListViewState extends State<RequestedListView> {
         .toList();
     final rentCount =
         relevantRequests.where((r) => r.requestType == 'rent').length;
-    final sellCount =
-        relevantRequests.where((r) => r.requestType == 'sale').length;
+    // A sale request is stored as 'sell' in the database; the old literal
+    // 'sale' never matched it, so this count was always 0.
+    final saleCount = relevantRequests
+        .where((r) => RequestedListViewModel.isSaleType(r.requestType))
+        .length;
 
     return Row(
       children: [
         Expanded(
           child: _StatCard(
+            key: const ValueKey('requests-rent-stat-card'),
             title: loc.translate('rentRequests'),
             count: rentCount,
+            countKey: const ValueKey('requests-rent-count'),
             icon: Icons.home_outlined,
             color: colors.primary,
             gradient: [colors.primary.withValues(alpha: 0.8), colors.primary],
@@ -563,16 +568,19 @@ class _RequestedListViewState extends State<RequestedListView> {
         const SizedBox(width: 16),
         Expanded(
           child: _StatCard(
+            key: const ValueKey('requests-sale-stat-card'),
             title: loc.translate('saleRequests'),
-            count: sellCount,
+            count: saleCount,
+            countKey: const ValueKey('requests-sale-count'),
             icon: Icons.sell_outlined,
             color: colors.secondary,
             gradient: [
               colors.secondary.withValues(alpha: 0.8),
               colors.secondary
             ],
-            isSelected: vm.selectedFilter == 'sale',
-            onTap: () => vm.toggleFilter('sale'),
+            isSelected:
+                vm.selectedFilter == RequestedListViewModel.saleFilter,
+            onTap: () => vm.toggleFilter(RequestedListViewModel.saleFilter),
           ),
         ),
       ],
@@ -583,6 +591,7 @@ class _RequestedListViewState extends State<RequestedListView> {
 class _StatCard extends StatelessWidget {
   final String title;
   final int count;
+  final Key? countKey;
   final IconData icon;
   final Color color;
   final List<Color> gradient;
@@ -590,8 +599,10 @@ class _StatCard extends StatelessWidget {
   final VoidCallback onTap;
 
   const _StatCard({
+    super.key,
     required this.title,
     required this.count,
+    this.countKey,
     required this.icon,
     required this.color,
     required this.gradient,
@@ -653,6 +664,7 @@ class _StatCard extends StatelessWidget {
                       padding: const EdgeInsetsDirectional.only(start: 22.0),
                       child: Text(
                         count.toString(),
+                        key: countKey,
                         style: texts.headlineMedium?.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,

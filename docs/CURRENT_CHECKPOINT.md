@@ -124,7 +124,11 @@ Never promote a status without the evidence named in this page or in a linked do
 - **Stashes (keep):** `stash@{0}` ios-notifications-implementation, `stash@{1}` iOS-branch, `stash@{2}` update-some-issues
   "UI rollback backup before restoring HEAD", `stash@{3}` toolkit-cloud-documents-readiness.
 - **Working tree:** `macos/Flutter/GeneratedPluginRegistrant.swift` shows as modified (generated; never commit it).
-  `docs/TASK_01_COMPLETE_REFERENCE_AND_TASK_02_PLAN.md` is untracked and in no commit.
+  `docs/TASK_01_COMPLETE_REFERENCE_AND_TASK_02_PLAN.md` is committed with task 03A (2026-12-02) as a reference
+  document. `.claude/launch.json` (local preview config) stays untracked.
+- **Task 03A, Requests Sale count and Google/Apple button wording (committed locally, not pushed):**
+  `feature/ui-ux-improvements`, cut from the development baseline `9307f7b` (same tree as origin's `b3aa057`).
+  Does not touch or import `feature/auth-account-security` (task 02D). See "Other areas" below.
 
 ## Feature status
 
@@ -229,6 +233,44 @@ them).
 Offer, Owner and Quotation private media, land/plot plan attachments, Search, Share, Favorites, Home filters, Toolkit
 tools S1–S5 and cloud documents (production Worker since 2026-10-21; real-phone check owed), responsive hardening
 R1–R8A, offline-first performance work (`docs/PERFORMANCE_OFFLINE_FIRST_MASTER_TRACKER.md`) and the launch screen.
+
+**Task 03A, targeted UI/UX fixes (2026-12-02, committed locally, not pushed):** `feature/ui-ux-improvements`, cut
+from the development baseline `9307f7b`.
+- **Issue 01, Requests list Sale count:** the Sale stat card compared `requestType` against the literal `'sale'`;
+  the only values the app ever writes or reads are `'rent'` and `'sell'` (`public.listing_transaction_type`;
+  `RequestTab.sell` in `add_requested_viewmodel.dart`), matching `offerType` in the parallel `offers_list_view.dart`.
+  `'sale'` never matched, so the Sale count was always 0 and tapping the Sale card to filter also silently showed
+  nothing. A first fix compared against `'sell'`; the owner then reported the Sale card still at 0 on the device
+  (screenshot: Rent 3, Sale 0, every visible card a Rent request) and asked for the UI to use "sale", not "sell".
+  Final fix: `RequestedListViewModel.saleFilter = 'sale'` is the Sale filter key, and
+  `RequestedListViewModel.isSaleType` treats `'sell'` and `'sale'` (trimmed, case-insensitive) as Sale; the stat-card
+  count in `requests_list_view.dart` and the tap filter in `filteredRequests` both use it. The stored value is
+  unchanged (`'sell'`, the only one the enum and `core_entity_payload_builder.dart` accept). Small `Key`s were added
+  to the two stat cards for deterministic testing (no visual change). No backend, pagination, cache or filter-scope
+  change. If the account has no active Sale request, 0 is the correct count.
+- **Issue 02, Google/Apple button wording:** the Apple button on Login and Signup already said "Continue with
+  Apple" (`continueWithApple`), which matches Apple's HIG. The Google button showed only the bare brand name
+  "Google" (`google` ARB key), inconsistent with Apple's fuller phrasing and against Google's own branding
+  guidelines, which call for a full-sentence title next to the logo. Both screens call the same shared sign-in flow
+  for existing and new users (`LoginViewModel.signInWithGoogle` / `SignUpViewModel.signUpWithGoogle` both delegate to
+  `AuthViewModel.signInWithGoogle` through `GoogleSignInFlow`), so the fix sets the `google` ARB value (en/ar) to
+  "Continue with Google" / "المتابعة باستخدام Google" — the same title pattern as Apple's. No logo, color, size,
+  OAuth, nonce, Supabase config or tap-handler change.
+- **Tests:** new `test/lists/requests_sale_rent_count_test.dart` (11 widget tests: the task's count table, cross
+  status-filter leakage, tap-to-filter, create/edit/type-change/delete via successive stream emissions, Arabic) and
+  new `test/auth/google_button_wording_test.dart` (EN/AR ARB guard, wording/size/order on Login and Signup, Arabic
+  RTL/dark/narrow/large-text layout, the existing Apple-availability gate unaffected); one stale assertion in the
+  existing `test/auth/apple_sign_in_test.dart` (`_buttonWith('Google')`) updated to the new label. LOCAL_TESTED:
+  `flutter analyze` on the five changed/added files clean; the two new test files (11 tests) and the touched
+  `apple_sign_in_test.dart` (43 tests) pass; the adjacent Requests suites (`r5a_requests_responsive_test.dart`,
+  `list_week_grouping_screens_test.dart`, `requests_local_first_test.dart`, `requests_keyset_pagination_test.dart`,
+  `home_count_requests_test.dart`, `favorites_request_count_test.dart` — 140 tests) pass unchanged; `git diff --check`
+  clean. Those results were for the first ('sell') fix. **The final 'sale' revision was NOT run** (owner's
+  instruction: the owner runs analyze and tests); the only test change for it is the tap-filter expectation in
+  `requests_sale_rent_count_test.dart` (`selectedFilter` is now `'sale'`). **Not yet device-verified** (owner):
+  Samsung and iPhone should confirm the Sale/Rent counts on a real mixed list (add one Sale request: the card must
+  show 1) and the two button labels in English and Arabic, light and dark. Does not touch or import task 02D
+  (`feature/auth-account-security`). Committed locally on `feature/ui-ux-improvements`; pushing is the owner's step.
 
 ## NOW / NEXT
 

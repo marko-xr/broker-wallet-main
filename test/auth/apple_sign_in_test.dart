@@ -1095,7 +1095,7 @@ void main() {
             'D2 $name: Apple below Google, same size, one colour '
             '$scenario', (tester) async {
           await pumpResponsive(tester, scenario, home: _withQuietAuth(screen));
-          final google = _buttonWith('Google');
+          final google = _buttonWith('Continue with Google');
           final apple = _buttonWith('Continue with Apple');
           expect(google, findsOneWidget);
           expect(apple, findsOneWidget);

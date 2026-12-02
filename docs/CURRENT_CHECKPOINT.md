@@ -22,8 +22,8 @@ Never promote a status without the evidence named in this page or in a linked do
 
 ## Git map (read 2026-12-02; remote tips read with `git ls-remote`, no fetch)
 
-- **Task 02D, account security and Delete Account for every sign-in method (origin has the branch at `71124f1`; the
-  UI integration commits after it are local):**
+- **Task 02D, account security and Delete Account for every sign-in method (origin has the branch at `5f18c94`,
+  the three picked UI commits, pushed 2026-12-02 23:58 +04 and not by the agent; later commits are local):**
   `feature/auth-account-security`, cut from the development baseline `9307f7b` (origin's integration branch is at
   `b3aa057`, a fast-forward to the 02C closeout with the same tree; see `docs/ACCOUNT_DELETION_02D.md` section 1).
   Server commit (migration `20261202120000`, Worker), app commit and this documentation. Not merged.

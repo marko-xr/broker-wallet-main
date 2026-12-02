@@ -438,6 +438,83 @@ Not blocking, recorded: FU-02D-STORAGE-KEY (the Storage delete call runs only wh
 there are 0 and the app has no Storage upload path), FU-02D-SUBSCRIPTION (subscriptions are not live), FU-02D-WEB.
 Store-release gates stay in `docs/CURRENT_CHECKPOINT.md`.
 
+**Staging smoke behind the gate: PASS (2026-12-02, owner typed the gate key, 64 characters, never shown):** the key
+passes the gate and the request reaches the authentication checks; `/account/delete` and
+`/account/delete/challenge` answer 401 `session_expired` with no session and with a made-up one (4/4). Production
+re-read afterwards: identical to the H4 snapshot.
+
+## 8b. Staging acceptance on real devices (prepared 2026-12-02; nothing deleted yet)
+
+**Routing (app, DEBUG builds only).** `R2Config.workerStagingKey` + `PolicyGuardedClient`: with
+`--dart-define=R2_UPLOAD_WORKER_URL=<staging workers.dev>` and `WORKER_STAGING_KEY` (from a define file), a debug build
+sends ALL its Worker traffic to staging with the gate header, so a test account's media is stored in
+`broker-wallet-media-staging` and its deletion cleans that bucket (a staging Worker refuses an account whose media rows
+name the production bucket). The key is honored only in a debug build, only for an https `*.workers.dev` Worker that is
+not `media-api.brokerwallet.ae`, and is added only to requests for that Worker's own origin (never Supabase, signed
+storage links or other hosts); in a release build the constant is empty (`dart.vm.product`). Tests:
+`test/services/worker_staging_gate_test.dart` 8/8 with the access-policy and Toolkit environment suites (42/42);
+scoped analyze clean. Single Active Device, recent reauthentication and every server check are unchanged.
+
+**Builds.** Android: `pwsh -File cloudflare/workers/r2-profile-upload/staging-acceptance/build_android_staging_acceptance_apk.ps1`
+(hidden prompt for the gate key, temporary define file outside the repository deleted afterwards; staging Worker,
+`GOOGLE_WEB_CLIENT_ID`, `PHONE_AUTH_ENABLED=true`); install with `adb install -r` on the test phone only. iPhone (Mac,
+debug builds must be started by `flutter run`): `flutter run --debug --dart-define=R2_UPLOAD_WORKER_URL=<staging>
+--dart-define=APPLE_SIGN_IN_IOS=true --dart-define=GOOGLE_SIGN_IN_IOS=true --dart-define-from-file=<file outside the
+repo with WORKER_STAGING_KEY>`. After acceptance: uninstall, `flutter clean` (build outputs contain the key), rotate
+`STAGING_TEST_KEY` (staging secret update, approval).
+
+**Identities (Supabase is shared: only accounts the owner explicitly designates as disposable may be deleted).**
+Read-only, masked check of the 10 existing accounts: the owner's own accounts (`…c2d6e7` email+google, `…51ef33`
+email, `…ef0b91` apple+email+google) and the four email accounts created 2026-12-01/02 (`…da0eb0`, `…211982`,
+`…d8a82d`, `…e2e5ff`, presumed screenshot demo accounts) are excluded. Candidates the owner may designate:
+`…939145` and `…4f3f5c` (Google-only test accounts from task 02A.1, no media, no listings) and `…598b52` (phone-only,
+created by the 02C delivery test on the owner's allowlisted number `…42`). Minimum set:
+
+| Case | Identity | Owner provides |
+|---|---|---|
+| I1 email/password | new account | an inbox the owner reads (for example a `+alias` of an owner mailbox) |
+| I2 Google-only, Android and iPhone | `…939145` and `…4f3f5c`, or a new Google account | designation (the Google account's email must not belong to another Broker Wallet account, or Supabase links instead of creating) |
+| I3 Apple-only | new account from a **second Apple ID** | an Apple ID not linked to any Broker Wallet account (the owner's Apple ID belongs to `…ef0b91`), signed in on the iPhone |
+| I4 Apple-linked | email account + Sign in with Apple of the I3 Apple ID sharing its real email (automatic link) | the I3 Apple ID's mailbox |
+| I5 phone-only | `…598b52` on `…42`, or another allowlisted number | designation (the WhatsApp hook delivers only to allowlisted owner numbers; Meta configuration unchanged) |
+
+**Per identity** (owner on the device; agent read-back with `supabase/validation/account_deletion_acceptance_readback.sql`,
+SELECT only, the account's uuid in a copy outside the repository; validated on the hosted schema with a random uuid,
+all 0): read-back before (optionally after uploading a profile photo and one listing image through the staging build,
+so R2 cleanup is exercised); the negative checks (close the provider sheet: nothing sent; I2 with another Google
+account: `provider_mismatch` message; I4 on Android: iPhone-only message; a wrong password on I1); Delete Account;
+the app returns to the start screen and reopening it does not restore the session; read-back right after (every row
+0 except the job, `auth_deleted`) and again ≥ 10 minutes later (job gone = the Worker proved the R2 prefix empty); for
+I3/I4, Settings > Apple ID > Sign-In & Security > Sign in with Apple no longer lists Broker Wallet. A case is PASS
+only when all of that is observed. Partial-failure paths (Apple, Storage, R2, auth read-back failures) stay proven by
+tests and mutations only; they are not induced on hosted systems.
+
+## 8c. Production handoff (prepared; NOT deployed)
+
+- **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`
+  (the H4 recipe). The Worker sources are unchanged since `5d1a386` (later commits change the app, tools and docs), so
+  the artifact equals staging #34 (`24af491a`, etag `f48a251c…`); check the export's hashes against `4067b36` and the
+  focused gate (87/87) before deploying.
+- **Configuration:** production `[vars]` already carry `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS`, `APPLE_TEAM_ID`
+  (deployed with the code). Secrets: `APPLE_KEY_ID` (`AL36ARTQ52`) and `APPLE_PRIVATE_KEY` through
+  `set_apple_revocation_secrets.ps1 -Environment production -ConfirmProduction` (creates two production versions of the
+  CURRENT code, which ignores them). Existing production secrets stay. Migration `20261202120000` is already applied.
+- **Order:** (1) production secrets; (2) export, gate, `wrangler@4.151.3 deploy --dry-run`; (3)
+  `wrangler@4.151.3 deploy --tag 02d-h5-<sha> --message "Task 02D Delete Account H5 from <sha>"` from the export
+  (production, no `--env`); (4) smoke; each step only with the owner's approval of H5.
+- **Smoke (non-destructive):** `OPTIONS /account/delete` 204; `POST /account/delete` without a session 401
+  `session_expired`; `POST /account/delete/challenge` without a session 401 `session_expired` (404 before: proves the
+  new code); `POST /authorize` without a session 401; `deployments status` / `versions view` (bucket
+  `broker-wallet-media`, the three new vars, secret names incl. `APPLE_*`, etag equal to staging #34); the owner opens
+  the app once (profile image and listings load).
+- **Rollback:** `wrangler rollback 64a9589b-718b-4419-8594-cb6fef01c021 --name r2-profile-upload`. Limits: deletions
+  and Apple revocations already done cannot be undone; the old code refuses Google, Apple and phone deletions again;
+  the migration and the Apple secrets stay (inert for the old code; delete the secrets separately if wanted); deletion
+  jobs are compatible with the old finalizer.
+- **Remaining release blockers:** the staging acceptance of section 8b; H5 approval; app builds that contain the 02D
+  client (installed older builds show the password step and are refused safely); the store gates of
+  `docs/CURRENT_CHECKPOINT.md`.
+
 ## 9. Follow-ups
 
 - **FU-02D-STORAGE-KEY:** confirm on staging that Storage's delete accepts the `sb_secret_` key in `apikey` only (the

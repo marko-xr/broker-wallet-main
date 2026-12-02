@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:broker_wallet/src/config/r2_config.dart';
 import 'package:broker_wallet/src/services/platform_http_transport.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -238,9 +239,19 @@ abstract final class AppAccessPolicy {
 /// after a mode change is discarded (a capability request excepted). Online,
 /// the request object is passed through untouched.
 class PolicyGuardedClient extends http.BaseClient {
-  PolicyGuardedClient(this._inner);
+  PolicyGuardedClient(
+    this._inner, {
+    @visibleForTesting String Function()? workerUrl,
+    @visibleForTesting String Function()? workerStagingKey,
+  })  : _workerUrl = workerUrl ?? _configuredWorkerUrl,
+        _workerStagingKey = workerStagingKey ?? _configuredWorkerStagingKey;
 
   final http.Client _inner;
+  final String Function() _workerUrl;
+  final String Function() _workerStagingKey;
+
+  static String _configuredWorkerUrl() => R2Config.workerUrl;
+  static String _configuredWorkerStagingKey() => R2Config.workerStagingKey;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -251,6 +262,7 @@ class PolicyGuardedClient extends http.BaseClient {
           '${request.method} ${request.url.host}${request.url.path}',
           _withoutQuery(request.url));
     }
+    _addStagingGate(request);
     final response = await _inner.send(request);
     if (!decision.capability && AppAccessPolicy.epoch != started) {
       unawaited(response.stream.listen(null).cancel());
@@ -258,6 +270,25 @@ class PolicyGuardedClient extends http.BaseClient {
           'response after the access mode changed', _withoutQuery(request.url));
     }
     return response;
+  }
+
+  /// Debug acceptance builds only ([R2Config.workerStagingKey]): the staging
+  /// Worker's gate header, on requests to exactly that Worker's origin. Every
+  /// other request (Supabase, signed storage links, other hosts) and every
+  /// profile or release build is left untouched. A header the caller already
+  /// set (Toolkit's own override) is kept.
+  void _addStagingGate(http.BaseRequest request) {
+    final key = _workerStagingKey();
+    if (key.isEmpty) return;
+    final worker = Uri.tryParse(_workerUrl());
+    final url = request.url;
+    if (worker == null ||
+        url.scheme != worker.scheme ||
+        url.host.toLowerCase() != worker.host.toLowerCase() ||
+        url.port != worker.port) {
+      return;
+    }
+    request.headers.putIfAbsent(R2Config.stagingGateHeader, () => key);
   }
 
   @override

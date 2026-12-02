@@ -405,8 +405,11 @@ unchanged; rollback `d5102f8c`); production version `64a9589b` and its secrets u
 403.
 **H4 DONE (2026-12-02, owner-approved, staging only):** the 02D Worker from commit `4067b36` runs on staging as version
 #34 `24af491a` (bindings as committed, secrets kept, gate 403; rollback `79964fb2`); production `64a9589b` unchanged.
-The non-destructive smoke behind the gate waits for the owner to type the gate key. The app sends Delete Account only to
-the production Worker, so provider-sheet device acceptance needs H5 (or a debug-only staging override, not built).
-**NEXT:** the owner approves the disposable test identities and H5 (production Apple secrets + Worker deploy), then H6
-device acceptance and the hosted read-back listed in `docs/ACCOUNT_DELETION_02D.md` section 8a. The Google-only and
-Apple-only deletion release blockers close only after that.
+The non-destructive smoke behind the gate PASSED 4/4 with the owner's gate key. A debug-only whole-app staging route
+now exists (`WORKER_STAGING_KEY`, honored only by debug builds pointed at a workers.dev Worker; release builds cannot
+contain it), with an owner-run Android build script, a SELECT-only read-back and the production handoff
+(`docs/ACCOUNT_DELETION_02D.md` sections 8b and 8c). No acceptance deletion has run: it needs designated disposable
+identities (a second Apple ID among them).
+**NEXT:** the owner designates the disposable identities of section 8b and authorizes their deletion, builds and
+installs the staging acceptance app; then the per-identity acceptance with read-back; then H5 with its own approval.
+The Google-only and Apple-only deletion release blockers close only after that.

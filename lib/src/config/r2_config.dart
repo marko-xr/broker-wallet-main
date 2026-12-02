@@ -17,6 +17,70 @@ abstract final class R2Config {
 
   static bool get isConfigured => workerUrl.trim().isNotEmpty;
 
+  /// The production Worker's address (the default of [workerUrl]).
+  static const String productionWorkerUrl = 'https://media-api.brokerwallet.ae';
+
+  /// The staging Worker's access gate (staging_gate.js).
+  static const String stagingGateHeader = 'X-Broker-Wallet-Staging-Key';
+
+  // -------------------------------------------------------------------------
+  // Whole-app staging Worker: DEBUG acceptance builds only (task 02D)
+  //
+  // A debug build can send ALL of its Worker traffic (profile and listing
+  // media, plans, Quotation, Toolkit and Delete Account) to the staging
+  // Worker, so a disposable test account's media lands in the staging bucket
+  // and its deletion cleans exactly that bucket:
+  //
+  //   --dart-define=R2_UPLOAD_WORKER_URL=https://r2-profile-upload-staging.<sub>.workers.dev
+  //   --dart-define-from-file=<file outside the repo holding WORKER_STAGING_KEY>
+  //
+  // The gate key is honored only in a debug build, only for an https
+  // `*.workers.dev` Worker that is not [productionWorkerUrl], and is sent only to
+  // that Worker's own origin (PolicyGuardedClient), never to Supabase, signed
+  // storage links or any other host. A release build cannot even contain it:
+  // the constant is empty when `dart.vm.product` is set. Supabase stays the
+  // shared project, so such a build is used ONLY with designated disposable
+  // accounts.
+  // -------------------------------------------------------------------------
+
+  static const String _configuredWorkerStagingKey =
+      bool.fromEnvironment('dart.vm.product')
+          ? ''
+          : String.fromEnvironment('WORKER_STAGING_KEY');
+
+  /// The staging gate key for requests to [workerUrl], or an empty string.
+  static String get workerStagingKey => resolveWorkerStagingKey(
+        worker: workerUrl,
+        key: _configuredWorkerStagingKey,
+        debugBuild: kDebugMode,
+      );
+
+  /// The pure rule behind [workerStagingKey].
+  @visibleForTesting
+  static String resolveWorkerStagingKey({
+    required String worker,
+    required String key,
+    required bool debugBuild,
+  }) {
+    final value = key.trim();
+    if (!debugBuild || value.isEmpty) return '';
+    final uri = Uri.tryParse(worker.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return '';
+    }
+    final host = uri.host.toLowerCase();
+    if (host.isEmpty ||
+        host == Uri.parse(productionWorkerUrl).host ||
+        !host.endsWith('.workers.dev')) {
+      return '';
+    }
+    return value;
+  }
+
   // -------------------------------------------------------------------------
   // Toolkit cloud documents: the staging overrides (debug test builds only)
   //

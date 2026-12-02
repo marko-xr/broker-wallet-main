@@ -299,7 +299,8 @@ void main() {
       '(the owner-reported table, not hand-built mocks)', () {
     late Directory tempDir;
     const cache = RequestsLocalCache();
-    const uid = 'owner-realistic-1';
+    // The account of [_supabaseRow]: the cache keeps no other account's rows.
+    const uid = 'owner-1';
     String listsDir() => '${tempDir.path}${Platform.pathSeparator}'
         '${EncryptedAccountListCache.directoryName}';
 
@@ -358,9 +359,13 @@ void main() {
         expect(models.where((m) => m.requestType == 'sell').length, sale);
         expect(models.where((m) => m.requestType == 'rent').length, rent);
 
-        // The same encrypted local cache the offline-first read uses.
-        await cache.write(uid, models);
-        final cached = await cache.read(uid);
+        // The same encrypted local cache the offline-first read uses. It
+        // does real file I/O, which never completes in the fake-async zone
+        // of a widget test, so it runs outside that zone.
+        final cached = await tester.runAsync(() async {
+          await cache.write(uid, models);
+          return cache.read(uid);
+        });
         expect(cached, isNotNull);
 
         if (sale + rent == 0) {
@@ -378,7 +383,7 @@ void main() {
 
         // Leave the screen and open it again from the saved copy.
         await tester.pumpWidget(const SizedBox());
-        final reopened = await cache.read(uid);
+        final reopened = await tester.runAsync(() => cache.read(uid));
         await _pumpRequests(tester, reopened!);
         expect(_countAt(tester, _saleCountKey), sale,
             reason: 'reopened: sale=$sale rent=$rent');

@@ -533,6 +533,42 @@ I3/I4, Settings > Apple ID > Sign-In & Security > Sign in with Apple no longer l
 only when all of that is observed. Partial-failure paths (Apple, Storage, R2, auth read-back failures) stay proven by
 tests and mutations only; they are not induced on hosted systems.
 
+## 8d. Acceptance log
+
+**Setup verification of T1 and T2 (2026-12-02 ~13:20Z, SELECT only + read-only R2 gets): PASS.**
+
+| | T1 Google-only | T2 email-only |
+|---|---|---|
+| User id | `1f09ab77-ae87-4d70-9d09-fff557369d80` | `72dfa60a-2982-4c24-a7c9-7553781612c4` |
+| Created (after T0 12:00:39Z) | 12:53:36Z | 13:03:44Z |
+| Identities | 1: `google` (email verified) | 1: `email` (confirmed; a `+alias` address) |
+| Profiles | 1 (named) | 1 (named) |
+| Records | 1 offer | – |
+| Media rows | 7, all `broker-wallet-media-staging`, all under `profiles/<own id>/`: 4 `ready` (3 images, 1 video) + 3 `failed` (webp, never uploaded) | 2, same bucket and prefix: 1 `ready` image + 1 `failed` webp |
+| R2 objects (staging, read-only get) | the 4 `ready` objects exist (533,166 + 263,381 + 362,117 B images, 3,924,626 B video); the 3 `failed` keys absent | the `ready` image exists (537,736 B); the `failed` key absent |
+| Sessions / device claim | 0 sessions, no active device (logged out); 1 historical session claim | same |
+
+No identity email of T1 or T2 is shared with any other account (no accidental link). The remaining pre-T0 accounts
+show no sign-in, media or listing change since T0. Full per-account read-backs ("before") are kept outside the
+repository with the acceptance evidence.
+
+**Finding — four existing accounts were deleted from the Supabase Dashboard, not through the app or the Worker.**
+The pre-T0 count fell from 10 accounts / 13 identities to 6 / 7. Supabase edge logs (read-only) show
+`DELETE /auth/v1/admin/users/<id>` with user agent `@supabase-infra/mgmt-api` (Dashboard / Management API), HTTP 200,
+at 12:26:48Z (`…ef0b91`, apple+email+google), 12:27:00Z (`…4f3f5c`, google), 12:27:09Z (`…939145`, google) and
+12:51:52Z (`…598b52`, phone). The agent made none of these calls (its hosted calls were SELECT queries, wrangler reads
+and the approved H1–H4 steps). A Dashboard delete runs none of the 02D work, so:
+- the Apple authorization of the owner's Apple ID for the app (`…ef0b91`'s Apple identity) was **not revoked**: the
+  owner can end it on the iPhone (Settings > Apple ID > Sign-In & Security > Sign in with Apple > Broker Wallet > Stop
+  Using Apple ID);
+- R2 objects of `…ef0b91` (6 media rows in `broker-wallet-media` at ~11:55Z) are probably **orphaned** under
+  `profiles/79790252-18cf-47b5-a098-d7ec83ef0b91/` in the production bucket (the rows cascaded away; this wrangler
+  cannot list R2). Cleanup is a separate production step needing approval (Cloudflare dashboard R2 browser, that prefix).
+  The other three accounts had no media rows.
+- Operational rule for release: accounts are deleted through the app (Worker), never from the Supabase Dashboard.
+Side effect for the plan: the allowlisted number `…42` no longer has an account (T6 can be created on it without an
+allowlist change), and the owner's Apple ID is no longer linked to any account.
+
 ## 8c. Production handoff (prepared; NOT deployed)
 
 - **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`

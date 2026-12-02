@@ -160,6 +160,23 @@ tokens, Apple's live token and revoke endpoints, any device behaviour.
    read or applied (the request inlines only this one file). Local proof on PGlite (2026-12-02): pass with identical
    before/after snapshot; forced failure after every write leaves nothing; wrong database, newer history, missing
    ledger and already-applied targets stop in the preflight; a COMMIT control is detected by the snapshot.
+
+   **H1 result (2026-12-02, owner-approved, run once): PASS, nothing persisted.**
+   - Target: scratch folder linked to `rbvcnvqpdqrhywcgxkne` (`supabase/.temp/project-ref`; `supabase projects list`:
+     name `broker-wallet`, ACTIVE_HEALTHY, PostgreSQL 17.6, the linked project). CLI 2.109.1.
+   - File: built from `71bb51b`, sha256 `b9ec3789f135833d310cde279a2b1ef88b7343aafddf7d2b2f02572a8bc7a1df` (as
+     approved); snapshot file sha256 `dced312a…` (`git show 71bb51b`).
+   - Before (10:22:33Z) → H1 10:22:46Z–10:22:50Z, exit 0, last row `PASS rolled back, 02D objects absent: true` (it is
+     reached only when every earlier statement passed) → after (10:23:06Z).
+   - Snapshot: **11/11 rows identical** — functions (91), columns, triggers (47), indexes, constraints, policies
+     (113), relation ACLs and RLS, default privileges, migration history (22 rows, latest `20261201120000`), 02D
+     objects absent (`true`), counts users / identities / profiles / Storage objects `10 / 13 / 10 / 0`.
+   - Residue check (SELECT only): 0 synthetic users, identities and profiles; no challenge table; 0 new functions;
+     0 history rows for `20261202120000`.
+   - Hosted side effects: the CLI's ephemeral login role (four `db query` calls) and the `auth.users` lock for the
+     ~4 s of the request. Nothing applied; no user, setting, Worker or credential touched.
+   - Findings for H2: the hosted Storage has 0 objects; the hosted grants, the auth/storage schemas and the
+     history matched every assumption the migration and its preflight make.
 2. **H2** Apply `20261202120000` (scratch-project `db push` method, exactly one pending file), then a read-only
    read-back of the objects and grants.
 3. **H3** Owner: create a Sign in with Apple key for team `XCQ42DUUP5` in the Apple Developer portal; set Worker

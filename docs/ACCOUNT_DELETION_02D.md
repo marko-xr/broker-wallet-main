@@ -179,6 +179,32 @@ tokens, Apple's live token and revoke endpoints, any device behaviour.
      history matched every assumption the migration and its preflight make.
 2. **H2** Apply `20261202120000` (scratch-project `db push` method, exactly one pending file), then a read-only
    read-back of the objects and grants.
+
+   **H2 result (2026-12-02, owner-approved): APPLIED, read back, nothing else changed.**
+   - Preflight: hosted history 22 rows ending `20261201120000`, names equal to the repository files; migration bytes
+     sha256 `10c3fca1…` identical at HEAD `1d0d30d`, at H1's `71bb51b` and at `9df8197`.
+   - Scratch project (outside the repository) linked to `rbvcnvqpdqrhywcgxkne`, `supabase/migrations/` = the 22
+     hosted migrations (Git LF bytes, same names) + this one; left out on purpose: `20261122120000`, `20261122130000`,
+     `20261123100000`, `20261123120000`, `20261124100000` (not on hosted, stay unapplied). No seed or roles file.
+   - `supabase db push --linked --dry-run` (CLI 2.109.1): "Would push these migrations: • 20261202120000_account_reauthentication.sql"
+     and nothing else. `supabase db push --linked --yes`: 10:28:17Z–10:28:21Z, exit 0, one "Applying migration";
+     the only warning was the known local Docker "failed to cache migrations catalog".
+   - Read-back (`supabase/validation/account_reauthentication_readback.sql`, SELECT only): history 23 rows, the new
+     version exactly once (name `account_reauthentication`, 15 statements), latest `20261202120000`; table owned by
+     `postgres`, RLS on, 0 rows, 0 policies, ACL `{postgres=arwdDxtm/postgres}`, no table privilege for anon,
+     authenticated or service_role; 12 columns, 9 constraints (primary key, foreign key to `auth.users` ON DELETE
+     CASCADE, the 7 checks) and the primary-key index as in the migration; the 4 functions SECURITY DEFINER, owner
+     `postgres`, `search_path=""`, ACL `{postgres=X, service_role=X}`, EXECUTE false for anon and authenticated, true
+     for service_role, and `md5(prosrc)` equal to the migration's bodies for all 4; read-only answers for a random
+     account: attempt → `challenge_required`, Storage inventory → 0; WhatsApp ledger table and functions present.
+   - "Everything else unchanged" (`supabase/validation/account_reauthentication_apply_snapshot.sql`, excluding this
+     migration's own objects and history row), before 10:27:46Z and after 10:29:47Z: **13/13 rows identical** —
+     functions (91), columns, triggers (47), indexes, constraints, policies (113), ACLs and RLS, default privileges,
+     history (22 without the new row), digests of `auth.users` (10), `auth.identities` (13) and `public.profiles` (10)
+     ids, and the counts of sessions 14, refresh tokens 28, active device sessions 3, session claims 131, WhatsApp
+     ledger 2, deletion jobs 0, Storage objects 0.
+   - Not changed: no user, profile or identity; no auth provider, hook or Send SMS setting; no Worker, secret or
+     credential. The new objects are inert until a Worker that calls them is deployed (H3–H5).
 3. **H3** Owner: create a Sign in with Apple key for team `XCQ42DUUP5` in the Apple Developer portal; set Worker
    secrets `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (staging first). Add the Google **Web** client ID (the app's
    `GOOGLE_WEB_CLIENT_ID`) to `GOOGLE_CLIENT_IDS` in `wrangler.toml` (it is not recorded in the repository; until then

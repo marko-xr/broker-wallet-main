@@ -4,8 +4,8 @@
 -- leave EVERY row identical, the migration history included, and the new
 -- objects absent. Only the last row (counts) can move with real use of the app
 -- between the two runs; no row value other than counts is read.
--- Also usable after the apply (H2): then the history row and the new objects
--- are expected to differ, and every other digest must not.
+-- After the apply (H2) its digests include the new objects; compare an apply
+-- with account_reauthentication_apply_snapshot.sql instead, which excludes them.
 with
 fn as (
   select md5(string_agg(p.oid::regprocedure::text || ':' || md5(coalesce(p.prosrc, '')) || ':' || p.prosecdef

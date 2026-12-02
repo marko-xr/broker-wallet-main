@@ -568,6 +568,30 @@ and the approved H1–H4 steps). A Dashboard delete runs none of the 02D work, s
 - Operational rule for release: accounts are deleted through the app (Worker), never from the Supabase Dashboard.
 Side effect for the plan: the allowlisted number `…42` no longer has an account (T6 can be created on it without an
 allowlist change), and the owner's Apple ID is no longer linked to any account.
+**Owner confirmation (2026-12-02):** the owner made these four Dashboard deletions personally ("نعم، أنا حذفتها"); no
+security incident. Follow-ups: stop the stale Apple authorization on the iPhone; clean the orphaned R2 prefix of
+`…ef0b91` in the production bucket (separate approval).
+
+**T2 — email/password deletion on the Samsung (owner-approved for `72dfa60a-2982-4c24-a7c9-7553781612c4` only):**
+- Device (owner): wrong password refused with "That password is incorrect. Nothing was deleted."; correct password
+  deleted the account; the app returned to the start screen; signing in again with T2's credentials failed.
+- Server chain (Supabase edge logs, UTC): 16:31:29 device check → password grant **400** (wrong password; no job, nothing
+  else); 16:31:43 device check → password grant **200** → check session revoked **204** (16:31:44) → job claimed **201**
+  → Storage inventory **200** (empty) → media read and marked → job `auth_delete_pending` → `DELETE /auth/v1/admin/users/72dfa60a…`
+  **200** (16:31:46.486, from the Worker, not the Dashboard) → read-back **404** → job `auth_deleted`; 16:31:47 the app's
+  own sign-out was refused **403** (the session no longer existed); 16:35:55 the finalizer stamped the R2 sweep time.
+- Immediate read-back (16:38Z): `auth.users`, `auth.identities`, `auth.sessions`, `auth.refresh_tokens`, profile, media
+  rows, Storage objects all 0; job `auth_deleted` in `broker-wallet-media-staging`, sweep after 16:43:55Z. T1's 7 media
+  rows untouched.
+- R2: the Worker deleted and proved the prefix empty before the auth delete; an independent per-key R2 check was not
+  possible for T2 (only masked keys had been kept); for T1 the full keys are kept locally first.
+- Delayed read-back (read-only watcher, once a minute): the job stayed `auth_deleted` until 16:45:03Z and was gone at
+  16:46:07Z (the staging finalizer re-proved `profiles/72dfa60a…/` empty in `broker-wallet-media-staging` and deleted
+  the job); final read-back: every row 0.
+- **T2 RESULT: PASS** — email/password recent reauthentication (wrong password refused, nothing deleted), deletion
+  through the Worker, session invalidated (sign-out refused, sessions and refresh tokens 0), profile and owned rows
+  gone, Storage inventory empty, R2 prefix proven empty twice (request and finalizer), auth delete confirmed by
+  read-back. Not covered by T2: provider proofs, Apple revocation, an independent R2 per-key check.
 
 ## 8c. Production handoff (prepared; NOT deployed)
 

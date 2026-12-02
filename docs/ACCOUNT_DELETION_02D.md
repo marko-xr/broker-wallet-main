@@ -367,10 +367,76 @@ tokens, Apple's live token and revoke endpoints, any device behaviour.
      Downloads copy (the script needs it again only for H5).
 4. **H4** Deploy the staging Worker (`--env staging`); exercise only with explicitly designated disposable test
    identities created for this purpose — never an existing account, never the screenshot demo accounts.
+
+   **H4 result (2026-12-02, owner-approved, staging only): DEPLOYED, gate intact, production unchanged.**
+   - Scope of the code change: besides 02D, the deploy carries the Worker changes made since staging's previous build
+     (2026-10-20): `75b3894` (Toolkit), `5d15ddb` (phone Model X routes) and `02ec76b` (subscription quotas). They are
+     inert here: media enforcement runs only when `SUBSCRIPTION_ENFORCEMENT` is `"on"` (never set), the Toolkit change
+     only maps a database error the unapplied subscription migration would raise, and the phone routes answer 503
+     `verification_unavailable` (no SMS provider). Behaviour changes only through 02D.
+   - Artifact: `git -c core.autocrlf=false archive 4067b36` of the Worker folder into a scratch folder (all 64 files
+     byte-identical to the Git blobs) plus the local `node_modules` (`aws4fetch` 1.0.20 = lock file). Deploy gate on
+     those bytes: `account_deletion` + `apple_key_check` 87/87. `wrangler@4.151.3 deploy --env staging --dry-run`:
+     273.69 KiB (gzip 54.98 KiB), bindings = the staging bucket and every committed var, the three 02D vars included.
+   - Deploy (11:27:03Z–11:27:18Z, exit 0, tag `02d-h4-4067b36`, message "Task 02D Delete Account H4 from commit
+     4067b36"): **staging version #34 `24af491a-d5ac-4853-b8e2-2bdf2b900899`**, 100 %, triggers `*/5 * * * *`, only
+     the staging workers.dev address. Script etag `f48a251c…` (new code); bindings: exactly `GOOGLE_CLIENT_IDS`,
+     `APPLE_CLIENT_IDS`, `APPLE_TEAM_ID` added, nothing removed or changed; all 12 plain vars equal `wrangler.toml`;
+     bucket `broker-wallet-media-staging`; the six secrets kept.
+   - Gate: 403 `Forbidden` with no key and with a wrong key on `/`, `/account/delete`, `/account/delete/challenge`,
+     `/authorize`, `/toolkit-documents`.
+   - Production `r2-profile-upload`: version `64a9589b` (#11), etag, handlers, bindings and secrets unchanged;
+     `media-api.brokerwallet.ae/account/delete` 401 `session_expired` and `/account/delete/challenge` 404 (the old
+     production code has no challenge route); no production workers.dev address (404).
+   - Smoke behind the gate (non-destructive, owner types the gate key):
+     `staging-acceptance/delete_account_smoke.ps1` sends no session or a made-up one to `/account/delete` and
+     `/account/delete/challenge` and expects 401 `session_expired` each time. Started for the owner; **result pending**
+     (the hidden prompt was not answered during H4).
+   - **Rollback reference:** `wrangler rollback 79964fb2-9cdd-459b-a3a0-41d8f038fdcc --env staging` (pre-H4, same
+     secrets) or `d5102f8c-a358-446f-b878-7153b762c238` (pre-H3b).
+   - **Finding for acceptance:** the app sends Delete Account only to the production `workerUrl` and never sends the
+     staging gate key (the staging override exists for Toolkit only), and a staging Worker refuses an account whose
+     media rows name the production bucket (`media_cleanup_failed`, by design). So the Google, Apple and phone sheets
+     can be accepted on a real device only against production (after H5), or after a debug-only app override for
+     Delete Account like Toolkit's (not built; the owner decides).
 5. **H5** Deploy the production Worker (migration first, always).
 6. **H6** Device verification with disposable identities: Google-only on Android, Apple-only and Apple-linked on the
    iPhone (Apple revocation visible in Settings > Apple ID > Sign in with Apple), phone-only, email; cancel paths; the
    Android message for an Apple account; Arabic and English. Any real hosted account deletion needs its own approval.
+
+## 8a. Production readiness after H4 (2026-12-02)
+
+**Proven** (named evidence): the migration is on the hosted database and reads back as designed (H1, H2); the Apple key
+is accepted by Apple (H3 live check); the Google audiences are the clients that already sign in through Supabase on
+real devices; the 02D Worker runs on staging with the right bindings, secrets and a working gate (H4); every server
+rule in sections 3–5 is enforced by tests and caught mutations (Worker 392 + 20/20, SQL 52 + 23/23, Flutter 24 +
+regression). The old email-only deletion was device-verified on production on 2026-09-14.
+
+**Implementation only (never run against a real provider, device or account):** every 02D deletion path end to end.
+
+**Mandatory before calling Delete Account production-ready** (nothing else in this document blocks it):
+1. **H5:** the production Apple secrets and the production Worker deploy (migration already applied), each approved.
+2. **Disposable identities**, created with the owner's approval in the shared project, none of them an existing or
+   screenshot-demo account:
+   - an email/password account;
+   - a Google-only account (a Google account used for nothing else in Broker Wallet), signed up on Android, and one
+     on iPhone (different token audience);
+   - an Apple-only account from an Apple ID that is **not** linked to any Broker Wallet account (the owner's Apple ID
+     is linked to an existing account through AP9, so it would sign in to that account instead);
+   - an email account with a linked Apple identity (AP9 shape);
+   - a phone-only account on a number the owner designates as disposable (the WhatsApp hook delivers only to the
+     allowlisted owner numbers; the existing phone account came from the 02C delivery test).
+3. **Device acceptance (H6)** on builds that contain the 02D app code, each case: Delete Account succeeds; the app
+   signs out; a second signed-in device loses its session; signing in again creates a new, empty account; for Apple,
+   Broker Wallet disappears from Settings > Apple ID > Sign in with Apple; plus closing the provider sheet (nothing
+   sent), the wrong Google account (`provider_mismatch` message) and an Apple-linked account on Android (the
+   iPhone-only message).
+4. **Hosted read-back after each deletion** (SELECT only): user, identities, sessions, profile and owned rows gone;
+   the deletion job finalized; no R2 object under the account's prefix; no challenge row left.
+
+Not blocking, recorded: FU-02D-STORAGE-KEY (the Storage delete call runs only when an account owns Storage objects;
+there are 0 and the app has no Storage upload path), FU-02D-SUBSCRIPTION (subscriptions are not live), FU-02D-WEB.
+Store-release gates stay in `docs/CURRENT_CHECKPOINT.md`.
 
 ## 9. Follow-ups
 

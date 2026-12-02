@@ -403,6 +403,10 @@ the four required secrets, no Apple secret yet, the private staging bucket, the 
 `r2-profile-upload-staging` (versions #32 `0ae21032`, #33 `79964fb2` active; code etag and every other binding
 unchanged; rollback `d5102f8c`); production version `64a9589b` and its secrets unchanged; the staging gate still answers
 403.
-**NEXT:** with the owner's approval, H4 (deploy the 02D Worker code to staging, then tests with designated disposable
-identities only); then H5–H6, each with its own approval. The Google-only and Apple-only deletion release blockers close only after device verification with
-designated disposable identities.
+**H4 DONE (2026-12-02, owner-approved, staging only):** the 02D Worker from commit `4067b36` runs on staging as version
+#34 `24af491a` (bindings as committed, secrets kept, gate 403; rollback `79964fb2`); production `64a9589b` unchanged.
+The non-destructive smoke behind the gate waits for the owner to type the gate key. The app sends Delete Account only to
+the production Worker, so provider-sheet device acceptance needs H5 (or a debug-only staging override, not built).
+**NEXT:** the owner approves the disposable test identities and H5 (production Apple secrets + Worker deploy), then H6
+device acceptance and the hosted read-back listed in `docs/ACCOUNT_DELETION_02D.md` section 8a. The Google-only and
+Apple-only deletion release blockers close only after that.

@@ -44,6 +44,13 @@ supabase/.branches/
 .dev.vars
 .wrangler/
 
+# Private keys (task 02D: the Sign in with Apple key AuthKey_<KEYID>.p8 lives
+# outside the repository and reaches only Worker secrets; never commit one)
+*.p8
+AuthKey_*
+*.pem
+*.p12
+
 # Dart / Codex analysis cache
 .codex_dart_data/
 .dartServer/

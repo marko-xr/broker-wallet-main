@@ -92,12 +92,24 @@ export function appleAudiences(env) {
   return listFrom(env.APPLE_CLIENT_IDS);
 }
 
+/**
+ * The team and key IDs as configured, without surrounding whitespace: a
+ * secret piped into `wrangler secret put` can carry a trailing newline.
+ */
+function appleTeamId(env) {
+  return typeof env.APPLE_TEAM_ID === 'string' ? env.APPLE_TEAM_ID.trim() : '';
+}
+
+function appleKeyId(env) {
+  return typeof env.APPLE_KEY_ID === 'string' ? env.APPLE_KEY_ID.trim() : '';
+}
+
 /** Whether this Worker can exchange and revoke Apple tokens. */
 export function appleRevocationConfigured(env) {
   return (
     appleAudiences(env).length > 0 &&
-    typeof env.APPLE_TEAM_ID === 'string' && /^[A-Z0-9]{10}$/.test(env.APPLE_TEAM_ID) &&
-    typeof env.APPLE_KEY_ID === 'string' && /^[A-Z0-9]{10}$/.test(env.APPLE_KEY_ID) &&
+    /^[A-Z0-9]{10}$/.test(appleTeamId(env)) &&
+    /^[A-Z0-9]{10}$/.test(appleKeyId(env)) &&
     typeof env.APPLE_PRIVATE_KEY === 'string' && env.APPLE_PRIVATE_KEY.includes('PRIVATE KEY')
   );
 }
@@ -346,9 +358,9 @@ export async function revokeAppleAuthorization(
 /** The ES256 client secret Apple's token and revoke endpoints require. */
 export async function appleClientSecret(env, clientId, nowMs) {
   const issuedAt = Math.floor(nowMs / 1000);
-  const header = { alg: 'ES256', kid: env.APPLE_KEY_ID, typ: 'JWT' };
+  const header = { alg: 'ES256', kid: appleKeyId(env), typ: 'JWT' };
   const payload = {
-    iss: env.APPLE_TEAM_ID,
+    iss: appleTeamId(env),
     iat: issuedAt,
     exp: issuedAt + APPLE_CLIENT_SECRET_TTL_S,
     aud: APPLE_ISSUER,

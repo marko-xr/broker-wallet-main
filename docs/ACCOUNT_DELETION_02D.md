@@ -207,8 +207,58 @@ tokens, Apple's live token and revoke endpoints, any device behaviour.
      credential. The new objects are inert until a Worker that calls them is deployed (H3–H5).
 3. **H3** Owner: create a Sign in with Apple key for team `XCQ42DUUP5` in the Apple Developer portal; set Worker
    secrets `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (staging first). Add the Google **Web** client ID (the app's
-   `GOOGLE_WEB_CLIENT_ID`) to `GOOGLE_CLIENT_IDS` in `wrangler.toml` (it is not recorded in the repository; until then
-   Android Google deletion is refused, nothing deleted).
+   `GOOGLE_WEB_CLIENT_ID`) to `GOOGLE_CLIENT_IDS` in `wrangler.toml`.
+
+   **H3 preparation (2026-12-02, local only; nothing uploaded, deployed or changed on Apple, Google, Supabase or
+   Cloudflare):**
+   - **Apple key: none to reuse; a new dedicated key is required.** No `.p8` / `AuthKey_*` file exists on this machine,
+     no key ever entered Git, and the native Sign in with Apple flow never needed one (`docs/APPLE_SIGN_IN_IOS.md`); the
+     APNs key of the notifications plan was never created. Even if it existed, a key with only **Sign in with Apple**
+     enabled is preferred: it lives only in the Worker, so a leak elsewhere (for example Firebase for APNs) cannot mint
+     Apple client secrets, and it can be revoked alone.
+   - **What the code needs** (`provider_reauth.js`): `APPLE_TEAM_ID` = `XCQ42DUUP5` (client-secret `iss`);
+     `APPLE_KEY_ID` = the key's 10-character ID (`kid`); `APPLE_PRIVATE_KEY` = the `.p8` file's PKCS#8 PEM text, an
+     ECDSA P-256 key (ES256); `APPLE_CLIENT_IDS` = `com.nmodigital.brokerwallet` (the audience of the app's ID tokens,
+     the `client_id` of `/auth/token` and `/auth/revoke`, and the client-secret `sub`). The key's primary App ID must be
+     `com.nmodigital.brokerwallet`. The Worker now trims the two IDs (a piped secret can end with a newline).
+   - **Google: the existing clients are reused; no new OAuth client.** Both are in Google Cloud project `285578142613`
+     (`broker-wallet`): the **Web** client `285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75…` is the
+     `GOOGLE_WEB_CLIENT_ID` the owner-approved Android builds were compiled with (02A/02C; found in the build commands
+     of earlier sessions, 32 identical occurrences), and Android ID tokens carry it as `aud` (`serverClientId`); the
+     **iOS** client `…-gm518…` is the `aud` of iPhone tokens (no `serverClientId`). Supabase already accepts both:
+     Android and iPhone Google sign-ins through Supabase's ID-token check passed on real devices with exactly these
+     clients. The web build has no Google ID token (OAuth redirect), so no web audience (FU-02D-WEB). The `559250…`
+     client IDs in old transcripts belong to a replaced Firebase `google-services.json` (`com.example` era) and are not
+     used. `GOOGLE_CLIENT_IDS` in `wrangler.toml` now lists Web + iOS for production and staging.
+   - **Worker bindings:** vars in `wrangler.toml` (`GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS`, `APPLE_TEAM_ID`, same for
+     production and staging); secrets `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` set only by the owner-run
+     `staging-bootstrap/set_apple_revocation_secrets.ps1` (staging by default; production needs the owner's separate
+     approval, `-ConfirmProduction` and the Worker name typed again). It refuses a key inside the repository, runs
+     `staging-bootstrap/check_apple_key.mjs` first, sends the file's bytes straight to `wrangler secret put` stdin and
+     lists secret names only. `check_apple_key.mjs` proves offline that the key is a P-256 PKCS#8 key and that the
+     Worker's own `appleClientSecret()` signs a verifiable ES256 client secret with the production team, key ID and
+     client; `--live` asks Apple's `/auth/token` once with a made-up code (`invalid_grant` = credentials accepted,
+     `invalid_client` = rejected; no user involved).
+   - **Secret hygiene:** `.gitignore` now ignores `*.p8`, `AuthKey_*`, `*.pem`, `*.p12` (before, a key saved in the
+     repository folder could have been committed from GitHub Desktop); no key file in any commit of any branch; the
+     three tracked files with a PEM header generate throwaway keys per test run; no Flutter source names an Apple key or
+     Worker secret; the Worker logs fixed error codes only; the tests assert that no key, token, code, nonce or subject
+     reaches a response or a log.
+   - **Staging is NOT isolated from production data.** `r2-profile-upload-staging` has its own Worker code version,
+     R2 bucket (`broker-wallet-media-staging`), bucket-scoped deletion jobs, its own revocable Supabase secret key and
+     the `STAGING_TEST_KEY` gate, but the **same Supabase project** (`rbvcnvqpdqrhywcgxkne`): the same `auth.users`,
+     profiles, data and reauthentication challenges (one row per account, shared by both Workers). A Delete Account
+     test through staging therefore deletes a real account in the shared project, and an Apple test revokes a real
+     Apple ID's authorization for the app. Only explicitly designated disposable identities may be used, each created
+     with the owner's approval. The live staging Worker and its secret names were **not read**: wrangler on this
+     machine is not logged in to Cloudflare (`wrangler login` is the owner's).
+   - Focused checks: Worker `node --test test/apple_key_check.test.mjs test/account_deletion.test.mjs` 87/87 (6 new:
+     checker pass on LF and CRLF keys, refusal of RSA keys, wrong file name and ID, nothing printed, live verdicts,
+     trimmed IDs, `wrangler.toml` identifiers equal for production and staging with no secret among the vars); Dart
+     tests that read `wrangler.toml` 79/79; the PowerShell script parses.
+   - **Owner actions left for H3:** (1) create the Apple key (portal steps in the task report), store the `.p8`
+     outside the repository; (2) `node staging-bootstrap/check_apple_key.mjs --key <path> --live`; (3) `wrangler login`;
+     (4) with approval, the staging secrets through the script.
 4. **H4** Deploy the staging Worker (`--env staging`); exercise only with explicitly designated disposable test
    identities created for this purpose — never an existing account, never the screenshot demo accounts.
 5. **H5** Deploy the production Worker (migration first, always).

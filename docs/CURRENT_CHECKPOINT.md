@@ -393,7 +393,10 @@ owner-approved): migration `20261202120000` is in the hosted database exactly on
 functions and grants read back as in the repository, and everything else is unchanged (13/13 baseline rows, users,
 identities and profiles included). The objects are inert until the Worker is deployed; no account was deleted. The
 owner decides on H3.
-**NEXT:** H3 and the remaining hosted steps of `docs/ACCOUNT_DELETION_02D.md` section 8, each with its own approval:
-create the Sign in with Apple key and set the Worker's Apple secrets, add the Google Web client ID to
-`wrangler.toml`, deploy staging then production, then device-verify with designated disposable identities only. The
-Google-only and Apple-only deletion release blockers close only after that device verification.
+H3 is prepared locally (2026-12-02): the existing Google Web and iOS clients are in `wrangler.toml` (no new OAuth
+client), no Apple key exists to reuse, the key checker and the guarded secret script are ready, `*.p8` / `*.pem` are
+git-ignored. Staging shares the production Supabase project, so staging deletion tests delete real accounts there.
+**NEXT:** the owner creates the dedicated Sign in with Apple key and checks it (`check_apple_key.mjs --live`), logs
+wrangler in, and approves the staging secrets; then H4–H6 of `docs/ACCOUNT_DELETION_02D.md` section 8, each with its
+own approval. The Google-only and Apple-only deletion release blockers close only after device verification with
+designated disposable identities.

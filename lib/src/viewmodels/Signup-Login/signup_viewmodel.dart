@@ -14,6 +14,7 @@ import 'package:broker_wallet/src/repositories/auth_failure.dart';
 import 'package:broker_wallet/src/services/apple_id_token_source.dart';
 import 'package:broker_wallet/src/services/google_web_sign_in.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/apple_sign_in_flow.dart';
+import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_failure_message_key.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/google_sign_in_flow.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/phone_otp_viewmodel.dart';
@@ -221,7 +222,10 @@ class SignUpViewModel extends ChangeNotifier {
     _confirmPasswordError = null;
   }
 
-  bool _validateEmailForm() {
+  /// [translate] localizes the name, password and confirmation messages, which
+  /// the view shows as they are (the email error stays a key, translated by
+  /// the view).
+  bool _validateEmailForm(String Function(String key) translate) {
     bool isValid = true;
 
     // Clear previous errors.
@@ -229,7 +233,7 @@ class SignUpViewModel extends ChangeNotifier {
 
     // Validate name.
     if (name.trim().isEmpty) {
-      _nameError = 'Name is required';
+      _nameError = translate('nameRequired');
       isValid = false;
     }
 
@@ -257,21 +261,21 @@ class SignUpViewModel extends ChangeNotifier {
     // Validate password against the one canonical policy, so Sign-up, Change
     // Password and Reset Password can never disagree about what a valid
     // password is. The rules are the ones Sign-up already enforced; the
-    // messages below are its existing strings, unchanged, because this is a
-    // validation change and not a Sign-up UI change.
+    // messages below say the same thing, localized (task 03C).
     final passwordValidation = PasswordPolicy.validate(password);
     if (!passwordValidation.isValid) {
       isValid = false;
       switch (passwordValidation.violation!) {
         case PasswordViolation.empty:
-          _passwordError = 'Password is required';
+          _passwordError = translate('passwordRequired');
         case PasswordViolation.tooLong:
-          _passwordError = 'Password must be at most '
-              '${PasswordPolicy.maxLengthBytes} characters';
+          // "72 characters or fewer": PasswordPolicy.maxLengthBytes.
+          _passwordError = translate('passwordTooLong');
         case PasswordViolation.requirementsUnmet:
           _passwordError = password.length < PasswordPolicy.minLength
-              ? 'Password must be at least ${PasswordPolicy.minLength} characters'
-              : 'Password must contain uppercase, lowercase, and numbers';
+              ? translate('passwordMinLengthError')
+                  .replaceAll('{count}', '${PasswordPolicy.minLength}')
+              : translate('passwordComplexityError');
         case PasswordViolation.confirmationEmpty:
         case PasswordViolation.mismatch:
           // Reported by the confirmation field below, never here.
@@ -281,10 +285,10 @@ class SignUpViewModel extends ChangeNotifier {
 
     // Validate confirm password.
     if (confirmPassword.isEmpty) {
-      _confirmPasswordError = 'Please confirm your password';
+      _confirmPasswordError = translate('confirmPasswordRequired');
       isValid = false;
     } else if (password != confirmPassword) {
-      _confirmPasswordError = 'Passwords do not match';
+      _confirmPasswordError = translate('passwordsDoNotMatch');
       isValid = false;
     }
 
@@ -298,7 +302,9 @@ class SignUpViewModel extends ChangeNotifier {
 
   Future<void> signUp(BuildContext context) async {
     if (_googleInProgress || _appleInProgress) return;
-    if (!_validateEmailForm()) return;
+    // Resolved before any await: the messages below may show after it.
+    final loc = AppLocalizations.of(context);
+    if (!_validateEmailForm(loc.translate)) return;
 
     _setLoading(true);
     _clearErrors();
@@ -327,11 +333,15 @@ class SignUpViewModel extends ChangeNotifier {
       }
     } on AuthFailure catch (e) {
       if (context.mounted) {
-        _showToast(e.message, Colors.red);
+        // Never the raw English AuthFailure.message: a localized one.
+        _showToast(
+            loc.translate(
+                authFailureMessageKey(e.code, fallbackKey: 'signUpFailed')),
+            Colors.red);
       }
     } catch (e) {
       if (context.mounted) {
-        _showToast('Failed to create account: ${e.toString()}', Colors.red);
+        _showToast(loc.translate('signUpFailed'), Colors.red);
       }
     } finally {
       _setLoading(false);
@@ -341,6 +351,8 @@ class SignUpViewModel extends ChangeNotifier {
 // Also update the resend method with better error handling
   Future<void> resendVerificationEmail(BuildContext context,
       {VoidCallback? onAlreadyVerified}) async {
+    // Resolved before any await: the messages below may show after it.
+    final loc = AppLocalizations.of(context);
     _isResendingEmail = true;
     notifyListeners();
 
@@ -350,7 +362,7 @@ class SignUpViewModel extends ChangeNotifier {
 
       if (authVM.isEmailVerified) {
         if (context.mounted) {
-          _showToast('Email is already verified!', Colors.green);
+          _showToast(loc.translate('emailAlreadyVerified'), Colors.green);
           if (onAlreadyVerified != null) {
             onAlreadyVerified();
           } else {
@@ -364,33 +376,36 @@ class SignUpViewModel extends ChangeNotifier {
       _verificationMessage = 'Verification email sent again to ${email.trim()}';
 
       if (context.mounted) {
-        _showToast('Verification email sent. Check your inbox.', Colors.green);
+        _showToast(loc.translate('verificationEmailResent'), Colors.green);
       }
     } on AuthFailure catch (e) {
       if (context.mounted) {
-        _showToast(e.message, Colors.red);
+        // Never the raw English AuthFailure.message: a localized one.
+        _showToast(
+            loc.translate(authFailureMessageKey(e.code,
+                fallbackKey: 'verificationEmailSendFailed')),
+            Colors.red);
       }
     } catch (e) {
       // Debug log suppressed: Error resending email: $e
 
-      String errorMessage = 'Failed to send verification email.';
+      // Same cases as before; each message is now a localization key.
+      String errorKey = 'verificationEmailSendFailed';
       if (e.toString().contains('too-many-requests')) {
-        errorMessage =
-            'Too many requests. Please wait a minute before trying again.';
+        errorKey = 'authTooManyRequests';
       } else if (e.toString().contains('unauthorized-domain')) {
-        errorMessage =
-            'Email configuration issue. Using default email service.';
+        errorKey = 'verificationEmailSendFailed';
       } else if (e.toString().contains('rate-limited')) {
-        errorMessage = 'Please wait before requesting another email.';
+        errorKey = 'verificationEmailWait';
       } else if (e.toString().contains('user-not-found')) {
-        errorMessage = 'User not found. Please sign up again.';
+        errorKey = 'authUserNotFound';
         if (context.mounted) {
           context.go('/sign-up');
         }
       }
 
       if (context.mounted) {
-        _showToast(errorMessage, Colors.red);
+        _showToast(loc.translate(errorKey), Colors.red);
       }
     } finally {
       _isResendingEmail = false;

@@ -1073,7 +1073,9 @@ class AddQuotationViewModel extends ChangeNotifier {
     try {
       final currentUserId = _authRepository.currentUserId;
       if (currentUserId == null) {
-        _showToast('User must be logged in to create quotations', Colors.red);
+        _showToast(
+            AppLocalizations.of(context).translate('quotationErrSignedOut'),
+            Colors.red);
         return;
       }
 
@@ -1841,15 +1843,15 @@ class AddQuotationViewModel extends ChangeNotifier {
       showDialog(
         context: context,
         builder: (BuildContext context) {
+          final loc = AppLocalizations.of(context);
           return AlertDialog(
             scrollable: true,
-            title: const Text('Discard Changes?'),
-            content:
-                const Text('Are you sure you want to discard your changes?'),
+            title: Text(loc.translate('discardChanges')),
+            content: Text(loc.translate('areYouSureDiscard')),
             actions: [
               TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Keep Editing')),
+                  child: Text(loc.translate('keepEditing'))),
               TextButton(
                 onPressed: () {
                   final router = GoRouter.of(context);
@@ -1857,7 +1859,7 @@ class AddQuotationViewModel extends ChangeNotifier {
                   leaveForm(router);
                 },
                 style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text('Discard'),
+                child: Text(loc.translate('discard')),
               ),
             ],
           );

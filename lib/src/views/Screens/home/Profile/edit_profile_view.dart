@@ -604,7 +604,9 @@ class _EditProfileViewState extends State<EditProfileView> {
     } catch (e) {
       // Debug log suppressed: Error selecting image: $e
       if (mounted) {
-        _showToast('Error: ${e.toString()}', Colors.red);
+        _showToast(
+            AppLocalizations.of(context).translate('failedToSelectImage'),
+            Colors.red);
       }
     }
   }
@@ -778,7 +780,9 @@ class _EditProfileViewState extends State<EditProfileView> {
                             .translate('emailAddedSetPasswordWithReset'),
                         Colors.orange);
                   } else {
-                    _showToast('Email successfully added to your account!',
+                    _showToast(
+                        AppLocalizations.of(context)
+                            .translate('emailAddedSuccess'),
                         Colors.green);
                   }
                   await context.read<AuthViewModel>().syncUserFromRepository();
@@ -787,7 +791,9 @@ class _EditProfileViewState extends State<EditProfileView> {
                   else
                     context.go('/profile');
                 } else {
-                  _showToast('Email verification was cancelled or failed.',
+                  _showToast(
+                      AppLocalizations.of(context)
+                          .translate('emailVerificationCancelled'),
                       Colors.orange);
                 }
               }
@@ -1022,7 +1028,7 @@ class _EditProfileViewState extends State<EditProfileView> {
 
               if (mounted) {
                 _showToast(
-                  'Failed to send OTP: ${e.toString()}',
+                  AppLocalizations.of(context).translate('otpSendFailed'),
                   Colors.red,
                 );
               }
@@ -1109,7 +1115,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                 } catch (e) {
                   if (mounted) {
                     _showToast(
-                      'Verification failed: ${e.toString()}',
+                      loc.translate('verificationFailed'),
                       Colors.red,
                     );
                   }

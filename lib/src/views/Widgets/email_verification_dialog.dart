@@ -279,8 +279,8 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
         } else {
           // Show error message via toast
           Fluttertoast.showToast(
-            msg:
-                'Email verification not yet complete. Please check your email and click the verification link.',
+            msg: AppLocalizations.of(context)
+                .translate('emailVerificationIncomplete'),
             toastLength: Toast.LENGTH_SHORT,
             gravity: ToastGravity.BOTTOM,
             backgroundColor: Colors.orange,

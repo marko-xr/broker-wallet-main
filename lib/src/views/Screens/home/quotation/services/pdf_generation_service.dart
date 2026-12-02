@@ -223,7 +223,9 @@ class PdfGenerationService {
                 ),
                 // Right side: Page numbers
                 pw.Text(
-                  'Page ${context.pageNumber} of ${context.pagesCount}',
+                  (localizedStrings['pageOf'] ?? 'Page {current} of {total}')
+                      .replaceAll('{current}', '${context.pageNumber}')
+                      .replaceAll('{total}', '${context.pagesCount}'),
                   style: _createTextStyle(
                     fontSize: 10,
                     color: PdfColors.grey600,

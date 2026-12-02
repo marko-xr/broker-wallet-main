@@ -937,13 +937,14 @@ class _OptimizedMediaGalleryWidgetState
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _videoResourceManager.pauseAll();
     });
+    final galleryTitle = AppLocalizations.of(context).translate('mediaGallery');
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => FullScreenMediaViewer(
           mediaRefs: widget.mediaRefs,
           mediaUrls: widget.mediaUrls,
           initialIndex: _currentIndex,
-          title: 'Media Gallery',
+          title: galleryTitle,
           refreshSignedUrl: widget.refreshSignedUrl,
           onShareMedia: widget.onShareMedia,
         ),
@@ -980,7 +981,7 @@ class _OptimizedMediaGalleryWidgetState
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'View All',
+                    AppLocalizations.of(context).translate('viewAll'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -1170,7 +1171,6 @@ class _OptimizedVideoPlayerWidgetState
   ChewieController? _chewieController;
   bool _isLoading = true;
   bool _hasError = false;
-  String? _errorMessage;
   final VideoPlayerResourceManager _resourceManager =
       VideoPlayerResourceManager();
 
@@ -1199,7 +1199,6 @@ class _OptimizedVideoPlayerWidgetState
     setState(() {
       _isLoading = true;
       _hasError = false;
-      _errorMessage = null;
     });
 
     try {
@@ -1250,7 +1249,6 @@ class _OptimizedVideoPlayerWidgetState
       setState(() {
         _isLoading = false;
         _hasError = true;
-        _errorMessage = e.toString();
       });
       final onFailed = widget.onInitializationFailed;
       if (onFailed != null) {
@@ -1400,22 +1398,14 @@ class _OptimizedVideoPlayerWidgetState
                       color: Colors.white,
                     ),
               ),
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _errorMessage!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.white70,
-                      ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+              // The raw exception text is not shown: it is English and
+              // technical. The localized title above says what happened.
               const SizedBox(height: 16),
               TextButton(
                 onPressed: _initializeVideo,
-                child: const Text(
-                  'Retry',
-                  style: TextStyle(color: Colors.white),
+                child: Text(
+                  AppLocalizations.of(context).translate('retry'),
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             ],

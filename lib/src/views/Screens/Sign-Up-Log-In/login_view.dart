@@ -227,7 +227,7 @@ class _SignInViewState extends State<SignInView> {
                     if (vm.passwordError != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        vm.passwordError!,
+                        localization.translate(vm.passwordError!),
                         style: AppTextStyles.bodyText.copyWith(
                           color: Colors.red,
                           fontSize: 12,

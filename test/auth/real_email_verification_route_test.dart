@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/data/models/user_model.dart';
 import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/repositories/supabase_auth_repository.dart';
@@ -10,6 +11,7 @@ import 'package:broker_wallet/src/viewmodels/Signup-Login/email_verification_com
 import 'package:broker_wallet/src/views/Screens/Sign-Up-Log-In/email_verification_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -61,6 +63,8 @@ class RouteProfiles extends Fake implements UserRepository {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // The screen's text is localized (task 03C), so it needs the app's strings.
+  setUpAll(() async => AppLocalizations.preloadAllLanguages());
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
@@ -95,7 +99,17 @@ void main() {
     ]);
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: auth,
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(
+        routerConfig: router,
+        locale: const Locale('en'),
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+      ),
     ));
     repo.emit(null);
     await tester.pump();

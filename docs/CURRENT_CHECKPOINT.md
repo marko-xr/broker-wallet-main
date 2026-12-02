@@ -129,8 +129,10 @@ Never promote a status without the evidence named in this page or in a linked do
 - **Task 03A, Requests Sale count and Google/Apple button wording (committed locally, not pushed):**
   `feature/ui-ux-improvements`, cut from the development baseline `9307f7b` (same tree as origin's `b3aa057`).
   Does not touch or import `feature/auth-account-security` (task 02D). See "Other areas" below.
-- **Task 03B, legacy media permission dialog removed (committed locally, not pushed):** same branch, on top of
+- **Task 03B, legacy media permission dialog removed (committed, `47f6485`):** same branch, on top of
   `cfdbdfe`. See "Other areas" below.
+- **Task 03C, remaining hardcoded user-facing text localized (committed locally, not pushed):** same branch, on top
+  of `47f6485`. See "Other areas" below.
 
 ## Feature status
 
@@ -297,6 +299,29 @@ from the development baseline `9307f7b`.
 - **Not run** (owner's instruction: no tests, analyze or builds). **Not device-verified:** the owner checks the Edit
   Profile gallery and camera on Samsung and iPhone (the system picker opens at once; the camera shows only the
   system permission prompt the first time).
+
+**Task 03C, remaining hardcoded user-facing text localized (2026-12-02, committed locally, not pushed):** same
+branch, on top of `47f6485`. Presentation text only: no auth, verification, business, backend or design change.
+- **Media:** details gallery "View All", "Media Gallery" title and video "Retry" are localized; the raw video
+  exception text is no longer shown. The full-screen viewer counter uses `mediaCounterOf` ("{current} of {total}" /
+  "{current} من {total}") and localized type labels. The upload grid's "Add Media", "+N more" (`mediaMoreCount`),
+  "Converting HEIC..." and the upload widget's "Replace" (`planAttachmentReplace`) are localized.
+- **Email verification screen:** every text, toast and button uses `AppLocalizations`, so it follows the chosen
+  language before sign-in; the address is shown LTR. Logic unchanged.
+- **Sign-up and login:** field validation messages are localized; `AuthFailure` codes map to existing localized
+  keys through the new `auth_failure_message_key.dart` (`authFailureMessageKey`), so no English backend text is shown.
+- **Other screens:** Edit Profile toasts, media/location picker errors, map picker, the email verification dialog,
+  match details (errors, "Up to"/"Any budget"), the Quotation discard dialog, payment methods, signed-out toast and
+  PDF footer (`pageOf`), the Offers list swipe "Delete", the Analytics placeholder and the "sq ft" unit
+  (`squareFootageUnit`). Raw exception text is replaced by fixed localized messages.
+- **ARB:** 28 new keys in both `app_en.arb` and `app_ar.arb`; existing keys reused wherever they fit.
+- **Tests adjusted to the localized text:** `real_email_verification_route_test.dart` (localization delegates),
+  `r5c_owners_responsive_test.dart` (Arabic "+2" label) and `r6b_quotations_responsive_test.dart` ("keepEditing").
+- **Kept as is:** the inline "1/10" gallery counter, the "AED" currency code, the match-details date format, and
+  unused legacy files (`permission_service.dart`, `media_permission_wrapper.dart`, `EmailVerificationViewModel`,
+  `UniversalMediaViewer`, `OptimizedFavoriteCard`) and the subscription preview screen.
+- **Not run** (owner's instruction: no tests, analyze or builds). **Not device-verified:** the owner checks both
+  languages on the device.
 
 ## NOW / NEXT
 

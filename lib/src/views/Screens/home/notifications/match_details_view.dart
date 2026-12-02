@@ -68,13 +68,15 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
         _isLoading = false;
 
         if (_request == null || _offer == null) {
-          _error = 'Could not load match details';
+          // A localization key: the error state translates it.
+          _error = 'matchDetailsNotFound';
         }
       });
     } catch (e) {
       setState(() {
         _isLoading = false;
-        _error = 'Error loading data: $e';
+        // The raw error is English and technical: a localized message only.
+        _error = 'errorLoadingData';
       });
     }
   }
@@ -122,7 +124,7 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
           ),
           const SizedBox(height: 16),
           Text(
-            _error ?? localization.translate('errorLoadingData'),
+            localization.translate(_error ?? 'errorLoadingData'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),
@@ -404,7 +406,8 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
                 if (request.minPrice.isNotEmpty || request.maxPrice.isNotEmpty)
                   _buildInfoChip(
                     Icons.attach_money,
-                    _formatPriceRange(request.minPrice, request.maxPrice),
+                    _formatPriceRange(
+                        localization, request.minPrice, request.maxPrice),
                     colors,
                   ),
                 _buildInfoChip(
@@ -537,7 +540,8 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
                 // Price range
                 if (offer.minPrice.isNotEmpty || offer.maxPrice.isNotEmpty)
                   Text(
-                    _formatPriceRange(offer.minPrice, offer.maxPrice),
+                    _formatPriceRange(
+                        localization, offer.minPrice, offer.maxPrice),
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colors.primary,
@@ -625,7 +629,8 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
     return DateFormat.yMMMd().format(date);
   }
 
-  String _formatPriceRange(String minPrice, String maxPrice) {
+  String _formatPriceRange(
+      AppLocalizations localization, String minPrice, String maxPrice) {
     if (minPrice.isNotEmpty && maxPrice.isNotEmpty) {
       return 'AED $minPrice - $maxPrice';
     }
@@ -633,9 +638,9 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
       return 'AED $minPrice+';
     }
     if (maxPrice.isNotEmpty) {
-      return 'Up to AED $maxPrice';
+      return '${localization.translate('upTo')} AED $maxPrice';
     }
-    return 'Any budget';
+    return localization.translate('anyBudget');
   }
 
   void _viewRequestDetails(BuildContext context) {

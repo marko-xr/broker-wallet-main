@@ -1,4 +1,5 @@
 import 'package:broker_wallet/src/viewmodels/Signup-Login/signup_viewmodel.dart';
+import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
@@ -57,7 +58,8 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
     _timer?.cancel();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _showToast('Email verified successfully!', Colors.green);
+      _showToast(AppLocalizations.of(context).translate('emailVerifiedSuccess'),
+          Colors.green);
       context.go('/home');
     });
   }
@@ -75,13 +77,17 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
       _completeIfVerified(auth);
       if (!silent && !_completion.isClaimed) {
         _showToast(
-          'Email not verified yet. Please check your email and click the verification link.',
+          AppLocalizations.of(context).translate('emailNotVerifiedYet'),
           Colors.orange,
         );
       }
     } catch (e) {
       if (!silent && mounted && !_completion.isClaimed) {
-        _showToast('Error checking verification status: $e', Colors.red);
+        // The raw error is English and technical; a localized message only.
+        _showToast(
+            AppLocalizations.of(context)
+                .translate('emailVerificationCheckFailed'),
+            Colors.red);
       }
     } finally {
       _isCheckingVerification = false;
@@ -92,6 +98,7 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final loc = AppLocalizations.of(context);
 
     return ChangeNotifierProvider(
       create: (_) => SignUpViewModel(),
@@ -135,7 +142,7 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
 
                   // Title
                   Text(
-                    'Verify Your Email',
+                    loc.translate('verifyEmail'),
                     style: AppTextStyles.appBarTitle.copyWith(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
@@ -147,7 +154,7 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
 
                   // Description
                   Text(
-                    'We\'ve sent a verification link to',
+                    loc.translate('emailVerificationSentTo'),
                     style: AppTextStyles.bodyText.copyWith(
                       color: colors.onSurface.withValues(alpha: 0.7),
                     ),
@@ -163,12 +170,14 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
                       color: colors.primary,
                     ),
                     textAlign: TextAlign.center,
+                    // An email address always reads left to right.
+                    textDirection: TextDirection.ltr,
                   ),
 
                   const SizedBox(height: 16),
 
                   Text(
-                    'Please check your inbox and click the verification link to continue.',
+                    loc.translate('emailVerificationInstructions'),
                     style: AppTextStyles.bodyText.copyWith(
                       color: colors.onSurface.withValues(alpha: 0.7),
                     ),
@@ -192,7 +201,7 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          'Checking verification status...',
+                          loc.translate('checkingVerification'),
                           style: AppTextStyles.bodyText.copyWith(
                             color: colors.primary,
                           ),
@@ -228,7 +237,7 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
                               ),
                             )
                           : Text(
-                              'Resend Verification Email',
+                              loc.translate('resendVerificationEmail'),
                               style: AppTextStyles.buttonText.copyWith(
                                 color: colors.primary,
                                 fontSize: 16,
@@ -243,7 +252,7 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
                   TextButton(
                     onPressed: _checkEmailVerification,
                     child: Text(
-                      'I\'ve verified my email',
+                      loc.translate('emailVerifiedAlt'),
                       style: AppTextStyles.bodyText.copyWith(
                         color: colors.primary,
                         fontWeight: FontWeight.w600,
@@ -255,7 +264,7 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
 
                   // Help text
                   Text(
-                    'Didn\'t receive the email? Check your spam folder or try resending.',
+                    loc.translate('verificationHelp'),
                     style: AppTextStyles.bodyText.copyWith(
                       color: colors.onSurface.withValues(alpha: 0.6),
                       fontSize: 12,

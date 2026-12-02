@@ -382,8 +382,8 @@ void main() {
       await t.tap(find.widgetWithText(OutlinedButton, loc.translate('cancel')));
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
-      await _reach(t, find.text('Keep Editing'));
-      await t.tap(find.text('Keep Editing'));
+      await _reach(t, find.text(loc.translate('keepEditing')));
+      await t.tap(find.text(loc.translate('keepEditing')));
       await t.pumpAndSettle();
       expect(vm.propertyTitle, 'local form title');
       expect(vm.saves, 1);

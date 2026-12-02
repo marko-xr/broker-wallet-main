@@ -53,7 +53,7 @@ class AnalyticsView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Text(
-                'Full analytics dashboard with charts and insights coming soon!',
+                localization.translate('analyticsComingSoon'),
                 style: theme.textTheme.bodyMedium!.copyWith(
                   color: colors.onSurface.withValues(alpha: 0.6),
                 ),

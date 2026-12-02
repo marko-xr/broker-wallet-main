@@ -14,6 +14,7 @@ import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/repositories/repository_provider.dart';
 import 'package:broker_wallet/src/services/apple_id_token_source.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/apple_sign_in_flow.dart';
+import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_failure_message_key.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/google_sign_in_flow.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/phone_otp_viewmodel.dart';
@@ -163,7 +164,8 @@ class SignInViewModel extends ChangeNotifier {
     }
 
     if (passwordController.text.isEmpty) {
-      _passwordError = 'Password is required';
+      // A localization key, translated by the view like [emailError].
+      _passwordError = 'passwordRequired';
       valid = false;
     }
 
@@ -242,6 +244,8 @@ class SignInViewModel extends ChangeNotifier {
   Future<void> signIn(BuildContext context) async {
     if (_googleInProgress || _appleInProgress) return;
     if (!_validateEmailForm()) return;
+    // Resolved before any await: the messages below may show after it.
+    final loc = AppLocalizations.of(context);
 
     _isLoading = true;
     if (!_disposed) notifyListeners();
@@ -300,8 +304,10 @@ class SignInViewModel extends ChangeNotifier {
           _ => null,
         };
         if (context.mounted) {
+          // Never the raw English AuthFailure.message: a localized one.
           _showToast(
-            key == null ? e.message : AppLocalizations.of(context).translate(key),
+            loc.translate(key ??
+                authFailureMessageKey(e.code, fallbackKey: 'signInFailed')),
             Colors.red,
           );
         }
@@ -316,7 +322,7 @@ class SignInViewModel extends ChangeNotifier {
           );
         }
       } else {
-        _showToast(message, Colors.red);
+        _showToast(loc.translate('signInFailed'), Colors.red);
       }
     } finally {
       if (!_disposed) {

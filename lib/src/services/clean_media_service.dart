@@ -46,7 +46,11 @@ class CleanMediaService {
 
       return null;
     } catch (e) {
-      _showErrorSnackBar(context, 'Failed to capture image: ${e.toString()}');
+      // The raw error is English and technical: a localized message only.
+      if (context.mounted) {
+        _showErrorSnackBar(context,
+            AppLocalizations.of(context).translate('failedToCaptureImage'));
+      }
       return null;
     }
   }
@@ -70,7 +74,11 @@ class CleanMediaService {
 
       return null;
     } catch (e) {
-      _showErrorSnackBar(context, 'Failed to select image: ${e.toString()}');
+      // The raw error is English and technical: a localized message only.
+      if (context.mounted) {
+        _showErrorSnackBar(context,
+            AppLocalizations.of(context).translate('failedToSelectImage'));
+      }
       return null;
     }
   }
@@ -94,7 +102,11 @@ class CleanMediaService {
 
       return null;
     } catch (e) {
-      _showErrorSnackBar(context, 'Failed to select images: ${e.toString()}');
+      // The raw error is English and technical: a localized message only.
+      if (context.mounted) {
+        _showErrorSnackBar(context,
+            AppLocalizations.of(context).translate('failedToSelectImages'));
+      }
       return null;
     }
   }
@@ -138,7 +150,11 @@ class CleanMediaService {
 
       return null;
     } catch (e) {
-      _showErrorSnackBar(context, 'Failed to record video: ${e.toString()}');
+      // The raw error is English and technical: a localized message only.
+      if (context.mounted) {
+        _showErrorSnackBar(context,
+            AppLocalizations.of(context).translate('failedToRecordVideo'));
+      }
       return null;
     }
   }
@@ -159,7 +175,11 @@ class CleanMediaService {
 
       return null;
     } catch (e) {
-      _showErrorSnackBar(context, 'Failed to select video: ${e.toString()}');
+      // The raw error is English and technical: a localized message only.
+      if (context.mounted) {
+        _showErrorSnackBar(context,
+            AppLocalizations.of(context).translate('failedToSelectVideo'));
+      }
       return null;
     }
   }
@@ -198,8 +218,11 @@ class CleanMediaService {
 
       return null;
     } catch (e) {
-      _showErrorSnackBar(
-          context, 'Failed to select documents: ${e.toString()}');
+      // The raw error is English and technical: a localized message only.
+      if (context.mounted) {
+        _showErrorSnackBar(context,
+            AppLocalizations.of(context).translate('failedToSelectDocuments'));
+      }
       return null;
     }
   }

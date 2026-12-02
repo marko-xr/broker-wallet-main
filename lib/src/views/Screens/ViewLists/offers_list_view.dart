@@ -741,14 +741,14 @@ class _EnhancedOfferTile extends StatelessWidget {
         padding: const EdgeInsetsDirectional.only(
           end: 20,
         ),
-        child: const Column(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.delete_outline, color: Colors.white, size: 28),
-            SizedBox(height: 4),
+            const Icon(Icons.delete_outline, color: Colors.white, size: 28),
+            const SizedBox(height: 4),
             Text(
-              'Delete',
-              style: TextStyle(
+              loc.translate('delete'),
+              style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
                 fontSize: 12,

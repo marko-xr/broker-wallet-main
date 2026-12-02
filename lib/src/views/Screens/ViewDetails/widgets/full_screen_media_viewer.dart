@@ -409,7 +409,10 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer>
           ),
           Center(
               child: Text(
-            '${_currentIndex + 1} of ${_mediaItems.length}',
+            AppLocalizations.of(context)
+                .translate('mediaCounterOf')
+                .replaceAll('{current}', '${_currentIndex + 1}')
+                .replaceAll('{total}', '${_mediaItems.length}'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Colors.white70,
                 ),
@@ -997,15 +1000,16 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer>
   }
 
   String _getMediaTypeLabel(MediaType type) {
+    final loc = AppLocalizations.of(context);
     switch (type) {
       case MediaType.image:
-        return 'Image';
+        return loc.translate('image');
       case MediaType.video:
-        return 'Video';
+        return loc.translate('video');
       case MediaType.document:
-        return 'Document';
+        return loc.translate('document');
       case MediaType.unknown:
-        return 'Unknown';
+        return loc.translate('mediaTypeUnknown');
     }
   }
 }

@@ -642,7 +642,7 @@ class _SquareFootageBoxState extends State<_SquareFootageBox>
             ),
           ),
           Text(
-            'sq ft',
+            AppLocalizations.of(context).translate('squareFootageUnit'),
             style: AppTextStyles.hintText.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

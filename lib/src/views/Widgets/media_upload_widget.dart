@@ -193,7 +193,7 @@ class MediaUploadWidget extends StatelessWidget {
           border: Border.all(color: colors.primary),
         ),
         child: Text(
-          'Replace',
+          localization.translate('planAttachmentReplace'),
           style: TextStyle(
             color: colors.primary,
             fontSize: 12,

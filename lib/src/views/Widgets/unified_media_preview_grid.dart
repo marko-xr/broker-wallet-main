@@ -297,7 +297,7 @@ class UnifiedMediaPreviewGrid extends StatelessWidget {
                   const Icon(Icons.add, color: Colors.white, size: 16),
                   const SizedBox(width: 4),
                   Text(
-                    'Add Media',
+                    localization.translate('addMedia'),
                     style: const TextStyle(color: Colors.white, fontSize: 12),
                   ),
                 ],
@@ -684,7 +684,9 @@ class UnifiedMediaPreviewGrid extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '+$remaining more',
+              localization
+                  .translate('mediaMoreCount')
+                  .replaceAll('{count}', '$remaining'),
               style: TextStyle(
                 color: colors.onSurfaceVariant,
                 fontSize: 12,
@@ -785,7 +787,7 @@ class _HeicAwareImageState extends State<HeicAwareImage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Converting HEIC...',
+                    AppLocalizations.of(context).translate('convertingHeic'),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.primary,
                       fontSize: 11,

@@ -664,7 +664,8 @@ void main() {
     await pumpResponsive(tester, scenario,
         home: AddOwnersView(mode: AddOwnersMode.edit, viewModel: vm));
     expect(vm.ownerMediaItems.length, 5);
-    final more = find.text('+2 more');
+    final more = find.text(AppLocalizations.translateFor('ar', 'mediaMoreCount')!
+        .replaceAll('{count}', '2'));
     await tester.ensureVisible(more);
     await tester.pump();
     expect(more.hitTestable(), findsOneWidget);

@@ -1789,12 +1789,17 @@ class _DownpaymentRow extends StatelessWidget {
             final methodField = _DropdownField(
               label: AppLocalizations.of(context).translate('paymentMethod'),
               value: method,
-              items: const [
-                DropdownMenuItem(value: 'cash', child: Text('Cash')),
-                DropdownMenuItem(value: 'cheque', child: Text('Cheque')),
-                DropdownMenuItem(
-                    value: 'bankTransfer', child: Text('Bank Transfer')),
-                DropdownMenuItem(value: 'other', child: Text('Other')),
+              items: [
+                for (final key in const [
+                  'cash',
+                  'cheque',
+                  'bankTransfer',
+                  'other',
+                ])
+                  DropdownMenuItem(
+                      value: key,
+                      child:
+                          Text(AppLocalizations.of(context).translate(key))),
               ],
               onChanged: (v) => onMethodChanged(v ?? 'cash'),
             );

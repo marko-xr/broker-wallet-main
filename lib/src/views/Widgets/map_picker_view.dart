@@ -272,7 +272,12 @@ class _MapPickerViewState extends State<MapPickerView> {
         FocusScope.of(context).unfocus();
       }
     } catch (e) {
-      _showToast('Location not found: ${e.toString()}', Colors.red);
+      // The raw geocoding error is English and technical; never shown.
+      if (mounted) {
+        _showToast(
+            AppLocalizations.of(context).translate('mapLocationNotFound'),
+            Colors.red);
+      }
     }
   }
 

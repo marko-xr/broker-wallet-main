@@ -45,8 +45,11 @@ class CleanLocationService {
 
       return position;
     } catch (e) {
-      _showLocationErrorSnackBar(
-          context, 'Failed to get location: ${e.toString()}');
+      // The raw error is English and technical: a localized message only.
+      if (context.mounted) {
+        _showLocationErrorSnackBar(context,
+            AppLocalizations.of(context).translate('failedToGetLocation'));
+      }
       return null;
     }
   }
@@ -80,8 +83,11 @@ class CleanLocationService {
 
       return position;
     } catch (e) {
-      _showLocationErrorSnackBar(
-          context, 'Failed to get location: ${e.toString()}');
+      // The raw error is English and technical: a localized message only.
+      if (context.mounted) {
+        _showLocationErrorSnackBar(context,
+            AppLocalizations.of(context).translate('failedToGetLocation'));
+      }
       return null;
     }
   }

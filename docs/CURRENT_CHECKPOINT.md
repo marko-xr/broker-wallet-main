@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-02 (task 02D implemented locally on `feature/auth-account-security`: Delete Account for every sign-in method with server-verified recent reauthentication and Apple token revocation, CODE + LOCAL_TESTED, hosted H1 rollback-only validation PASS and H2 migration `20261202120000` applied and read back, Worker not deployed; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-03 (UI tasks 03A–03C integrated into the 02D branch, next is the T1 retest; task 02D implemented locally on `feature/auth-account-security`: Delete Account for every sign-in method with server-verified recent reauthentication and Apple token revocation, CODE + LOCAL_TESTED, hosted H1 rollback-only validation PASS and H2 migration `20261202120000` applied and read back, Worker not deployed; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -22,7 +22,8 @@ Never promote a status without the evidence named in this page or in a linked do
 
 ## Git map (read 2026-12-02; remote tips read with `git ls-remote`, no fetch)
 
-- **Task 02D, account security and Delete Account for every sign-in method (local, not pushed):**
+- **Task 02D, account security and Delete Account for every sign-in method (origin has the branch at `71124f1`; the
+  UI integration commits after it are local):**
   `feature/auth-account-security`, cut from the development baseline `9307f7b` (origin's integration branch is at
   `b3aa057`, a fast-forward to the 02C closeout with the same tree; see `docs/ACCOUNT_DELETION_02D.md` section 1).
   Server commit (migration `20261202120000`, Worker), app commit and this documentation. Not merged.
@@ -133,6 +134,9 @@ Never promote a status without the evidence named in this page or in a linked do
   `cfdbdfe`. See "Other areas" below.
 - **Task 03C, remaining hardcoded user-facing text localized (committed locally, not pushed):** same branch, on top
   of `47f6485`. See "Other areas" below.
+- **03A–03C are also on `feature/auth-account-security` (2026-12-03, `git cherry-pick -x`, no conflicts, not merged
+  anywhere):** `cfdbdfe` → `1c41b14`, `47f6485` → `96610dd`, `dc80f75` → `5f18c94`, then the test-only fix `ffb4759`.
+  The source branch `feature/ui-ux-improvements` is unchanged (`dc80f75`, also on origin) and was not merged.
 
 ## Feature status
 
@@ -506,7 +510,26 @@ identities (a second Apple ID among them).
 **Acceptance so far (section 8d):** T2 email deletion PASS; T1 Google: closed sheet and wrong account PASS, its own
 account FAIL (a cached sign-in token older than the challenge), fixed in the app (`6174694`, no server change); T1 is
 intact and needs a new staging APK and the owner's go-ahead for the retest.
-**NEXT (earlier plan, still valid for T3–T6):** fresh test identities only (owner decision; plan T1–T6 and baseline T0 in section 8b): the owner creates the
+**UI tasks 03A–03C integrated (2026-12-03):** on this branch by cherry-pick (ids in the Git map above). Each picked
+patch has the same stable patch id as its source; the 32 files only the UI commits touched equal the UI branch and the 46
+files only 02D touched equal `71124f1`, byte for byte; this page and the two ARB files merged without a conflict, and
+each ARB file equals the expected three-way result (28 keys added in each language, `google` reworded, no new
+duplicate). No migration, Worker, native, pubspec or generated file changed. The app loads the ARB files at run time
+(no `l10n.yaml`, nothing to generate). LOCAL_TESTED (agent-run): `flutter analyze` on 38 changed and 02D files, no error
+or warning (15 older deprecation infos, none on a line these commits added); 34 focused suites, 1062 tests pass (Google
+sign-in and reauthentication 38, account deletion 106, staging gate 8, Apple, phone, web Google and email verification,
+the 03A tests, and the screens 03C localized). This is the first test run of 03B, 03C and the final 03A revision: the
+five "realistic" 03A tests could not pass as committed (real file I/O in the fake-async zone, and rows saved under
+another account); `ffb4759` corrects the tests only. The three UI tasks are not device-verified on this branch.
+**Samsung state (read only, 2026-12-03 00:08 +04):** the installed app is NOT the staging APK. It is a debug build of
+the UI branch (sha256 `24a7ff3c…`, identical to the APK then in `build/`; no 02D code, production Worker), first
+installed 2026-12-02 22:17 (so the staging APK had been removed) and updated 23:40, same debug certificate `6dcf852d…`.
+An existing email account (`…d8a82d`) signed in at 19:59:40Z. T1 is intact (7 media rows, all in the staging bucket, 2
+offers, no deletion job).
+**NEXT:** the T1 Google-only deletion retest, not a new audit. The owner builds the staging APK from this branch's HEAD
+(section 8b script, hidden gate key), signs the current account out on the Samsung (with no pending upload), approves
+the in-place install and then T1's deletion; steps in `docs/ACCOUNT_DELETION_02D.md` section 8d.
+**Later (plan for T3–T6):** fresh test identities only (owner decision; plan T1–T6 and baseline T0 in section 8b): the owner creates the
 new Google account and Apple ID, gives the second UAE WhatsApp number for the allowlist (approval), types the gate key
 for the staging APK build, signs out of the current app on the Samsung before installing it, and pushes the branch for
 the Mac's fresh clone; then account creation, setup read-back, deletion of the exact designated id tails, and H5 with

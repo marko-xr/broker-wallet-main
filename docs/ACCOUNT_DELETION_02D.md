@@ -617,6 +617,11 @@ security incident. Follow-ups: stop the stale Apple authorization on the iPhone;
 - Retest (needs the owner's explicit go-ahead, because a passing proof deletes T1 at once): new staging APK; sign out,
   sign in with Google as T1, and in the same app run open Delete Account: close the sheet, try another account, then
   T1's own account; then the read-back and the delayed finalizer check as for T2.
+- Retest build (2026-12-03): use this branch after the 03A–03C integration (`docs/CURRENT_CHECKPOINT.md`), never the APK
+  now on the Samsung: that one is a UI-branch debug build without 02D code and on the production Worker. Before the
+  in-place install the owner signs its account out, because the staging build keeps the app data and would send that
+  account's media requests to the staging Worker. More than a minute must pass between the Google sign-in and the
+  deletion, as in the failed run; the closed sheet and the wrong account already passed and need no repeat.
 
 ## 8c. Production handoff (prepared; NOT deployed)
 

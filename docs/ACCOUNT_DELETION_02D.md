@@ -259,6 +259,64 @@ tokens, Apple's live token and revoke endpoints, any device behaviour.
    - **Owner actions left for H3:** (1) create the Apple key (portal steps in the task report), store the `.p8`
      outside the repository; (2) `node staging-bootstrap/check_apple_key.mjs --key <path> --live`; (3) `wrangler login`;
      (4) with approval, the staging secrets through the script.
+
+   **H3 validation (2026-12-02; local and read-only; nothing uploaded or deployed):**
+   - **Apple key (owner-created):** name "Broker Wallet", Key ID `AL36ARTQ52`, team `XCQ42DUUP5`, Sign in with Apple
+     only (no APNs), primary App ID `XCQ42DUUP5.com.nmodigital.brokerwallet`. The `.p8` (257 bytes) is outside the
+     repository, in the owner's Downloads documents folder; it was never printed, copied or committed. The IDs match the
+     implementation (`wrangler.toml` team and client; Key ID format; bundle ID in the three app build configurations;
+     the Sign in with Apple entitlement).
+   - `check_apple_key.mjs` offline: 9/9 PASS (PKCS#8, ECDSA P-256, file name = Key ID, Worker
+     `appleRevocationConfigured()` true, Worker `appleClientSecret()` signs an ES256 client secret with `kid`
+     `AL36ARTQ52`, `iss` `XCQ42DUUP5`, `sub` `com.nmodigital.brokerwallet`, `aud` `https://appleid.apple.com`, 300 s,
+     signature verified with the key's public half). `--live`: PASS, Apple's `/auth/token` answered `invalid_grant` for
+     the made-up code, i.e. Apple accepted the team, key, Key ID and client ID. The checker never calls `/auth/revoke`
+     (no reference to it) and uses a made-up code, so nothing was issued or revoked and no user was involved; neither
+     the key nor the client secret was printed.
+   - **Google (owner-confirmed):** project "Broker Wallet" (`285578142613`), Web client "Broker Wallet - Supabase" =
+     `285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com`; iOS client from
+     `ios/Flutter/GoogleSignIn.xcconfig`. Read-only check against the providers' published documents: Google issuer,
+     `jwks_uri` and RS256; Apple issuer, `jwks_uri`, `token_endpoint`, `revocation_endpoint`, `client_secret_post`
+     and RS256 all equal the Worker's constants; every published key (Google 2/2, Apple 3/3) imports with the Worker's
+     WebCrypto parameters; `GOOGLE_CLIENT_IDS` (production and staging) = Web + iOS exactly. **No Google client
+     secret is needed:** the Worker verifies an ID token's RS256 signature against Google's public keys plus issuer,
+     audience, times and subject; a client secret is only used to exchange an OAuth code, which the Worker never does
+     (the web OAuth flow's exchange is Supabase's, with the secret already stored there, untouched). No module names a
+     Google client secret.
+   - **Cloudflare staging, from the committed configuration and code** (live read pending, see below): a separate
+     Worker `r2-profile-upload-staging` (`--env staging`, workers.dev only, no route, `*/5` cron), its own R2 bucket
+     `broker-wallet-media-staging` and `R2_BUCKET_NAME`, so its deletion jobs are a separate namespace (every job
+     query filters `bucket=eq.<R2_BUCKET_NAME>`), its own revocable Supabase secret key and the `STAGING_TEST_KEY` gate,
+     which `worker.js` checks before any route, `/account/delete` included. It uses the SAME `SUPABASE_URL`
+     (`rbvcnvqpdqrhywcgxkne`): not isolated for accounts and data (above).
+   - **Live Cloudflare read: not done.** wrangler's saved login had expired; two owner-browser logins were attempted
+     (`wrangler login`: Cloudflare answered `request_forbidden`, "No CSRF value available in the session cookie";
+     `wrangler login --browser=false`: timed out waiting for approval). No `--temporary` account was used. The staging
+     Worker's live version, bindings and secret names stay unverified until the owner completes a login.
+   - The upload script now pins `wrangler@4.151.3` (the copy used for earlier deployments) instead of whatever `npx`
+     would fetch.
+
+   **H3b — staging Apple secrets (PREPARED; needs the owner's separate approval: it deploys a staging version):**
+   1. Owner: sign in to `dash.cloudflare.com` in the default browser, then `npx --yes wrangler@4.151.3 login` and
+      approve. Read-only before anything changes: `wrangler deployments status --env staging` (record the version ID
+      for rollback), `wrangler secret list --env staging` (names only; `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY` must not
+      exist yet), `wrangler versions view <id> --env staging --json` (bindings: bucket `broker-wallet-media-staging`,
+      `R2_BUCKET_NAME`, `SUPABASE_URL`, the `STAGING_TEST_KEY` secret name).
+   2. From `cloudflare/workers/r2-profile-upload`:
+      `pwsh -File staging-bootstrap/set_apple_revocation_secrets.ps1 -KeyPath "<path>\AuthKey_AL36ARTQ52.p8"`
+      (staging is the default; it re-runs the offline key check, then `secret put APPLE_KEY_ID` and
+      `secret put APPLE_PRIVATE_KEY` from the file to stdin, then lists secret names).
+   3. **Effects:** each `secret put` creates and immediately deploys a new version of the staging Worker with its
+      CURRENT code (two versions). That code predates 02D and does not read the Apple secrets, so staging behaviour is
+      unchanged until H4 deploys the 02D code. Production, the shared Supabase project, R2 data and users are not
+      touched.
+   4. **Verify:** the secret list shows both names; `deployments status --env staging` shows the new version.
+   5. **Rollback:** `wrangler secret delete APPLE_PRIVATE_KEY --env staging` and `... APPLE_KEY_ID ...` (each deploys
+      another version), or `wrangler rollback <recorded version ID> --env staging`. If the key may have leaked: revoke
+      it in the Apple Developer portal (Keys) and create a new one; the Worker then refuses Apple deletions
+      (`revocation_unavailable`) until the new key is set.
+   6. Production gets the same two secrets only at H5, with its own approval (`-Environment production
+      -ConfirmProduction`).
 4. **H4** Deploy the staging Worker (`--env staging`); exercise only with explicitly designated disposable test
    identities created for this purpose — never an existing account, never the screenshot demo accounts.
 5. **H5** Deploy the production Worker (migration first, always).

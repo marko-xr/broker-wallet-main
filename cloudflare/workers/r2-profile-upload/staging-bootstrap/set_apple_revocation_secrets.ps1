@@ -45,18 +45,18 @@ if ($Environment -eq 'production') {
   $worker = 'r2-profile-upload-staging'
 }
 
-Write-Host "1/4 Checking the key offline (prints PASS / FAIL only)..."
+Write-Host "1/4 Checking the key offline (prints PASS / FAIL only; wrangler pinned to 4.151.3, the version of the earlier deployments)..."
 node staging-bootstrap/check_apple_key.mjs --key $keyFile
 if ($LASTEXITCODE -ne 0) { throw 'the key check failed: nothing was uploaded' }
 
 Write-Host "2/4 Setting APPLE_KEY_ID ($keyId, public) on $worker..."
-$keyId | npx wrangler secret put APPLE_KEY_ID @envArgs
+$keyId | npx --yes wrangler@4.151.3 secret put APPLE_KEY_ID @envArgs
 if ($LASTEXITCODE -ne 0) { throw 'APPLE_KEY_ID was not set' }
 
 Write-Host "3/4 Setting APPLE_PRIVATE_KEY on $worker (from the file, not shown)..."
-Get-Content -LiteralPath $keyFile -Raw | npx wrangler secret put APPLE_PRIVATE_KEY @envArgs
+Get-Content -LiteralPath $keyFile -Raw | npx --yes wrangler@4.151.3 secret put APPLE_PRIVATE_KEY @envArgs
 if ($LASTEXITCODE -ne 0) { throw 'APPLE_PRIVATE_KEY was not set' }
 
 Write-Host "4/4 Secret NAMES now on ${worker}:"
-npx wrangler secret list @envArgs --format json | ConvertFrom-Json | ForEach-Object { "  " + $_.name }
+npx --yes wrangler@4.151.3 secret list @envArgs --format json | ConvertFrom-Json | ForEach-Object { "  " + $_.name }
 Write-Host 'Done. Expected among them: APPLE_KEY_ID, APPLE_PRIVATE_KEY. Keep the .p8 outside the repository (password manager or the encrypted drive).'

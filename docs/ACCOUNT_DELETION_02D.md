@@ -289,19 +289,44 @@ tokens, Apple's live token and revoke endpoints, any device behaviour.
      query filters `bucket=eq.<R2_BUCKET_NAME>`), its own revocable Supabase secret key and the `STAGING_TEST_KEY` gate,
      which `worker.js` checks before any route, `/account/delete` included. It uses the SAME `SUPABASE_URL`
      (`rbvcnvqpdqrhywcgxkne`): not isolated for accounts and data (above).
-   - **Live Cloudflare read: not done.** wrangler's saved login had expired; two owner-browser logins were attempted
-     (`wrangler login`: Cloudflare answered `request_forbidden`, "No CSRF value available in the session cookie";
-     `wrangler login --browser=false`: timed out waiting for approval). No `--temporary` account was used. The staging
-     Worker's live version, bindings and secret names stay unverified until the owner completes a login.
+   - **Live Cloudflare read: not done at first.** wrangler's saved login had expired; two owner-browser logins were
+     attempted (`wrangler login` opened the default browser, Edge, with no Cloudflare session: `request_forbidden`,
+     "No CSRF value available in the session cookie"; `wrangler login --browser=false`: timed out). No `--temporary`
+     account was used. Completed later the same day (next item).
+   - **Live staging read (2026-12-02, read-only, wrangler 4.151.3):** `wrangler login --browser=false`, the link opened
+     in the owner's Chrome (signed in to Cloudflare), owner clicked Allow; the CLI printed "Successfully logged in" and a
+     separate `wrangler whoami` confirmed account **Nmo Digital `cb2f5eeef339651f8c7d94dd04866726`** (the account of
+     the committed `R2_S3_ENDPOINT`). Then, printing names, ids, dates and non-sensitive values only:
+     - `r2-profile-upload-staging`: one deployment, 100 % version `d5102f8c-a358-446f-b878-7153b762c238` (#31, created
+       2026-10-20T16:50Z, script etag `fe4284fd…`, handlers `fetch,scheduled`, compatibility `2024-11-01` +
+       `nodejs_compat`): code that predates task 02D.
+     - Bindings vs `wrangler.toml [env.staging]`: `MEDIA_BUCKET` → `broker-wallet-media-staging`; every plain var
+       live EQUAL to the committed value (`SUPABASE_URL` `https://rbvcnvqpdqrhywcgxkne.supabase.co`,
+       `R2_BUCKET_NAME` `broker-wallet-media-staging`, `ALLOWED_ORIGIN`, the publishable key, the R2 endpoint, the sweep
+       modes off, `TOOLKIT_DOCUMENTS_ENABLED` true); the only differences are `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS`
+       and `APPLE_TEAM_ID`, committed for 02D and not live yet (they arrive with the H4 deploy, not with secrets).
+     - Secret names: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `STAGING_TEST_KEY`, `SUPABASE_SECRET_KEY` = exactly
+       the four `[env.staging.secrets] required`; `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` do not exist (no collision).
+     - R2: buckets `broker-wallet-media` and `broker-wallet-media-staging`; the staging bucket has r2.dev public access
+       disabled and no custom domain.
+     - Gate and routes (credential-free probes): the staging workers.dev address
+       `https://r2-profile-upload-staging.mohammed-developer-code.workers.dev` answers 403 `{"error":"Forbidden"}` to
+       `GET /`, `POST /account/delete`, `POST /account/delete/challenge` and to a wrong gate key; the production
+       Worker has no workers.dev address (404); `https://media-api.brokerwallet.ae` answers as production (401
+       `session_expired` / missing Authorization), not with the staging gate's 403, so staging does not serve the
+       production hostname. `wrangler.toml` declares no route for staging; the dashboard's route list was not read (the
+       CLI cannot list it) and is not touched by H3b.
+     - Isolation: separate Worker, version history, bucket, job namespace (`R2_BUCKET_NAME`), Supabase secret key and
+       gate; the SAME Supabase project as production.
+     - **No mismatch makes H3b unsafe.** The CLI stays signed in on this machine with the owner's account (standard
+       wrangler OAuth scopes, including Workers write); `wrangler logout` after the rollout if wanted.
    - The upload script now pins `wrangler@4.151.3` (the copy used for earlier deployments) instead of whatever `npx`
      would fetch.
 
    **H3b — staging Apple secrets (PREPARED; needs the owner's separate approval: it deploys a staging version):**
-   1. Owner: sign in to `dash.cloudflare.com` in the default browser, then `npx --yes wrangler@4.151.3 login` and
-      approve. Read-only before anything changes: `wrangler deployments status --env staging` (record the version ID
-      for rollback), `wrangler secret list --env staging` (names only; `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY` must not
-      exist yet), `wrangler versions view <id> --env staging --json` (bindings: bucket `broker-wallet-media-staging`,
-      `R2_BUCKET_NAME`, `SUPABASE_URL`, the `STAGING_TEST_KEY` secret name).
+   1. Done 2026-12-02 (read-only, above): CLI signed in; rollback target = the live staging version
+      `d5102f8c-a358-446f-b878-7153b762c238`; the Apple secret names do not exist yet; bindings as committed. Right
+      before the upload, re-read `deployments status` and `secret list` (names) to confirm nothing changed.
    2. From `cloudflare/workers/r2-profile-upload`:
       `pwsh -File staging-bootstrap/set_apple_revocation_secrets.ps1 -KeyPath "<path>\AuthKey_AL36ARTQ52.p8"`
       (staging is the default; it re-runs the offline key check, then `secret put APPLE_KEY_ID` and

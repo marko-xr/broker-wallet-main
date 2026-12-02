@@ -397,8 +397,8 @@ H3 is validated locally (2026-12-02): the owner's new Sign in with Apple key `AL
 and Apple accepted it (`invalid_grant` for a made-up code; nothing issued or revoked); the existing Google Web and iOS
 clients are the configured audiences and match the providers' published documents; no Google client secret is needed.
 Staging is a separate Worker, bucket, job namespace and gate but shares the production Supabase project. The live
-Cloudflare read is pending: wrangler's login expired and two browser logins did not complete.
-**NEXT:** the owner completes `wrangler login`; then, with approval, H3b (the two staging Apple secrets, which deploy a
-staging version of the current code; procedure and rollback in `docs/ACCOUNT_DELETION_02D.md`); then H4–H6, each with
-its own approval. The Google-only and Apple-only deletion release blockers close only after device verification with
+staging read (Cloudflare account Nmo Digital, read-only) matches `wrangler.toml`: version `d5102f8c` (pre-02D code),
+the four required secrets, no Apple secret yet, the private staging bucket, the gate answering 403. H3 is complete.
+**NEXT:** with the owner's approval, H3b (the two staging Apple secrets, which deploy a staging version of the current
+code; procedure and rollback in `docs/ACCOUNT_DELETION_02D.md`); then H4–H6, each with its own approval. The Google-only and Apple-only deletion release blockers close only after device verification with
 designated disposable identities.

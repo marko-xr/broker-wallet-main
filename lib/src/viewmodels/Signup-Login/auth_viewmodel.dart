@@ -803,6 +803,14 @@ class AuthViewModel extends ChangeNotifier implements AccountDeletionSession {
     return (repository as SignInPhoneSource).currentSignInPhoneE164;
   }
 
+  /// The sign-in identities of the live session's account (`email`, `phone`,
+  /// `google`, `apple`), or empty for backends that cannot tell.
+  Set<String> get signInProviders {
+    final repository = _authRepository;
+    if (repository is! SignInProvidersSource) return const <String>{};
+    return (repository as SignInProvidersSource).currentSignInProviders;
+  }
+
   /// Changing a phone account's sign-in number, where the backend supports it.
   PhoneNumberChangeCapability? get phoneNumberChange {
     final repository = _authRepository;

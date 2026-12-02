@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
 import 'package:broker_wallet/src/services/account_deletion_service.dart';
+import 'package:broker_wallet/src/services/apple_id_token_source.dart';
+import 'package:broker_wallet/src/services/google_id_token_source.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/delete_account_viewmodel.dart';
 import 'package:broker_wallet/src/views/Widgets/password_form_field.dart';
@@ -19,6 +21,8 @@ import 'otp_code_field.dart';
 Future<void> showDeleteAccountFlow(
   BuildContext context, {
   AccountDeletionGateway? gateway,
+  GoogleIdTokenSource? googleTokens,
+  AppleReauthenticationSource? appleReauthentication,
 }) async {
   final authViewModel = context.read<AuthViewModel>();
   final localization = AppLocalizations.of(context);
@@ -26,13 +30,20 @@ Future<void> showDeleteAccountFlow(
   final unconfirmedMessage =
       localization.translate('deleteAccountUnconfirmedToast');
   // A phone account confirms with a code sent to its own sign-in number; a
-  // phone account that also has an email may use its password instead.
+  // phone account that also has an email may use its password instead. A
+  // Google account without a password confirms with Google, and any account
+  // with an Apple identity with Apple (task 02D).
   final signInPhone = authViewModel.signInPhoneE164;
+  final providers = authViewModel.signInProviders;
+  final hasEmail = (authViewModel.currentUser?.email ?? '').trim().isNotEmpty;
   final viewModel = DeleteAccountViewModel(
     gateway: gateway ?? WorkerAccountDeletionGateway(),
     session: authViewModel,
     signInPhoneE164: signInPhone,
-    canUsePassword: (authViewModel.currentUser?.email ?? '').trim().isNotEmpty,
+    canUsePassword: hasEmail && (providers.isEmpty || providers.contains('email')),
+    signInProviders: providers,
+    googleTokens: googleTokens ?? PluginGoogleIdTokenSource(),
+    appleReauthentication: appleReauthentication ?? PluginAppleIdTokenSource(),
   );
 
   try {
@@ -126,6 +137,8 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
                       const SizedBox(height: 18),
                       if (vm.step == DeleteAccountStep.review)
                         _ReviewStep(viewModel: vm)
+                      else if (vm.isProviderProof)
+                        _providerConfirmStep(context, vm)
                       else if (vm.proof == DeleteAccountProof.phoneCode)
                         _codeConfirmStep(context, vm)
                       else
@@ -428,6 +441,134 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
         ),
       ],
     );
+  }
+
+  /// The confirm step for a Google or Apple account: signing in again with
+  /// the provider replaces the password. Same acknowledgement, same buttons.
+  Widget _providerConfirmStep(BuildContext context, DeleteAccountViewModel vm) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final texts = theme.textTheme;
+    final loc = AppLocalizations.of(context);
+    final apple = vm.proof == DeleteAccountProof.apple;
+    final busy = vm.isDeleting || vm.isSendingCode;
+    final available = vm.providerProofAvailableHere;
+    final canSubmit = !busy && vm.acknowledged && available;
+    // Shown when this device cannot show the provider's sheet, unless a
+    // request already explained something more specific.
+    final errorKey = vm.errorKey ??
+        (available
+            ? null
+            : apple
+                ? 'deleteAccountErrorAppleRequired'
+                : 'deleteAccountErrorProviderUnavailableHere');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          loc.translate('deleteAccountConfirmTitle'),
+          style: texts.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          loc.translate(apple
+              ? 'deleteAccountAppleDescription'
+              : 'deleteAccountGoogleDescription'),
+          style: texts.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+        ),
+        if (widget.email.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          ForceDirectionality(
+            direction: TextDirection.ltr,
+            child: Text(
+              widget.email,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: Directionality.of(context) == TextDirection.rtl
+                  ? TextAlign.right
+                  : TextAlign.left,
+              style: texts.bodySmall?.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        CheckboxListTile(
+          value: vm.acknowledged,
+          onChanged: busy ? null : (value) => vm.setAcknowledged(value!),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          activeColor: colors.error,
+          title: Text(
+            loc.translate('deleteAccountAcknowledge'),
+            style: texts.bodySmall?.copyWith(color: colors.onSurface),
+          ),
+        ),
+        if (errorKey != null) ...[
+          const SizedBox(height: 4),
+          PasswordErrorLine(messageKey: errorKey),
+        ],
+        if (vm.isDeleting) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              SizedBox.square(
+                dimension: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: colors.error,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  loc.translate('deleteAccountDeleting'),
+                  style: texts.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 18),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: colors.error,
+            foregroundColor: colors.onError,
+          ),
+          onPressed: canSubmit ? _submitProvider : null,
+          child: busy
+              ? SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: colors.onError,
+                  ),
+                )
+              : Text(loc.translate(apple
+                  ? 'deleteAccountConfirmWithApple'
+                  : 'deleteAccountConfirmWithGoogle')),
+        ),
+        const SizedBox(height: 4),
+        TextButton(
+          onPressed: busy ? null : vm.backToReview,
+          child: Text(loc.translate('deleteAccountBack')),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _submitProvider() async {
+    FocusScope.of(context).unfocus();
+    final deleted = await widget.viewModel.submitProvider();
+    if (!mounted) return;
+    if (deleted) Navigator.of(context).pop(true);
   }
 
   Future<void> _requestCode() async {

@@ -82,6 +82,17 @@ abstract class SignInPhoneSource {
   String? get currentSignInPhoneE164;
 }
 
+/// The sign-in identities of the live session's account, as Supabase Auth
+/// reported them (`email`, `phone`, `google`, `apple`).
+///
+/// Display and flow selection only: Delete Account uses it to offer the proof
+/// the account can give (an account with an Apple identity must confirm with
+/// Apple). The server reads the identities again and decides on every request.
+abstract class SignInProvidersSource {
+  /// Empty when there is no session.
+  Set<String> get currentSignInProviders;
+}
+
 /// Changes the sign-in number of a phone account (Model X, Worker routes).
 ///
 /// Possession of the CURRENT number is proven with a code Supabase sends to

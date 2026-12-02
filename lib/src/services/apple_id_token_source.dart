@@ -116,6 +116,42 @@ class AppleSignInNonce {
   String toString() => 'AppleSignInNonce(redacted)';
 }
 
+/// What Apple returned when the user confirmed their Apple ID for a
+/// destructive operation. Sent once to the Broker Wallet server, never stored
+/// or logged.
+class AppleReauthentication {
+  const AppleReauthentication({
+    required this.idToken,
+    required this.authorizationCode,
+  });
+
+  /// Carries the SHA-256 of the server's nonce in its `nonce` claim.
+  final String idToken;
+
+  /// Apple's one-time code (valid for minutes). The server exchanges it to
+  /// revoke the app's Apple tokens before the account is deleted.
+  final String authorizationCode;
+
+  @override
+  String toString() => 'AppleReauthentication(redacted)';
+}
+
+/// Confirms the signed-in account's Apple ID again, for one operation the
+/// SERVER issued a nonce for (Delete Account, task 02D).
+///
+/// Unlike [AppleIdTokenSource.obtain], the nonce is not made here: the server
+/// binds it to the account, the app session and the operation, and accepts
+/// the token only when it carries that nonce's hash. No scope is requested:
+/// nothing about the user is read.
+abstract class AppleReauthenticationSource {
+  /// Whether Sign in with Apple can start on this build and platform.
+  bool get isConfigured;
+
+  /// Shows Apple's sheet with the SHA-256 of [serverNonce]. Returns null when
+  /// the user closes it. Throws [AppleTokenException].
+  Future<AppleReauthentication?> reauthenticate(String serverNonce);
+}
+
 /// One Sign in with Apple request: the scopes and the hashed nonce.
 typedef AppleIdCredentialRequest = Future<AuthorizationCredentialAppleID>
     Function({
@@ -137,7 +173,8 @@ typedef AppleIdCredentialRequest = Future<AuthorizationCredentialAppleID>
 /// ([AppleSignInNonce]) and returns a token only when it carries that nonce's
 /// hash. The plugin keeps no signed-in state of its own: Supabase holds the
 /// session, so there is nothing to clear afterwards.
-class PluginAppleIdTokenSource implements AppleIdTokenSource {
+class PluginAppleIdTokenSource
+    implements AppleIdTokenSource, AppleReauthenticationSource {
   PluginAppleIdTokenSource({
     bool? iosEnabled,
     TargetPlatform? platform,
@@ -208,6 +245,44 @@ class PluginAppleIdTokenSource implements AppleIdTokenSource {
       givenName: credential.givenName,
       familyName: credential.familyName,
     );
+  }
+
+  @override
+  Future<AppleReauthentication?> reauthenticate(String serverNonce) async {
+    if (!isConfigured) {
+      throw const AppleTokenException(AppleTokenFailure.notConfigured);
+    }
+    if (serverNonce.isEmpty) {
+      throw const AppleTokenException(AppleTokenFailure.failed);
+    }
+    final hashed = AppleSignInNonce.hash(serverNonce);
+    final AuthorizationCredentialAppleID credential;
+    try {
+      credential = await _requestCredential(scopes: const [], nonce: hashed);
+    } on SignInWithAppleAuthorizationException catch (error) {
+      if (error.code == AuthorizationErrorCode.canceled) return null;
+      if (kDebugMode) {
+        // The code only: never a token, an account or Apple's message.
+        debugPrint('[apple-reauth] ${error.code.name} -> failed');
+      }
+      throw const AppleTokenException(AppleTokenFailure.failed);
+    } on SignInWithAppleNotSupportedException {
+      throw const AppleTokenException(AppleTokenFailure.notConfigured);
+    } catch (_) {
+      if (kDebugMode) debugPrint('[apple-reauth] request -> failed');
+      throw const AppleTokenException(AppleTokenFailure.failed);
+    }
+
+    final idToken = credential.identityToken;
+    final code = credential.authorizationCode;
+    if (idToken == null ||
+        idToken.isEmpty ||
+        code.isEmpty ||
+        nonceClaimOf(idToken) != hashed) {
+      if (kDebugMode) debugPrint('[apple-reauth] token rejected -> failed');
+      throw const AppleTokenException(AppleTokenFailure.failed);
+    }
+    return AppleReauthentication(idToken: idToken, authorizationCode: code);
   }
 
   /// The `nonce` claim of an ID token, read without verifying the token

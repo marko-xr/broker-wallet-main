@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import 'package:broker_wallet/src/services/account_deletion_service.dart';
 import 'package:broker_wallet/src/services/account_deletion_state_store.dart';
+import 'package:broker_wallet/src/services/apple_id_token_source.dart';
+import 'package:broker_wallet/src/services/google_id_token_source.dart';
 import 'package:broker_wallet/src/services/offline_pass_lifecycle.dart';
 
 /// The pending-deletion marker, behind a seam so tests can observe it.
@@ -47,6 +49,29 @@ enum DeleteAccountProof {
   /// A code Supabase sends to the account's own sign-in number (phone
   /// accounts, Model X). The number comes from the session, never from here.
   phoneCode,
+
+  /// Signing in again with the account's own Google account (Google accounts
+  /// without a password).
+  google,
+
+  /// Signing in again with the account's own Apple ID. Required for every
+  /// account with an Apple identity: Apple's one-time code lets the server
+  /// revoke the app's Apple tokens before the account is deleted.
+  apple,
+}
+
+/// The proof an account gives by default, from its sign-in identities.
+DeleteAccountProof initialDeleteAccountProof({
+  required String? signInPhoneE164,
+  required Set<String> signInProviders,
+}) {
+  if (signInProviders.contains('apple')) return DeleteAccountProof.apple;
+  if (signInPhoneE164 != null) return DeleteAccountProof.phoneCode;
+  if (!signInProviders.contains('email') &&
+      signInProviders.contains('google')) {
+    return DeleteAccountProof.google;
+  }
+  return DeleteAccountProof.password;
 }
 
 /// Runs permanent deletion of the signed-in account.
@@ -67,15 +92,22 @@ class DeleteAccountViewModel extends ChangeNotifier {
     AccountDeletionMarkers markers = const AccountDeletionMarkers(),
     String? signInPhoneE164,
     bool canUsePassword = true,
+    Set<String> signInProviders = const <String>{},
+    GoogleIdTokenSource? googleTokens,
+    AppleReauthenticationSource? appleReauthentication,
   })  : _gateway = gateway,
         _session = session,
         _markers = markers,
         _ownerUid = session.currentUserId,
         _signInPhone = signInPhoneE164,
         _canUsePassword = canUsePassword,
-        _proof = signInPhoneE164 != null
-            ? DeleteAccountProof.phoneCode
-            : DeleteAccountProof.password;
+        _requiresApple = signInProviders.contains('apple'),
+        _googleTokens = googleTokens,
+        _appleReauthentication = appleReauthentication,
+        _proof = initialDeleteAccountProof(
+          signInPhoneE164: signInPhoneE164,
+          signInProviders: signInProviders,
+        );
 
   final AccountDeletionGateway _gateway;
   final AccountDeletionSession _session;
@@ -87,6 +119,11 @@ class DeleteAccountViewModel extends ChangeNotifier {
   /// The account's sign-in number when it signs in by phone, else null.
   final String? _signInPhone;
   final bool _canUsePassword;
+
+  /// The account has an Apple identity: only the Apple proof is accepted.
+  final bool _requiresApple;
+  final GoogleIdTokenSource? _googleTokens;
+  final AppleReauthenticationSource? _appleReauthentication;
   DeleteAccountProof _proof;
   bool _codeSent = false;
   bool _sendingCode = false;
@@ -103,7 +140,22 @@ class DeleteAccountViewModel extends ChangeNotifier {
   String? get signInPhoneE164 => _signInPhone;
 
   /// A phone account that also has an email may use its password instead.
-  bool get canSwitchProof => _signInPhone != null && _canUsePassword;
+  bool get canSwitchProof =>
+      _signInPhone != null && _canUsePassword && !_requiresApple;
+
+  /// The proof is a provider sheet (Google or Apple).
+  bool get isProviderProof =>
+      _proof == DeleteAccountProof.google || _proof == DeleteAccountProof.apple;
+
+  /// Whether this build and platform can show the provider's sheet. When it
+  /// cannot (an Apple account on Android or the web, Google on the web), the
+  /// account must be deleted from a device that can; nothing is sent.
+  bool get providerProofAvailableHere => switch (_proof) {
+        DeleteAccountProof.google => _googleTokens?.isConfigured ?? false,
+        DeleteAccountProof.apple =>
+          _appleReauthentication?.isConfigured ?? false,
+        _ => false,
+      };
   bool get codeSent => _codeSent;
   bool get isSendingCode => _sendingCode;
   bool get acknowledged => _acknowledged;
@@ -154,7 +206,10 @@ class DeleteAccountViewModel extends ChangeNotifier {
   /// Switches between the code and the password (phone accounts with an
   /// email only). Never while a request runs.
   void useProof(DeleteAccountProof proof) {
-    if (proof == _proof || isDeleting || _sendingCode) return;
+    if (proof == _proof || isDeleting || _sendingCode || _requiresApple) return;
+    if (proof == DeleteAccountProof.google || proof == DeleteAccountProof.apple) {
+      return;
+    }
     if (proof == DeleteAccountProof.password && !canSwitchProof) return;
     if (proof == DeleteAccountProof.phoneCode && _signInPhone == null) return;
     _proof = proof;
@@ -246,6 +301,91 @@ class DeleteAccountViewModel extends ChangeNotifier {
       ownerUid,
       () => (gateway as PhoneAccountDeletionGateway)
           .deleteAccountWithCode(expectedUid: ownerUid, code: code),
+    );
+  }
+
+  /// Google / Apple accounts: asks the server for a challenge, shows the
+  /// provider's own sheet, and deletes the account with what it returns.
+  /// Same guarantees as [submit]. Closing the provider's sheet sends nothing
+  /// and returns false with no error.
+  Future<bool> submitProvider() {
+    if (isDeleting || _sendingCode) return Future.value(false);
+    return _submission = _submitProvider();
+  }
+
+  Future<bool> _submitProvider() async {
+    if (_step != DeleteAccountStep.confirm || !isProviderProof) return false;
+    if (!_acknowledged) {
+      _fail('deleteAccountErrorAcknowledge');
+      return false;
+    }
+    final gateway = _gateway;
+    if (gateway is! ProviderAccountDeletionGateway) {
+      _fail(deleteAccountErrorKey(AccountDeletionFailureCode.unavailable));
+      return false;
+    }
+    if (!providerProofAvailableHere) {
+      _fail(_proof == DeleteAccountProof.apple
+          ? 'deleteAccountErrorAppleRequired'
+          : 'deleteAccountErrorProviderUnavailableHere');
+      return false;
+    }
+    final ownerUid = _refuseLocally();
+    if (ownerUid == null) return false;
+    final providerGateway = gateway as ProviderAccountDeletionGateway;
+    final provider = _proof == DeleteAccountProof.apple
+        ? AccountDeletionProvider.apple
+        : AccountDeletionProvider.google;
+
+    // Preparing: the challenge, then the provider's sheet. The flow can not
+    // be dismissed meanwhile, and nothing is deleted until the server has
+    // checked what the provider returned.
+    _sendingCode = true;
+    _errorKey = null;
+    _notify();
+    String? idToken;
+    String? authorizationCode;
+    try {
+      final challenge = await providerGateway.requestProviderChallenge(
+        expectedUid: ownerUid,
+        provider: provider,
+      );
+      if (provider == AccountDeletionProvider.apple) {
+        final nonce = challenge.appleNonce;
+        if (nonce == null) {
+          throw const AccountDeletionFailure(AccountDeletionFailureCode.unknown);
+        }
+        final apple = await _appleReauthentication!.reauthenticate(nonce);
+        idToken = apple?.idToken;
+        authorizationCode = apple?.authorizationCode;
+      } else {
+        idToken = (await _googleTokens!.obtain())?.idToken;
+      }
+    } on AccountDeletionFailure catch (error) {
+      _errorKey = deleteAccountErrorKey(error.code, proof: _proof);
+    } on AppleTokenException {
+      _errorKey = 'deleteAccountErrorProvider';
+    } on GoogleTokenException {
+      _errorKey = 'deleteAccountErrorProvider';
+    } catch (_) {
+      _errorKey = deleteAccountErrorKey(AccountDeletionFailureCode.unknown);
+    }
+    _sendingCode = false;
+    if (idToken == null) {
+      // Refused, failed, or the user closed the provider's sheet.
+      _notify();
+      return false;
+    }
+    final token = idToken;
+    final code = authorizationCode;
+    return _run(
+      ownerUid,
+      () => providerGateway.deleteAccountWithProvider(
+        expectedUid: ownerUid,
+        provider: provider,
+        idToken: token,
+        authorizationCode: code,
+      ),
     );
   }
 
@@ -403,13 +543,24 @@ String deleteAccountErrorKey(
   AccountDeletionFailureCode code, {
   DeleteAccountProof proof = DeleteAccountProof.password,
 }) {
+  final providerProof =
+      proof == DeleteAccountProof.google || proof == DeleteAccountProof.apple;
   switch (code) {
     case AccountDeletionFailureCode.reauthenticationFailed:
+      if (providerProof) return 'deleteAccountErrorProvider';
       return proof == DeleteAccountProof.phoneCode
           ? 'deleteAccountErrorCode'
           : 'deleteAccountErrorPassword';
     case AccountDeletionFailureCode.codeExpired:
+      // A provider challenge that expired or was used: confirm again.
+      if (providerProof) return 'deleteAccountErrorProvider';
       return 'deleteAccountErrorCodeExpired';
+    case AccountDeletionFailureCode.providerMismatch:
+      return 'deleteAccountErrorProviderMismatch';
+    case AccountDeletionFailureCode.appleReauthenticationRequired:
+      return 'deleteAccountErrorAppleRequired';
+    case AccountDeletionFailureCode.appleRevocationFailed:
+      return 'deleteAccountErrorAppleRevocation';
     case AccountDeletionFailureCode.reauthenticationUnsupported:
       return 'deleteAccountErrorUnsupported';
     case AccountDeletionFailureCode.sessionExpired:

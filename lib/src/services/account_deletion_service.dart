@@ -18,8 +18,8 @@ enum AccountDeletionFailureCode {
   /// The password did not match the account. Nothing was deleted.
   reauthenticationFailed,
 
-  /// The account has no way to be confirmed by password (for example a future
-  /// Google, Apple or phone-only account). Nothing was deleted.
+  /// The account cannot give the confirmation that was sent (for example a
+  /// password for an account without one). Nothing was deleted.
   reauthenticationUnsupported,
 
   /// There is no usable session, or Supabase Auth rejected it. On its own this
@@ -59,6 +59,19 @@ enum AccountDeletionFailureCode {
   /// Nothing was deleted.
   codeExpired,
 
+  /// Google / Apple: the provider confirmed a different Google account or
+  /// Apple ID from the one this account signs in with. Nothing was deleted.
+  providerMismatch,
+
+  /// The account has an Apple identity, so only a confirmation with Apple
+  /// (which lets the server revoke the app's Apple tokens) may delete it.
+  /// Nothing was deleted.
+  appleReauthenticationRequired,
+
+  /// Apple did not confirm that the app's Apple tokens were revoked, so the
+  /// account was not deleted. Retrying (a new Apple confirmation) is safe.
+  appleRevocationFailed,
+
   unknown,
 }
 
@@ -76,6 +89,9 @@ const Set<AccountDeletionFailureCode> accountDeletionNotAttempted = {
   AccountDeletionFailureCode.rateLimited,
   AccountDeletionFailureCode.unavailable,
   AccountDeletionFailureCode.codeExpired,
+  AccountDeletionFailureCode.providerMismatch,
+  AccountDeletionFailureCode.appleReauthenticationRequired,
+  AccountDeletionFailureCode.appleRevocationFailed,
 };
 
 class AccountDeletionFailure implements Exception {
@@ -114,6 +130,47 @@ abstract class PhoneAccountDeletionGateway {
   Future<void> deleteAccountWithCode({
     required String expectedUid,
     required String code,
+  });
+}
+
+/// The identity providers that can confirm a deletion with their own sheet.
+enum AccountDeletionProvider { google, apple }
+
+/// What the server issued for one provider confirmation.
+class ProviderDeletionChallenge {
+  const ProviderDeletionChallenge({this.appleNonce});
+
+  /// Apple only: the raw nonce whose SHA-256 Apple must put in the ID token.
+  /// The server stored only that hash, bound to this account, session and
+  /// operation.
+  final String? appleNonce;
+
+  @override
+  String toString() => 'ProviderDeletionChallenge(redacted)';
+}
+
+/// Deletion confirmed by signing in again with the account's own Google
+/// account or Apple ID (task 02D). The server checks the provider's token
+/// itself: the subject must be this account's identity, the token must be
+/// newer than the challenge, and an Apple token must carry the challenge's
+/// nonce. For Apple it also revokes the app's Apple tokens before deleting.
+abstract class ProviderAccountDeletionGateway {
+  /// Asks the server for a challenge for the live session, which must be
+  /// [expectedUid]. Throws [AccountDeletionFailure].
+  Future<ProviderDeletionChallenge> requestProviderChallenge({
+    required String expectedUid,
+    required AccountDeletionProvider provider,
+  });
+
+  /// Deletes the account of the live session with the provider's fresh
+  /// [idToken] (and, for Apple, its one-time [authorizationCode]). Completes
+  /// normally only when the server reported the account deleted. Throws
+  /// [AccountDeletionFailure].
+  Future<void> deleteAccountWithProvider({
+    required String expectedUid,
+    required AccountDeletionProvider provider,
+    required String idToken,
+    String? authorizationCode,
   });
 }
 
@@ -191,7 +248,10 @@ class AccountDeletionCredentials {
 /// the password the user just typed, and nothing else — no user id, no object
 /// key. The password is neither stored nor logged.
 class WorkerAccountDeletionGateway
-    implements AccountDeletionGateway, PhoneAccountDeletionGateway {
+    implements
+        AccountDeletionGateway,
+        PhoneAccountDeletionGateway,
+        ProviderAccountDeletionGateway {
   WorkerAccountDeletionGateway({
     http.Client? httpClient,
     AccountDeletionCredentials? Function()? readCredentials,
@@ -254,6 +314,47 @@ class WorkerAccountDeletionGateway
     final (response, token) = await _post(
       '/account/delete',
       {'code': code},
+      expectedUid: expectedUid,
+    );
+    interpretAccountDeletionResponse(
+      response.statusCode,
+      response.body,
+      accessToken: token,
+    );
+  }
+
+  @override
+  Future<ProviderDeletionChallenge> requestProviderChallenge({
+    required String expectedUid,
+    required AccountDeletionProvider provider,
+  }) async {
+    final (response, token) = await _post(
+      '/account/delete/challenge',
+      {'method': provider.name},
+      expectedUid: expectedUid,
+    );
+    return interpretProviderChallengeResponse(
+      response.statusCode,
+      response.body,
+      provider: provider,
+      accessToken: token,
+    );
+  }
+
+  @override
+  Future<void> deleteAccountWithProvider({
+    required String expectedUid,
+    required AccountDeletionProvider provider,
+    required String idToken,
+    String? authorizationCode,
+  }) async {
+    final (response, token) = await _post(
+      '/account/delete',
+      {
+        'method': provider.name,
+        'idToken': idToken,
+        if (authorizationCode != null) 'authorizationCode': authorizationCode,
+      },
       expectedUid: expectedUid,
     );
     interpretAccountDeletionResponse(
@@ -335,6 +436,53 @@ void interpretDeletionChallengeResponse(int statusCode, String body,
   throw AccountDeletionFailure(_failureCodeFor(statusCode, error));
 }
 
+/// The raw nonce the server sends with an Apple challenge: 32 random bytes,
+/// base64url without padding.
+final RegExp _appleChallengeNonce = RegExp(r'^[A-Za-z0-9_-]{43}$');
+
+/// Accepts only an issued challenge for exactly [provider] (with a
+/// well-formed nonce for Apple); anything else becomes a fixed failure read
+/// from the `error` code alone.
+ProviderDeletionChallenge interpretProviderChallengeResponse(
+  int statusCode,
+  String body, {
+  required AccountDeletionProvider provider,
+  String? accessToken,
+}) {
+  String? status;
+  String? error;
+  String? method;
+  String? nonce;
+  try {
+    final decoded = jsonDecode(body);
+    if (decoded is Map) {
+      if (decoded['status'] is String) status = decoded['status'] as String;
+      if (decoded['error'] is String) error = decoded['error'] as String;
+      if (decoded['method'] is String) method = decoded['method'] as String;
+      if (decoded['nonce'] is String) nonce = decoded['nonce'] as String;
+    }
+  } catch (_) {}
+
+  if (statusCode == 200 &&
+      status == 'challenge_issued' &&
+      method == provider.name) {
+    if (provider == AccountDeletionProvider.google) {
+      return const ProviderDeletionChallenge();
+    }
+    if (nonce != null && _appleChallengeNonce.hasMatch(nonce)) {
+      return ProviderDeletionChallenge(appleNonce: nonce);
+    }
+    throw const AccountDeletionFailure(AccountDeletionFailureCode.unknown);
+  }
+  if (error == 'session_superseded' && accessToken != null) {
+    AppSessionCoordinator.reportBackendError(
+      'session_superseded',
+      accessToken: accessToken,
+    );
+  }
+  throw AccountDeletionFailure(_failureCodeFor(statusCode, error));
+}
+
 /// Accepts only the exact success response; anything else becomes a fixed
 /// failure read from the `error` code alone.
 void interpretAccountDeletionResponse(int statusCode, String body, {String? accessToken}) {
@@ -389,7 +537,17 @@ AccountDeletionFailureCode _failureCodeFor(int statusCode, String? error) {
     case 'too_many_attempts':
       return AccountDeletionFailureCode.rateLimited;
     case 'verification_unavailable':
+    case 'revocation_unavailable':
       return AccountDeletionFailureCode.unavailable;
+    case 'provider_mismatch':
+      return AccountDeletionFailureCode.providerMismatch;
+    case 'apple_reauthentication_required':
+      return AccountDeletionFailureCode.appleReauthenticationRequired;
+    case 'apple_revocation_failed':
+      return AccountDeletionFailureCode.appleRevocationFailed;
+    case 'storage_cleanup_failed':
+      // Like R2 media: the account was not deleted.
+      return AccountDeletionFailureCode.mediaCleanupFailed;
   }
   if (statusCode == 401) return AccountDeletionFailureCode.sessionExpired;
   if (statusCode == 429) return AccountDeletionFailureCode.rateLimited;

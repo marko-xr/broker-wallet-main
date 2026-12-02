@@ -32,6 +32,7 @@ class SupabaseAuthRepository
         PhoneSignInCapability,
         AddEmailCapability,
         SignInPhoneSource,
+        SignInProvidersSource,
         PhoneNumberChangeCapability,
         EmailChangeCapability,
         PasswordCapability,
@@ -1774,6 +1775,21 @@ class SupabaseAuthRepository
     } on PhoneValidationException {
       return null;
     }
+  }
+
+  /// The identities Supabase Auth attached to the live session's user, plus
+  /// `app_metadata.providers` (which lists the same names).
+  @override
+  Set<String> get currentSignInProviders {
+    final user = _client.auth.currentUser;
+    if (user == null) return const <String>{};
+    final providers = <String>{
+      for (final identity in user.identities ?? const <UserIdentity>[])
+        identity.provider,
+    };
+    final listed = user.appMetadata['providers'];
+    if (listed is List) providers.addAll(listed.whereType<String>());
+    return providers;
   }
 
   @override

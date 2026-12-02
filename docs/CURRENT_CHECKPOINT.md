@@ -410,7 +410,10 @@ now exists (`WORKER_STAGING_KEY`, honored only by debug builds pointed at a work
 contain it), with an owner-run Android build script, a SELECT-only read-back and the production handoff
 (`docs/ACCOUNT_DELETION_02D.md` sections 8b and 8c). No acceptance deletion has run: it needs designated disposable
 identities (a second Apple ID among them).
-**NEXT:** fresh test identities only (owner decision; plan T1–T6 and baseline T0 in section 8b): the owner creates the
+**Acceptance so far (section 8d):** T2 email deletion PASS; T1 Google: closed sheet and wrong account PASS, its own
+account FAIL (a cached sign-in token older than the challenge), fixed in the app (`6174694`, no server change); T1 is
+intact and needs a new staging APK and the owner's go-ahead for the retest.
+**NEXT (earlier plan, still valid for T3–T6):** fresh test identities only (owner decision; plan T1–T6 and baseline T0 in section 8b): the owner creates the
 new Google account and Apple ID, gives the second UAE WhatsApp number for the allowlist (approval), types the gate key
 for the staging APK build, signs out of the current app on the Samsung before installing it, and pushes the branch for
 the Mac's fresh clone; then account creation, setup read-back, deletion of the exact designated id tails, and H5 with

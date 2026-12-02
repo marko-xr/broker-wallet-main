@@ -266,6 +266,9 @@ None of these blocks the merge into the development baseline; each is open, and 
   `initialize` per process, so every Google sign-in in one app process carries the same nonce (the "Security
   limitation" paragraph in "Device acceptance on 7.x"). The assessment comes from the SDK and Supabase sources, not
   from a security test. It needs the owner's explicit security decision (accept, or a different design) before any release.
+  Delete Account (task 02D, `6174694`) does not use the process nonce: each reauthentication initializes the plugin
+  with a nonce of its own and restores the process nonce afterwards, because Google returned the cached sign-in token
+  for the same nonce and the server refuses a token issued before its challenge (`docs/ACCOUNT_DELETION_02D.md` 8d).
 
 ## Evidence (2026-11-28, Windows, Flutter 3.47.2 / Dart 3.13.2, agent-run)
 

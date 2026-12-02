@@ -593,6 +593,31 @@ security incident. Follow-ups: stop the stale Apple authorization on the iPhone;
   gone, Storage inventory empty, R2 prefix proven empty twice (request and finalizer), auth delete confirmed by
   read-back. Not covered by T2: provider proofs, Apple revocation, an independent R2 per-key check.
 
+**T1 — Google-only deletion on the Samsung (staging APK from `e6782cd`): correct account FAIL, fixed locally in
+`6174694`; T1 not deleted.**
+- Device (owner): closing Google's sheet sent nothing (PASS); another Google account was refused as a different account
+  (PASS); T1's own account was refused twice with "تعذّر التأكد من هويتك. لم يُحذف أي شيء." (FAIL).
+- Server evidence (edge logs and SELECT only, UTC): 16:52:44 Google sign-in of T1 (`grant_type=id_token` 200);
+  challenges 16:53:19 (sheet closed, no attempt), 16:53:41 → attempt 16:53:56 (other account: its token passed
+  signature, audience, issuer and issue-time checks, then `provider_mismatch`), 16:54:11 → attempt 16:54:17 and
+  16:54:46 → attempt 16:54:52 (T1's account: `reauthentication_failed`). Challenge row afterwards: google, attempts 1,
+  not consumed. Read-back at 17:19Z: T1 intact (1 user, 1 Google identity, 7 media rows, 2 offers, no deletion job;
+  signed in again at 17:03:41Z).
+- Root cause: the deletion took its token through the sign-in path (`obtain()`), whose nonce is fixed for the app
+  process (google_sign_in 7.x takes it only in `initialize`; Android 7.2.19 sends it with `GetSignInWithGoogleOption`).
+  Asked again for the same account with the same nonce, Google returned the token of the 16:52:44 sign-in; its `iat`
+  is more than the 60 s skew before each challenge, so the Worker refused it as designed. The other account had no
+  earlier token, so it got a fresh one. Closing the sheet and the wrong account did not cause it: any Google
+  reauthentication more than a minute after a Google sign-in in the same app run (within the token's hour) failed.
+- Fix (`6174694`, app only): Delete Account calls `GoogleIdTokenSource.reauthenticate()`, which initializes the plugin
+  with a nonce of its own for that request, accepts only a token carrying it, and then restores the process nonce
+  (sign-in unchanged; a failed re-initialize makes the plugin unusable for the process). Every server check is
+  unchanged, so the staging Worker needs no deployment; a new staging APK is required. Agent-run: 38 Google sign-in
+  tests (B13–B16 and D7 new) and 24 provider deletion tests pass, analyzer clean.
+- Retest (needs the owner's explicit go-ahead, because a passing proof deletes T1 at once): new staging APK; sign out,
+  sign in with Google as T1, and in the same app run open Delete Account: close the sheet, try another account, then
+  T1's own account; then the read-back and the delayed finalizer check as for T2.
+
 ## 8c. Production handoff (prepared; NOT deployed)
 
 - **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`

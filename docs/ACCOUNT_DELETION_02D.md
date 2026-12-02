@@ -457,26 +457,47 @@ scoped analyze clean. Single Active Device, recent reauthentication and every se
 
 **Builds.** Android: `pwsh -File cloudflare/workers/r2-profile-upload/staging-acceptance/build_android_staging_acceptance_apk.ps1`
 (hidden prompt for the gate key, temporary define file outside the repository deleted afterwards; staging Worker,
-`GOOGLE_WEB_CLIENT_ID`, `PHONE_AUTH_ENABLED=true`); install with `adb install -r` on the test phone only. iPhone (Mac,
-debug builds must be started by `flutter run`): `flutter run --debug --dart-define=R2_UPLOAD_WORKER_URL=<staging>
+`GOOGLE_WEB_CLIENT_ID`, `PHONE_AUTH_ENABLED=true`); install with `adb install -r` on the test phone only. Apple and
+iOS-audience Google cases: the **iOS Simulator on the Mac**, signed in (Simulator Settings) to the test Apple ID only,
+so the owner's iPhone and primary iCloud account are never touched. In a FRESH clone (never the Mac's original
+checkout): `git clone --branch feature/auth-account-security <origin> ~/bw-02d-acceptance`, confirm `git log -1` shows
+the pushed acceptance commit, then (debug builds must be started by `flutter run`) `flutter run --debug -d <simulator>
+--dart-define=R2_UPLOAD_WORKER_URL=https://r2-profile-upload-staging.mohammed-developer-code.workers.dev
 --dart-define=APPLE_SIGN_IN_IOS=true --dart-define=GOOGLE_SIGN_IN_IOS=true --dart-define-from-file=<file outside the
-repo with WORKER_STAGING_KEY>`. After acceptance: uninstall, `flutter clean` (build outputs contain the key), rotate
-`STAGING_TEST_KEY` (staging secret update, approval).
+clone with WORKER_STAGING_KEY>` (create that file from a hidden prompt, delete it after the run). After acceptance:
+uninstall, `flutter clean` / delete the clone (build outputs contain the key), rotate `STAGING_TEST_KEY` (staging
+secret update).
 
-**Identities (Supabase is shared: only accounts the owner explicitly designates as disposable may be deleted).**
-Read-only, masked check of the 10 existing accounts: the owner's own accounts (`…c2d6e7` email+google, `…51ef33`
-email, `…ef0b91` apple+email+google) and the four email accounts created 2026-12-01/02 (`…da0eb0`, `…211982`,
-`…d8a82d`, `…e2e5ff`, presumed screenshot demo accounts) are excluded. Candidates the owner may designate:
-`…939145` and `…4f3f5c` (Google-only test accounts from task 02A.1, no media, no listings) and `…598b52` (phone-only,
-created by the 02C delivery test on the owner's allowlisted number `…42`). Minimum set:
+**Identities — FRESH accounts only (owner decision 2026-12-02).** No existing account is designated: not the
+owner's (`…c2d6e7`, `…51ef33`, `…ef0b91`), not the presumed screenshot demo accounts (`…da0eb0`, `…211982`,
+`…d8a82d`, `…e2e5ff`), and not the 02A.1 Google accounts (`…939145`, `…4f3f5c`) or the 02C phone account
+(`…598b52`). Acceptance baseline **T0 = 2026-12-02T12:00:39Z**: every test account is created after T0 and is
+checked with `supabase/validation/account_deletion_acceptance_setup.sql` (SELECT only, masked: unique user, providers,
+identity count, one profile, media by bucket, listings, device claim; 0 accounts at T0). An account is deleted only
+after the owner designates its exact id tail in writing.
 
-| Case | Identity | Owner provides |
-|---|---|---|
-| I1 email/password | new account | an inbox the owner reads (for example a `+alias` of an owner mailbox) |
-| I2 Google-only, Android and iPhone | `…939145` and `…4f3f5c`, or a new Google account | designation (the Google account's email must not belong to another Broker Wallet account, or Supabase links instead of creating) |
-| I3 Apple-only | new account from a **second Apple ID** | an Apple ID not linked to any Broker Wallet account (the owner's Apple ID belongs to `…ef0b91`), signed in on the iPhone |
-| I4 Apple-linked | email account + Sign in with Apple of the I3 Apple ID sharing its real email (automatic link) | the I3 Apple ID's mailbox |
-| I5 phone-only | `…598b52` on `…42`, or another allowlisted number | designation (the WhatsApp hook delivers only to allowlisted owner numbers; Meta configuration unchanged) |
+| # | Identity | Created how | Reused for | Owner provides |
+|---|---|---|---|---|
+| T1 | one NEW Google account (a new Gmail, used for nothing else) | Sign in with Google in the staging build on the Samsung | T1 Google-only (Android audience), then after its deletion again on the iOS Simulator (iOS audience) | the Google account; sign-in on the device |
+| T2 | email/password `<newgmail>+bwdel@gmail.com` (a `+alias` of T1's Gmail: a different Supabase email, so no automatic link with T1) | Sign up in the staging build, confirm from T1's inbox | T2 email-only | the T1 inbox (confirmation link) |
+| T3 | email/password with T1's own Gmail address, then Sign in with Google with T1 | after T1's deletion: sign up, confirm, then Google sign-in links automatically | T3 email+Google linked (password proof) | — |
+| T4 | one NEW Apple ID, signed in ONLY in the Mac's iOS Simulator (Settings), never on the owner's iPhone, so the primary iCloud account is untouched | Sign in with Apple in the staging build run by `flutter run` on the Simulator, sharing the real email | T4 Apple-only + actual revocation | the Apple ID (its 2FA prompt) |
+| T5 | email/password with T4's Apple ID email, then Sign in with Apple with T4 | after T4's deletion: sign up, confirm, then Sign in with Apple links automatically | T5 Apple-linked (Apple proof required; on the Samsung the iPhone-only message) | T4's mailbox |
+| T6 | phone-only on a SECOND UAE WhatsApp number of the owner | Phone sign-up in the staging build | T6 phone-only | the number, and approval to add it to `WHATSAPP_OTP_DESTINATION_ALLOWLIST` (today one number, `…42`, which already has an account); or a later designation of `…598b52` |
+
+Reuse is sequential and unambiguous: a deleted account no longer exists, so the next sign-up with the same provider
+identity creates a new user (checked by the setup query before each deletion). Google keeps no app token to revoke;
+Apple's revocation of T4 also removes the authorization T5 would otherwise reuse, so T5 starts with a new consent.
+
+**Supabase Storage cleanup cannot be exercised end to end** under this task's limits: the app has no Storage upload
+path, storage holds 0 objects and no bucket for the app, and an object owned by a user needs a bucket plus an RLS
+policy on `storage.objects` (excluded: no RLS changes). Evidence stays: the hosted inventory RPC (H1/H2 read-back,
+random account → 0), the per-account read-back row, and the Worker tests for the delete-and-prove path.
+
+**Samsung precaution.** The staging build replaces the installed app in place (same package; data kept). Before its
+first launch the owner signs out of the current account in the CURRENT app, with no pending upload, so no owner
+session ever runs against the staging Worker; the staging build is then used only with T1–T6. Afterwards the normal
+build is reinstalled in place.
 
 **Per identity** (owner on the device; agent read-back with `supabase/validation/account_deletion_acceptance_readback.sql`,
 SELECT only, the account's uuid in a copy outside the repository; validated on the hosted schema with a random uuid,

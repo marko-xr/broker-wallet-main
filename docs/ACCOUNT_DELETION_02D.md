@@ -342,6 +342,29 @@ tokens, Apple's live token and revoke endpoints, any device behaviour.
       (`revocation_unavailable`) until the new key is set.
    6. Production gets the same two secrets only at H5, with its own approval (`-Environment production
       -ConfirmProduction`).
+
+   **H3b result (2026-12-02, owner-approved, staging only): DONE.**
+   - Before (read-only snapshot, names and digests only): CLI account Nmo Digital `cb2f5eeef339651f8c7d94dd04866726`;
+     key file `AuthKey_AL36ARTQ52.p8` present outside the repository; staging active version `d5102f8c` (#31, 100 %,
+     script etag `fe4284fd…`, 4 secrets); production active version `64a9589b-718b-4419-8594-cb6fef01c021` (#11,
+     100 %, deployed 2026-10-21, same script etag, 3 secrets).
+   - Run once: `set_apple_revocation_secrets.ps1 -KeyPath <…>\AuthKey_AL36ARTQ52.p8` (staging default,
+     `wrangler@4.151.3`): offline key check 9/9 PASS; "Success! Uploaded secret APPLE_KEY_ID"; "Success! Uploaded
+     secret APPLE_PRIVATE_KEY"; exit 0. Nothing secret was printed (the key went from the file to wrangler's stdin).
+   - New staging versions: **#32 `0ae21032-bc54-4ceb-88e0-9cdd2f7ac142`** (11:19:02Z, `APPLE_KEY_ID`) and **#33
+     `79964fb2-9cdd-459b-a3a0-41d8f038fdcc`** (11:19:13Z, `APPLE_PRIVATE_KEY`), #33 active at 100 %.
+   - After: staging secret names = `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+     `STAGING_TEST_KEY`, `SUPABASE_SECRET_KEY` (exactly two added, none removed); script etag, handlers and every
+     non-secret binding (names, types, bucket, plain-var digests) unchanged, so the code is still the pre-02D build and
+     does not read the new secrets. Production: active version, etag, handlers, bindings and secret names all unchanged.
+   - Probes unchanged: staging answers 403 `Forbidden` without or with a wrong gate key (`/`, `/account/delete`,
+     `/account/delete/challenge`); `media-api.brokerwallet.ae/account/delete` answers 401 `session_expired`
+     (production); the production workers.dev address answers 404.
+   - **Rollback reference:** `wrangler rollback d5102f8c-a358-446f-b878-7153b762c238 --env staging` (the pre-H3b
+     version), or `wrangler secret delete APPLE_PRIVATE_KEY --env staging` and `... APPLE_KEY_ID ...`; key compromise:
+     revoke `AL36ARTQ52` in the Apple Developer portal.
+   - Owner follow-up: move the `.p8` from Downloads into the password manager or the encrypted drive and delete the
+     Downloads copy (the script needs it again only for H5).
 4. **H4** Deploy the staging Worker (`--env staging`); exercise only with explicitly designated disposable test
    identities created for this purpose — never an existing account, never the screenshot demo accounts.
 5. **H5** Deploy the production Worker (migration first, always).

@@ -399,6 +399,10 @@ clients are the configured audiences and match the providers' published document
 Staging is a separate Worker, bucket, job namespace and gate but shares the production Supabase project. The live
 staging read (Cloudflare account Nmo Digital, read-only) matches `wrangler.toml`: version `d5102f8c` (pre-02D code),
 the four required secrets, no Apple secret yet, the private staging bucket, the gate answering 403. H3 is complete.
-**NEXT:** with the owner's approval, H3b (the two staging Apple secrets, which deploy a staging version of the current
-code; procedure and rollback in `docs/ACCOUNT_DELETION_02D.md`); then H4–H6, each with its own approval. The Google-only and Apple-only deletion release blockers close only after device verification with
+**H3b DONE (2026-12-02, owner-approved, staging only):** `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` are on
+`r2-profile-upload-staging` (versions #32 `0ae21032`, #33 `79964fb2` active; code etag and every other binding
+unchanged; rollback `d5102f8c`); production version `64a9589b` and its secrets unchanged; the staging gate still answers
+403.
+**NEXT:** with the owner's approval, H4 (deploy the 02D Worker code to staging, then tests with designated disposable
+identities only); then H5–H6, each with its own approval. The Google-only and Apple-only deletion release blockers close only after device verification with
 designated disposable identities.

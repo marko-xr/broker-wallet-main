@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-02 (task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-02 (task 02D implemented locally on `feature/auth-account-security`: Delete Account for every sign-in method with server-verified recent reauthentication and Apple token revocation, CODE + LOCAL_TESTED, nothing hosted; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -21,6 +21,11 @@ Documentation map: `docs/README.md`.
 Never promote a status without the evidence named in this page or in a linked document.
 
 ## Git map (read 2026-12-02; remote tips read with `git ls-remote`, no fetch)
+
+- **Task 02D, account security and Delete Account for every sign-in method (local, not pushed):**
+  `feature/auth-account-security`, cut from the development baseline `9307f7b` (origin's integration branch is at
+  `b3aa057`, a fast-forward to the 02C closeout with the same tree; see `docs/ACCOUNT_DELETION_02D.md` section 1).
+  Server commit (migration `20261202120000`, Worker), app commit and this documentation. Not merged.
 
 - **Task 02C, phone codes through Meta WhatsApp (origin has the branch at `d609f71`; the closeout commit is local):**
   `feature/auth-phone-otp`, cut from the development baseline `c8573cd`: `6df55c8` (the `send-whatsapp-otp` Edge
@@ -131,6 +136,7 @@ Never promote a status without the evidence named in this page or in a linked do
 | Password change, forgot, recovery link | Base | Yes | Yes | Yes; the expired-link cold-start fix of task 02 (`d2baa7b`) on a real iPhone XS Max and the owner's real Gmail recovery flow (2026-11-30) | `docs/PROJECT_STATE.md`. Android cold start from an expired link not run. Deferred: FU-02-RECOVERY-NAVIGATION, FU-02-RECOVERY-REPEATED-LINK (`docs/IOS_UISCENE_MIGRATION.md`) |
 | Email Change (incl. Secure Email Change) | Base | Yes | Yes | Yes | |
 | Delete Account, email accounts | Base | Yes | Yes | Yes (production, 2026-09-14) | Lost-response path NOT RUN |
+| Delete Account, every sign-in method (task 02D) | `feature/auth-account-security`: server-verified recent reauthentication (password, phone code, Google ID token, Apple ID token with a challenge nonce), Apple token revocation before deletion, Supabase Storage cleanup, read-back of the auth delete, strict check-session revocation; migration `20261202120000` supersedes the never-applied `20261122140000` (no Model X dependency) | Yes (2026-12-02, agent-run): PGlite pgTAP 52/52, validation and recovery PASS, SQL mutations 23/23; Worker 392/392, mutations 20/20; Flutter new tests 24/24, scoped analyze clean | **No**: migration not applied, Worker not deployed, no Apple key, Google Web client ID not in `wrangler.toml` | **No** | Removes the Google-only and Apple-only deletion blockers in CODE only. Hosted steps H1–H6 each need approval; device checks only with designated disposable identities. `docs/ACCOUNT_DELETION_02D.md` |
 | Single Active Device | Base | Yes | Yes (Worker parity 2026-10-12) | Runtime-verified on staging | Authenticated production A-B test not run |
 | Phone accounts, Model X (B1–C4) | Base (`5d15ddb`, `ceb488d`) | Yes (PGlite, Worker 359/359, Flutter 2,453) | **No** | **No** | `PHONE_AUTH_ENABLED` defaults to false. Migrations `20261122120000`, `130000`, `140000` NOT applied; no hook enabled; Worker phone routes NOT deployed. `docs/PHONE_ACCOUNT_SECURITY_DESIGN.md` |
 | Phone codes through Meta WhatsApp (task 02C) | `feature/auth-phone-otp`: Edge Function `send-whatsapp-otp` (Send SMS hook: signature, replay and duplicate-send protection, UAE-only and allowlist policy, phone changes refused, Meta authentication template with Copy Code), read-only Meta preflight, Flutter WhatsApp copy and error mapping, RTL-isolated number | Yes (2026-12-01): Deno 23/23 + 21/21 mutations, preflight 3/3; `test/auth` + R4 865 passed / 3 failed (2 test defects in the new test, fixed and re-run 39/39; 1 unrelated `logout_contract_test` timing failure that passes alone); scoped analyze clean | **Sending on for one allowlisted number (2026-12-01, owner-approved S1–S7):** ledger migration `20261201120000` applied and read back; `send-whatsapp-otp` deployed; Send SMS hook enabled; `WHATSAPP_OTP_ENABLED=true`, Meta timeout 2000 ms; Phone provider on (confirmations required, 6 digits, 600 s, 60 s resend, 10 SMS/h). Two real messages delivered (2,396 ms cold, 1,444 ms warm) | **Phone login: OWNER-VERIFIED** on Android (Samsung, 6/6, with the `7e29963` fixes) and iPhone (XS Max, iOS 18.7.9, 9/9, session persistence included; the iPhone login ended the Samsung session, Single Active Device). New-account phone sign-up DEFERRED / NOT VERIFIED; Android session persistence NOT VERIFIED | Build switch `PHONE_AUTH_ENABLED` off by default. 2026-12-02 fixes (local, 210/210 focused tests): Sign in no longer flashes between the code screen and Home (GoRouter rebuilt `/phone-otp` without its arguments), and the number has its own left-to-right line; both owner-verified on the Samsung. Change Phone's new-number proof open (FU-02C-NEW-NUMBER-PROOF); phone-only deletion is task 02D. `docs/PHONE_AUTH_WHATSAPP.md` |
@@ -352,7 +358,7 @@ no API role touches the table, caller search_path cannot redirect them); a SELEC
 The first deployment excludes B1 and Model X (owner): phone sign-up works on the current hosted schema, and they are a
 gate before any non-owner phone account (Model X refuses to apply once a phone account has added an email). Open owner
 decisions: FU-02C-NEW-NUMBER-PROOF, FU-02C-LOGIN-ENUMERATION. Details: `docs/PHONE_AUTH_WHATSAPP.md`.
-**NOW:** task 02C is closed for owner-number phone login and merged locally into `integration/broker-wallet-development`
+**Task 02C (2026-12-02, closed):** task 02C is closed for owner-number phone login and merged locally into `integration/broker-wallet-development`
 (explicit merge commit, not pushed). The iPhone acceptance (XS Max, iOS 18.7.9) passed 9/9 for the owner: code layout,
 verification, Home with no flash, session persistence, and the iPhone login invalidating the Samsung session; a read-only
 check found no new account and the active device session on the iPhone login. S1–S7 are done (2026-12-01,
@@ -362,7 +368,7 @@ with one profile and one Single Active Device claim on its latest session). Two 
 verified six checks on the Samsung (no new account; the active device session is the new login). The phone account has no name
 because the delivery test created it; the owner sets one in Edit Profile. Meta still waits on the display name
 (PENDING_REVIEW) and the manual billing and app-mode checks.
-**NEXT:** pushing the integration merge is the owner's step. Release blockers for phone authentication stay open
+**After task 02C:** pushing the integration merge is the owner's step. Release blockers for phone authentication stay open
 (`docs/PHONE_AUTH_WHATSAPP.md` section 8): production-wide rollout (B1 then Model X, allowlist decision, CAPTCHA,
 delivery webhooks), Meta display name approval and the billing and app-mode checks, FU-02C-NEW-NUMBER-PROOF,
 FU-02C-LOGIN-ENUMERATION, new-account sign-up (DEFERRED, FU-02C-SIGNUP-ACCEPTANCE) and Android session persistence. Task 02D, Authentication End-to-End, carries phone-only, Apple-only
@@ -379,3 +385,12 @@ decides FU-02A-NONCE-PER-PROCESS and whether iOS builds turn `GOOGLE_SIGN_IN_IOS
 `docs/GOOGLE_SIGN_IN_IOS.md`). Web verification follows where it applies. Google-only and Apple-only account deletion,
 with Apple token revocation, belong to task 02D and block any release. Whether and when `main` is updated is the
 owner's decision; every hosted, store and payment step stays behind its own approval.
+**NOW:** task 02D is implemented on `feature/auth-account-security` (local, not pushed, not merged): server-verified
+recent reauthentication for every sign-in method, Apple token revocation before any data is deleted, Supabase Storage
+cleanup, a read-back of the auth delete and strict revocation of check sessions; CODE + LOCAL_TESTED only
+(`docs/ACCOUNT_DELETION_02D.md`). No hosted change was made and no account was deleted. The owner reviews the branch
+and decides on step H1, the rollback-only validation of migration `20261202120000` on the hosted project.
+**NEXT:** after H1, each hosted step of `docs/ACCOUNT_DELETION_02D.md` section 8 with its own approval: apply the
+migration, create the Sign in with Apple key and set the Worker's Apple secrets, add the Google Web client ID to
+`wrangler.toml`, deploy staging then production, then device-verify with designated disposable identities only. The
+Google-only and Apple-only deletion release blockers close only after that device verification.

@@ -227,7 +227,9 @@ the CLI never applies the unrelated pending subscription files.
      independently of the function's allowlist.
 - **Decision for the first deployment (owner, 2026-12-01):** B1 and Model X are not part of it. The owner-only test runs
   without them under the guardrails of section 6; they are applied before any non-owner phone account.
-  `20261122140000` belongs to task 02D.
+  `20261122140000` belongs to task 02D. **Update 2026-12-02 (task 02D):** it is removed, superseded by the standalone
+  `20261202120000_account_reauthentication.sql`, which reads phone eligibility from `auth.users` and needs no Model X,
+  so phone-only Delete Account no longer waits for Model X (`docs/ACCOUNT_DELETION_02D.md`).
 
 **Effect of B1 and Model X on existing Google, Apple and Email accounts:**
 - Backfill: one `account_sign_in_methods` row per existing account, `email` (every current account has an email; an

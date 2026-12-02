@@ -235,6 +235,10 @@ a security test, and is not a production security approval.
   A Google account that is linked to an email/password account can still delete with its password. Google Play and
   Apple both require in-app account deletion, so Google sign-in cannot ship until a Google re-authentication for
   deletion is designed, approved by the owner, implemented and device-verified.
+  **Update 2026-12-02 (task 02D, CODE + LOCAL_TESTED on `feature/auth-account-security`, nothing hosted):** a Google
+  proof is implemented (server challenge, Google's sheet, ID token verified in the Worker against Google's keys and the
+  account's own Google identity). The blocker stays open until the migration and Worker are deployed and the flow is
+  device-verified. `docs/ACCOUNT_DELETION_02D.md`.
 - The OAuth app is in Testing; only the debug SHA-1 has an Android client. Release/upload and Play App Signing
   clients and publishing the OAuth app belong to the release task.
 - Two Google test accounts now exist in production (above).

@@ -14,7 +14,8 @@ hosted:
 - the app's Add Phone uses the contact-number routes; Add Email sets the password only after confirmation.
 
 **Status after C4 (2026-11-22):** Delete Account for phone accounts (section 4) is implemented locally:
-migration `20261122140000_phone_account_deletion.sql` (session-bound, single-use challenges),
+migration `20261122140000_phone_account_deletion.sql` (session-bound, single-use challenges; **superseded and removed
+on 2026-12-02 by `20261202120000_account_reauthentication.sql`, task 02D, which does not need Model X**),
 `POST /account/delete/challenge` and `POST /account/delete { code }` in `account_deletion.js`, and the code step in
 the Delete Account sheet. Change Phone has its screen (number dialog + two-code dialog) on the C3 routes. The Model X
 rollback now keeps sign-in methods and contact numbers in a backup that a re-apply restores. Still uncommitted and

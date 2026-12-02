@@ -197,6 +197,11 @@ separate Apple-only user exists.
 ## Open follow-ups of task 02B
 
 - **FU-02B-DELETION** (release blocker above, task 02D): Apple-only Delete Account with Apple token revocation.
+  **Update 2026-12-02:** implemented as CODE + LOCAL_TESTED on `feature/auth-account-security` (server nonce bound
+  to the challenge, Apple ID token verified in the Worker, authorization code exchanged and the refresh token revoked
+  before anything is deleted; every account with an Apple identity must confirm with Apple). Still open until the
+  owner creates the Sign in with Apple key, the migration and Worker are deployed and the iPhone flow is verified.
+  `docs/ACCOUNT_DELETION_02D.md`.
 - **FU-02B-CREDENTIAL-STATE**: Apple recommends checking `getCredentialState` at launch and signing out when the user
   stopped using their Apple ID with the app (Settings → Apple ID → Sign in with Apple). Not implemented: it adds a
   native call to the cold-start path and needs the Apple user ID kept per account; Apple's server-to-server

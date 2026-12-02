@@ -44,7 +44,8 @@ Supabase OTP behind `PHONE_AUTH_ENABLED` (default false, so the screens keep the
 number through the Worker (`contact_phone_service.dart`), Change Phone and
 Delete Account for phone accounts. It is LOCAL_TESTED only: the three
 migrations `20261122120000`, `20261122130000` and `20261122140000` are not
-applied, no auth hook is enabled, the Worker phone routes are not deployed, and
+applied (`20261122140000` was later superseded and removed by task 02D's
+`20261202120000`, `docs/ACCOUNT_DELETION_02D.md`), no auth hook is enabled, the Worker phone routes are not deployed, and
 nothing is device-verified. Real UAE SMS delivery remains externally deferred.
 
 Password is VERIFIED_RUNTIME. The product owner confirmed on a real device

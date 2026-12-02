@@ -948,3 +948,15 @@ section of `docs/archive/CURRENT_CHECKPOINT_HISTORY_TO_2026-11-27.md`.
   - Replay and duplicate-send protection is a durable PostgreSQL ledger (migration `20261201120000`, keyed HMAC keys
     only, service_role only); the hook refuses to send when the ledger cannot answer and never falls back to memory
     (owner, 2026-12-01).
+- Delete Account security (task 02D, 2026-12-02, from the owner's 02D instructions; `docs/ACCOUNT_DELETION_02D.md`):
+  - An ordinary session never deletes an account. Every deletion carries a recent reauthentication verified by the
+    server and bound to the account and the operation: the password in the same request, or a challenge (account +
+    app session + purpose `account_deletion` + method, 10 minutes, single use) answered by a phone code, a Google ID
+    token issued after the challenge, or an Apple ID token carrying the challenge's nonce.
+  - Provider tokens are verified in the Worker against the provider's published keys, never through Supabase's
+    `id_token` sign-in (which could create a session, an account or a link).
+  - Every account with an Apple identity confirms with Apple, and the app's Apple tokens are revoked before anything
+    is deleted; if Apple does not confirm the revocation, nothing is deleted.
+  - A deletion is reported complete only after Apple revocation, Supabase Storage, R2 and an auth delete confirmed by
+    reading the user back all succeeded; any earlier failure cancels the job and keeps the account.
+  - Tax and payment records are kept unlinked (`ON DELETE SET NULL`), never deleted with the account.

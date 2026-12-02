@@ -1,0 +1,148 @@
+# Task 02D: account security and Delete Account for every sign-in method
+
+Branch `feature/auth-account-security`, cut from the development baseline `9307f7b` (2026-12-02). Status: **CODE +
+LOCAL_TESTED**. Nothing was applied, deployed, sent or deleted on any hosted system; no hosted account was touched.
+
+## 1. Baseline check (2026-12-02)
+
+- `git ls-remote`: `origin/integration/broker-wallet-development` is at `b3aa057` (the task 02C closeout commit, a
+  fast-forward of the branch), **not** at the merge `9307f7b`. The local `integration/broker-wallet-development` is at
+  `9307f7b` (parents `c8573cd` + `b3aa057`). Both trees are identical (`ac4ab69…`), and `b3aa057` is an ancestor of
+  `9307f7b`, so the local tip is one merge commit ahead of origin with no divergence.
+- The branch was cut from `9307f7b`, the approved task 02C merge named by the owner. Pushing it carries `9307f7b`; a
+  later push of the integration branch is a fast-forward of origin.
+- No screenshot-task branch exists in this checkout or on origin (`git ls-remote --heads`); nothing of it was read,
+  touched or depended on. Stashes (4), the generated registrant diff and the untracked files are unchanged.
+
+## 2. What existed, and the gaps
+
+Before this task (`account_deletion.js`, `20260913175221_account_deletion_jobs.sql`, the Delete Account sheet):
+
+| Area | Before 02D |
+|---|---|
+| Email accounts | Password re-verified by Supabase Auth inside the deletion request; Single Active Device and recovery sessions refused; deletion job, R2 quarantine and cleanup, auth delete, finalizer. Device-verified 2026-09-14 |
+| Phone accounts | Code challenge in source (`20261122140000`), but it **depended on Model X** (`account_sign_in_methods`), which is not applied and is excluded from the first phone rollout: phone-only deletion could not run on the hosted schema |
+| Google-only accounts | **Refused** (`reauthentication_unsupported`): release blocker |
+| Apple-only accounts | **Refused**; **no Apple token revocation anywhere** (FU-02B-DELETION): release blocker |
+| Accounts with a linked Apple identity | Deleted with the password, **without** revoking Apple tokens |
+| Supabase Storage | Not checked (the app stores files only in R2) |
+| Auth delete result | A `200` from the admin delete was taken as proof |
+| Password check session | Revoked best effort; a failed revocation was ignored |
+
+## 3. Recent reauthentication (server-verified, bound to the account and the operation)
+
+An ordinary session never deletes an account. `POST /account/delete` requires one proof, checked by the Worker:
+
+| Account | Proof | How it is bound |
+|---|---|---|
+| Email (and phone accounts that set a password) | `{ password }` | Supabase Auth checks it in the same request for the verified account's email; the check session is revoked, and a failed revocation now stops the deletion |
+| Phone | `POST /account/delete/challenge` (no body or `{method:'phone'}`) sends a Supabase code to the account's own confirmed number; `{ code }` | Challenge bound to account + app session + purpose `account_deletion` + method; 10 minutes; 5 attempts; single use. The verify session is revoked strictly |
+| Google | Challenge `{method:'google'}`, then the app shows Google's sheet; `{ method:'google', idToken }` | Token verified **in the Worker** against Google's keys: RS256 signature, issuer, audience in `GOOGLE_CLIENT_IDS`, not expired, issued after the challenge (60 s skew) and within 10 minutes, subject = the account's own Google identity (from `GET /auth/v1/user`, never from the request). Challenge used up only after the token is accepted |
+| Apple | Challenge `{method:'apple'}` returns a server nonce (only its SHA-256 is stored); the app gives Apple that hash; `{ method:'apple', idToken, authorizationCode }` | As Google, against Apple's keys and `APPLE_CLIENT_IDS`, **plus** the token's `nonce` claim must equal the challenge's stored hash, so the token was minted for this exact challenge (account, session, operation) |
+
+Design decisions:
+
+- **No Supabase `id_token` sign-in for the check.** It would create a session, could create a new account for an
+  unknown Google user or Apple ID, and could link an identity by email. Verifying the token directly has none of
+  these side effects.
+- **Any account with an Apple identity must use the Apple proof** (`apple_reauthentication_required` otherwise): only
+  Apple's sheet yields the one-time code that makes revocation possible. Sign in with Apple exists only on iOS, so such
+  an account is deleted from an iPhone; on Android and the web the sheet explains this and sends nothing.
+- **Google's nonce is per app process** (`google_sign_in` 7.x, FU-02A-NONCE-PER-PROCESS), so the Google proof is tied
+  to its challenge by the token's issue time, not by a nonce. An attacker holding only a stolen session still needs a
+  fresh Google token for the victim's own Google account, issued after the challenge.
+- The deletion flow captures the account at the start and every later step refuses another account; the gateway
+  sends only the live token; the server derives the account from the token alone (unchanged).
+
+## 4. What a deletion removes, keeps and revokes
+
+| Category | Mechanism | Evidence required before `{status:'deleted'}` |
+|---|---|---|
+| Authentication identity | Supabase Auth admin delete (`should_soft_delete:false`) | **Read back**: the admin `GET` must answer 404. A `200` the read-back contradicts is `server_delete_failed`; an unanswered read-back stays `deletion_pending` for the finalizer |
+| Sessions and refresh tokens | Removed with the auth user (auth schema cascade); the Single Active Device rows (`user_active_sessions`, `app_session_claims`) reference `auth.users` with `ON DELETE CASCADE`; every check session a proof creates is revoked strictly | Covered by the same read-back. A still-unexpired access token is refused by every Worker route (`GET /auth/v1/user` no longer finds the user) and owns no rows; the app signs out locally and wipes the account's local data (existing `completeAccountDeletion`) |
+| Profile and application data | `public.profiles` cascades from `auth.users`; every owned table cascades from `profiles` (listings, favorites, notifications, reminders, Toolkit documents, media metadata, reauthentication challenges) | The cascade runs in the admin delete's transaction |
+| Supabase Storage | `account_storage_objects` (service role) lists objects owned by the account (either ownership column); the Worker deletes them through the Storage API and lists again | Inventory empty before R2 cleanup starts; otherwise `storage_cleanup_failed` and nothing else is deleted |
+| Cloudflare R2 | Existing: job quarantine, inventory by `owner_id` + `profiles/<id>/` prefix, delete, prove the prefix empty; finalizer sweeps after the signed-URL window | Unchanged |
+| Apple credentials | Authorization code exchanged at `appleid.apple.com/auth/token` (ES256 client secret from the Sign in with Apple key), the exchanged tokens must belong to the same Apple subject, then `/auth/revoke` of the refresh token | Apple must answer 200 before any data is deleted; otherwise `apple_revocation_failed` / `revocation_unavailable` and the account stays |
+| Google credentials | Nothing to revoke: the app keeps no Google token (the plugin is signed out after every attempt) and Supabase holds none from the native flow | – |
+| Legal and financial records | Kept, unlinked: `billing_documents`, `tap_billing_orders`, `billing_events`, `subscription_provider_records`, `play_purchases` use `ON DELETE SET NULL` (UAE tax records outlive the account and do not identify it). These migrations are **not applied** on production; no subscription or payment exists there | Not part of this task's runtime; see FU-02D-SUBSCRIPTION below |
+| Server records that outlive the account | `account_deletion_jobs` (no personal data; deleted when finalization completes); the WhatsApp OTP ledger holds keyed HMAC values only and expires within 15 minutes | – |
+
+## 5. Partial failures
+
+`{status:'deleted'}` is returned only after revocation, Storage, R2 and the confirmed auth delete all succeeded.
+
+| Failure | Response | State left | App |
+|---|---|---|---|
+| Proof refused, wrong provider account, no or expired challenge | 403 `reauthentication_failed` / 403 `provider_mismatch` / 409 `challenge_required` / 410 `challenge_expired` | Nothing deleted, no job | Explained; nothing deleted; retry allowed |
+| Apple account without the Apple proof | 409 `apple_reauthentication_required` | Nothing | Told to delete from an iPhone |
+| Worker without Google audiences / Apple key | 503 `verification_unavailable` / `revocation_unavailable`, before the provider sheet | Nothing | "Not available right now" |
+| Apple revocation not confirmed | 502 `apple_revocation_failed` or 503 `revocation_unavailable` | Job cancelled; nothing deleted | Explained; a new Apple confirmation retries |
+| Storage inventory or delete failed | 502 `storage_cleanup_failed` | Job cancelled; R2 untouched; account active | "Not deleted, still active" |
+| R2 cleanup failed | 502 `media_cleanup_failed` (unchanged) | Job cancelled; account active | Same |
+| Auth delete refused or contradicted by the read-back | 502 `server_delete_failed` | Job cancelled; account active | Same |
+| Auth delete outcome unknown | 503 `deletion_pending` | Job `auth_delete_pending`; finalizer reconciles | Session ended; deletion reported only if Supabase Auth confirms it |
+
+## 6. Files
+
+- `supabase/migrations/20261202120000_account_reauthentication.sql` (+ `tests/account_reauthentication_test.sql`,
+  `validation/account_reauthentication_validation.sql`, `rollback/20261202120000_account_reauthentication_down.sql`).
+  Standalone: depends on no unapplied migration. **Supersedes and removes** `20261122140000_phone_account_deletion.sql`
+  and its three SQL files (never applied anywhere; they needed Model X).
+- Worker: `account_deletion.js` (proofs, challenge endpoint, Apple step, Storage step, read-back), new
+  `provider_reauth.js` (JWKS verification, Apple client secret, exchange and revocation; no package import),
+  `wrangler.toml` (`GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS`, `APPLE_TEAM_ID`), tests in `test/account_deletion.test.mjs`.
+- App: `account_deletion_service.dart` (provider gateway, new failure codes), `apple_id_token_source.dart`
+  (`AppleReauthenticationSource`: server nonce, no scopes, returns the token and the code),
+  `delete_account_viewmodel.dart` (Google/Apple proofs), `delete_account_sheet.dart` (provider confirm step),
+  `auth_repository.dart` / `supabase_auth_repository.dart` / `auth_viewmodel.dart` (`signInProviders`), ARB keys in
+  English and Arabic, `test/account/delete_account_provider_test.dart`.
+
+## 7. Evidence (LOCAL_TESTED, agent-run, 2026-12-02)
+
+- SQL on PGlite (PostgreSQL 17, in memory; Supabase stand-ins for `auth` and `storage`; not Supabase, not real pgTAP,
+  not hosted): pgTAP file 52/52; rollback-only validation PASS with nothing left behind; recovery script PASS and
+  re-apply works; **23/23** SQL mutations caught (eligibility, session/method binding, single use, expiry, caps, nonce
+  storage, grants, RLS, Storage ownership, lifetime bound, definer rights, cascade).
+- Worker: `node --test` **392/392** (deletion file 81: 61 existing, 20 new); **20/20** mutations caught on a scratch
+  copy (subject match, Apple requirement, revocation skipped, Storage skipped, challenge not consumed/attempted,
+  read-back skipped, strict check-session revocation, signature, audience, issuer, issue time, future token, expiry,
+  Apple nonce, algorithm, code subject, revoke result, JWKS refresh rate).
+- Flutter: new `test/account/delete_account_provider_test.dart` 24/24; scoped `flutter analyze` of the changed files
+  and the new test: no issues. Regression `test/account` + `test/auth`: 909 passed, 1 failed — the source guard
+  "the Worker endpoint derives the account from the token only" (no `.sub` read in `account_deletion.js`); fixed
+  without weakening the guard by naming the provider token's subject `providerSubject`; after the fix `test/account`
+  plus every Dart test that reads Worker sources: 442/442, Worker 392/392 and mutations 20/20 again.
+
+Not proven: hosted Storage API acceptance of the secret key in `apikey` only (FU-02D-STORAGE-KEY), real Google/Apple
+tokens, Apple's live token and revoke endpoints, any device behaviour.
+
+## 8. Hosted rollout (each step needs the owner's approval of that exact step; nothing done)
+
+1. **H1** Rollback-only validation of the migration on the hosted project (`account_reauthentication_validation.sql`,
+   one transaction ending in ROLLBACK; synthetic accounts only).
+2. **H2** Apply `20261202120000` (scratch-project `db push` method, exactly one pending file), then a read-only
+   read-back of the objects and grants.
+3. **H3** Owner: create a Sign in with Apple key for team `XCQ42DUUP5` in the Apple Developer portal; set Worker
+   secrets `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (staging first). Add the Google **Web** client ID (the app's
+   `GOOGLE_WEB_CLIENT_ID`) to `GOOGLE_CLIENT_IDS` in `wrangler.toml` (it is not recorded in the repository; until then
+   Android Google deletion is refused, nothing deleted).
+4. **H4** Deploy the staging Worker (`--env staging`); exercise only with explicitly designated disposable test
+   identities created for this purpose — never an existing account, never the screenshot demo accounts.
+5. **H5** Deploy the production Worker (migration first, always).
+6. **H6** Device verification with disposable identities: Google-only on Android, Apple-only and Apple-linked on the
+   iPhone (Apple revocation visible in Settings > Apple ID > Sign in with Apple), phone-only, email; cancel paths; the
+   Android message for an Apple account; Arabic and English. Any real hosted account deletion needs its own approval.
+
+## 9. Follow-ups
+
+- **FU-02D-STORAGE-KEY:** confirm on staging that Storage's delete accepts the `sb_secret_` key in `apikey` only (the
+  Worker's rule for every secret-key call). If it does not, the Worker refuses deletions that find Storage objects
+  (`storage_cleanup_failed`), which today is none.
+- **FU-02D-SUBSCRIPTION:** before subscriptions go live, Delete Account must cancel or refuse an active paid
+  agreement on the provider side (Tap agreement, Play subscription) and keep the tax records; the review sheet's
+  existing note covers App Store / Play purchases only.
+- **FU-02D-WEB:** Google-only accounts cannot delete from the web build (no Google ID token there); the web sheet sends
+  them to the phone app. A web provider proof would need a redirect flow.
+- **FU-02D-GOOGLE-NONCE:** a per-challenge Google nonce needs a `google_sign_in` initialization per attempt, which 7.x
+  does not allow (see FU-02A-NONCE-PER-PROCESS); recency binding is used instead.

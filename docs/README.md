@@ -22,6 +22,7 @@ One topic, one source of truth. When two documents disagree, the one named here 
 | `docs/GOOGLE_SIGN_IN_IOS.md` | Google sign-in on iOS: native client ID / URL scheme setup, 7.x nonce design, owner actions, iPhone acceptance |
 | `docs/GOOGLE_SIGN_IN_WEB.md` | Google sign-in on Flutter Web: OAuth/PKCE redirect design, return address, owner hosted checks, browser acceptance |
 | `docs/APPLE_SIGN_IN_IOS.md` | Sign in with Apple on iOS (task 02B): nonce and Supabase design, private relay and linking, owner setup, Mac and iPhone validation, release blockers |
+| `docs/ACCOUNT_DELETION_02D.md` | Delete Account for every sign-in method (task 02D): recent reauthentication, Apple token revocation, Storage/R2/auth cleanup, partial failures, retention, hosted rollout steps |
 | `docs/IOS_UISCENE_MIGRATION.md` | iOS UIScene lifecycle for Xcode 27: native changes, lifecycle callback review, Mac verification |
 | `docs/NOTIFICATIONS_PRODUCTION_PLAN.md` | Notifications design, hosted runbook, iOS/APNs checklist |
 | `docs/SUBSCRIPTION_PRODUCTION_RUNBOOK.md` | Subscriptions and payments release procedure, configuration, rollback, store gates, web audit. Its code is on the integration branch, not on `46e931f`: see the Git map in the checkpoint |

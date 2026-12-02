@@ -72,21 +72,36 @@ Design decisions:
 
 `{status:'deleted'}` is returned only after revocation, Storage, R2 and the confirmed auth delete all succeeded.
 
+**No cross-service atomicity.** Apple, Supabase Storage, Cloudflare R2 and Supabase Auth are separate systems and
+nothing makes them one transaction. What the design guarantees instead: the order (Apple → Storage → R2 → auth
+user) and the deletion job make every failure end in one of two states, both reported truthfully: (a) the account
+still exists, the job is cancelled, and whatever this attempt already revoked or deleted **stays** revoked or deleted
+(the app says the account was not deleted and is still active; it never says nothing changed in Storage or R2); or
+(b) the auth user is gone (confirmed by read-back), and only the finalizer's late-URL R2 sweep remains. Every step is
+safe to repeat: revoking an already revoked Apple authorization, deleting absent Storage or R2 objects, the job claim
+reusing this bucket's own `quarantined` row (a job whose cancel failed is cancelled by the finalizer after 60 minutes
+if the account still exists), and the read-back. A retry needs a new proof (challenges are single use; Apple codes
+are one-time); two concurrent requests cannot both pass a provider or phone proof, and of two concurrent password
+requests only one wins the compare-and-set to `auth_delete_pending`. The app has no Supabase Storage upload path,
+and the finalizer does not sweep Storage.
+
 | Failure | Response | State left | App |
 |---|---|---|---|
 | Proof refused, wrong provider account, no or expired challenge | 403 `reauthentication_failed` / 403 `provider_mismatch` / 409 `challenge_required` / 410 `challenge_expired` | Nothing deleted, no job | Explained; nothing deleted; retry allowed |
 | Apple account without the Apple proof | 409 `apple_reauthentication_required` | Nothing | Told to delete from an iPhone |
 | Worker without Google audiences / Apple key | 503 `verification_unavailable` / `revocation_unavailable`, before the provider sheet | Nothing | "Not available right now" |
-| Apple revocation not confirmed | 502 `apple_revocation_failed` or 503 `revocation_unavailable` | Job cancelled; nothing deleted | Explained; a new Apple confirmation retries |
-| Storage inventory or delete failed | 502 `storage_cleanup_failed` | Job cancelled; R2 untouched; account active | "Not deleted, still active" |
-| R2 cleanup failed | 502 `media_cleanup_failed` (unchanged) | Job cancelled; account active | Same |
+| Apple revocation not confirmed | 502 `apple_revocation_failed` or 503 `revocation_unavailable` | Job cancelled; no data deleted. An unconfirmed revoke may still have taken effect at Apple (the next Apple sign-in asks for consent again) | Explained; a new Apple confirmation retries |
+| Storage inventory or delete failed | 502 `storage_cleanup_failed` | Job cancelled; R2 untouched; account active; Storage objects deleted earlier in this attempt stay deleted | "Not deleted, still active" |
+| R2 cleanup failed | 502 `media_cleanup_failed` (unchanged) | Job cancelled; account active; Apple revocation and Storage deletion of this attempt stay; R2 objects already deleted stay deleted (metadata marked `deleted`) | Same |
 | Auth delete refused or contradicted by the read-back | 502 `server_delete_failed` | Job cancelled; account active | Same |
 | Auth delete outcome unknown | 503 `deletion_pending` | Job `auth_delete_pending`; finalizer reconciles | Session ended; deletion reported only if Supabase Auth confirms it |
 
 ## 6. Files
 
 - `supabase/migrations/20261202120000_account_reauthentication.sql` (+ `tests/account_reauthentication_test.sql`,
-  `validation/account_reauthentication_validation.sql`, `rollback/20261202120000_account_reauthentication_down.sql`).
+  `validation/account_reauthentication_validation.sql`, `rollback/20261202120000_account_reauthentication_down.sql`,
+  the SELECT-only baseline `validation/account_reauthentication_snapshot.sql` and the hosted single-request builder
+  `validation/build_account_reauthentication_hosted_validation.mjs`).
   Standalone: depends on no unapplied migration. **Supersedes and removes** `20261122140000_phone_account_deletion.sql`
   and its three SQL files (never applied anywhere; they needed Model X).
 - Worker: `account_deletion.js` (proofs, challenge endpoint, Apple step, Storage step, read-back), new
@@ -119,8 +134,32 @@ tokens, Apple's live token and revoke endpoints, any device behaviour.
 
 ## 8. Hosted rollout (each step needs the owner's approval of that exact step; nothing done)
 
-1. **H1** Rollback-only validation of the migration on the hosted project (`account_reauthentication_validation.sql`,
-   one transaction ending in ROLLBACK; synthetic accounts only).
+1. **H1** Rollback-only validation of the migration on the hosted project: one request that is one transaction
+   ending in ROLLBACK (an error anywhere ends the request and rolls it back too), synthetic accounts only. Exact
+   procedure:
+   1. Build the request from the committed bytes:
+      `node supabase/validation/build_account_reauthentication_hosted_validation.mjs <scratch>/h1.sql` (refuses to
+      write if the request does not start with BEGIN, does not end in its only ROLLBACK, contains COMMIT, writes
+      migration history, deletes, truncates, drops, alters roles or the system, loads an extension or calls the
+      network; inlines only `20261202120000`). Record the printed sha256 values.
+   2. In a scratch folder outside the repository: `supabase init`, `supabase link --project-ref rbvcnvqpdqrhywcgxkne`;
+      `supabase/.temp/project-ref` must read `rbvcnvqpdqrhywcgxkne` (the one Broker Wallet project: staging =
+      production). The script's own preflight also stops unless the database is `postgres`, the latest applied
+      migration is `20261201120000`, the WhatsApp ledger and deletion-jobs tables exist and none of this migration's
+      objects exist.
+   3. Before: `supabase db query --linked --output-format json -f supabase/validation/account_reauthentication_snapshot.sql`.
+   4. Run: `supabase db query --linked --output-format json -f <scratch>/h1.sql`. A pass ends with
+      `PASS rolled back, 02D objects absent: true`; any error (HTTP 400) means it rolled back: STOP, report, do not
+      edit and rerun without approval.
+   5. After: the snapshot again. Every row must be identical, the migration history included and
+      `02D objects absent = true`; only the last row (counts) may move with real use of the app.
+   Effects: the CLI's ephemeral login role (`Initialising login role...`); a SHARE ROW EXCLUSIVE lock on `auth.users`
+   for the seconds the request runs (Supabase Auth writes wait; lock 3 s, statement 15 s, idle-in-transaction 15 s
+   bound it). Nothing is applied, the migration history is not written, no user is deleted, no auth setting is
+   touched, no Storage object is written, the database makes no network call, and no unrelated pending migration is
+   read or applied (the request inlines only this one file). Local proof on PGlite (2026-12-02): pass with identical
+   before/after snapshot; forced failure after every write leaves nothing; wrong database, newer history, missing
+   ledger and already-applied targets stop in the preflight; a COMMIT control is detected by the snapshot.
 2. **H2** Apply `20261202120000` (scratch-project `db push` method, exactly one pending file), then a read-only
    read-back of the objects and grants.
 3. **H3** Owner: create a Sign in with Apple key for team `XCQ42DUUP5` in the Apple Developer portal; set Worker

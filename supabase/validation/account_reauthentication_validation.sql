@@ -7,16 +7,35 @@
 -- over the network and no Storage object is written: the Storage inventory is
 -- only called for an account that has none, which proves it runs with the
 -- hosted Storage schema and the definer's privileges.
--- Locks: the new table only (plus row locks on the synthetic auth rows).
+-- Hosted transport: the single-request form built by
+-- build_account_reauthentication_hosted_validation.mjs (no psql needed); run
+-- account_reauthentication_snapshot.sql right before and right after it.
+-- Locks: the new table's foreign key takes a SHARE ROW EXCLUSIVE lock on
+-- auth.users until the ROLLBACK, so Supabase Auth's own writes (sign-ins,
+-- sign-ups) wait for the few seconds the request runs. lock_timeout stops the
+-- script from queueing behind them; statement_timeout and
+-- idle_in_transaction_session_timeout end it, and with it the lock, if it
+-- stalls. Writes: synthetic rows in auth.users (its one INSERT trigger adds a
+-- profile row), auth.identities and the new table, all inside the transaction;
+-- no trigger or function involved makes a network call.
 -- Prints one PASS line, or stops at the first failure.
 \set ON_ERROR_STOP on
 begin;
 set local lock_timeout = '3s';
-set local statement_timeout = '30s';
+set local statement_timeout = '15s';
+set local idle_in_transaction_session_timeout = '15s';
 
+-- Target: the Broker Wallet project in its post-02C state (latest applied
+-- migration 20261201120000, the WhatsApp ledger present) and nothing of this
+-- migration yet. Any other database stops here, before anything is written.
 do $preflight$
 begin
   if current_user <> 'postgres'
+     or current_database() <> 'postgres'
+     or to_regclass('supabase_migrations.schema_migrations') is null
+     or (select max(m.version) from supabase_migrations.schema_migrations m) is distinct from '20261201120000'
+     or to_regclass('public.whatsapp_otp_ledger') is null
+     or to_regclass('public.account_deletion_jobs') is null
      or to_regclass('public.account_reauth_challenges') is not null
      or to_regprocedure('public.account_reauth_challenge_issue(uuid,uuid,text,text,text)') is not null
      or to_regprocedure('public.account_storage_objects(uuid)') is not null
@@ -24,6 +43,10 @@ begin
      or not pg_has_role('postgres', 'service_role', 'member') then
     raise exception 'account reauthentication validation preflight failed';
   end if;
+  -- Remembered to prove at the end that this transaction never touched the history.
+  perform set_config('bw_v.history',
+    (select count(*)::text || ':' || md5(string_agg(m.version, ',' order by m.version))
+       from supabase_migrations.schema_migrations m), true);
 end;
 $preflight$;
 
@@ -146,6 +169,15 @@ begin
   end if;
 end;
 $storage$;
+
+do $history$
+begin
+  if (select count(*)::text || ':' || md5(string_agg(m.version, ',' order by m.version))
+        from supabase_migrations.schema_migrations m) is distinct from current_setting('bw_v.history') then
+    raise exception 'migration history changed inside the validation';
+  end if;
+end;
+$history$;
 
 select 'account_reauthentication_validation: PASS' as result;
 rollback;

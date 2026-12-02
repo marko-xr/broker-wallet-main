@@ -499,6 +499,29 @@ first launch the owner signs out of the current account in the CURRENT app, with
 session ever runs against the staging Worker; the staging build is then used only with T1–T6. Afterwards the normal
 build is reinstalled in place.
 
+**Android staging build (2026-12-02):** built by the owner-run script from `e6782cd` (gate key through the hidden
+prompt; 756.6 s; no temporary define file left in `%TEMP%`): `app-debug.apk` sha256 `4b6ab02f4e738d21…`,
+`com.nmodigital.brokerwallet` 1.0.0 (versionCode 1), debuggable, signed by this machine's Android Debug certificate
+`6dcf852de490e490…` (the certificate of the installed app, so `adb install -r` updates in place and keeps data).
+**The gate key is embedded and extractable:** dart-defines are compiled into the debug kernel (the staging URL
+defined the same way appears literally in `assets/flutter_assets/kernel_blob.bin`), so anyone holding this APK can read
+the key. Rules: the APK stays on this machine and the test Samsung, is never shared or uploaded; after acceptance it is
+uninstalled, `flutter clean` removes `build/` and `.dart_tool/` (both hold the compiled key), and `STAGING_TEST_KEY`
+is rotated (staging secret update). A release build cannot contain it (`dart.vm.product`).
+Read-only state check at 12:5xZ: the staging APK was already installed on the Samsung (SM-S928B, Android 17; installed
+file byte-identical, updated 12:43:45Z, installed by the owner) and running; since T0 there were no new accounts, no
+sign-ins of existing accounts, no media rows in either bucket and no staging deletion job — no existing account has
+written through the staging route.
+
+**Mac (iOS Simulator; never the original checkout, never the owner's iPhone iCloud):** the owner pushes the branch
+first (the Mac needs the acceptance commits). Then in Terminal:
+`git clone --branch feature/auth-account-security <origin> ~/bw-02d-acceptance && cd ~/bw-02d-acceptance && git log -1 --oneline`;
+`read -s -p 'Staging gate key: ' K; echo; umask 077; F=$(mktemp); printf '{"WORKER_STAGING_KEY":"%s"}' "$K" > "$F"; unset K`;
+`flutter run --debug -d <simulator> --dart-define=R2_UPLOAD_WORKER_URL=https://r2-profile-upload-staging.mohammed-developer-code.workers.dev --dart-define=APPLE_SIGN_IN_IOS=true --dart-define=GOOGLE_SIGN_IN_IOS=true --dart-define-from-file="$F"`;
+after the session `rm -f "$F"`. In the Simulator: Settings > Sign in to your iPhone with the TEST Apple ID only. A
+Simulator result proves the server path with real Apple tokens and real revocation, but is not physical-device
+acceptance: the iPhone case stays NOT VERIFIED until it runs on a real device with a test Apple ID.
+
 **Per identity** (owner on the device; agent read-back with `supabase/validation/account_deletion_acceptance_readback.sql`,
 SELECT only, the account's uuid in a copy outside the repository; validated on the hosted schema with a random uuid,
 all 0): read-back before (optionally after uploading a profile photo and one listing image through the staging build,

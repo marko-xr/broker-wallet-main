@@ -53,16 +53,23 @@ abstract class GoogleIdTokenSource {
   /// Shows Google's account picker. Returns null when the user closes it.
   /// Throws [GoogleTokenException].
   Future<GoogleIdTokens?> obtain();
+
+  /// Shows Google's account picker again to confirm a destructive operation
+  /// (Delete Account) and returns an ID token that Google issued for this
+  /// request, never one it issued before. The server accepts the token only
+  /// when it was issued after the operation's challenge. Returns null when
+  /// the user closes the picker. Throws [GoogleTokenException].
+  Future<String?> reauthenticate();
 }
 
 /// The ID-token nonce of this app process.
 ///
-/// google_sign_in 7.x takes the nonce only in `GoogleSignIn.initialize`, which
-/// must run exactly once per process (a second call is undefined behaviour),
-/// so the nonce is not fresh per attempt: it is made when the first Google
-/// sign-in of the process starts, and every Google sign-in of that process
-/// uses it. A new process makes a new one. That reuse is safe for the check
-/// the nonce serves:
+/// google_sign_in 7.x takes the nonce only in `GoogleSignIn.initialize`, so
+/// the sign-in nonce is not fresh per attempt: it is made when the first
+/// Google sign-in of the process starts, and every Google sign-in of that
+/// process uses it. A new process makes a new one. (A reauthentication uses a
+/// nonce of its own instead; see [PluginGoogleIdTokenSource.reauthenticate].)
+/// That reuse is safe for the check the nonce serves:
 ///
 /// - Supabase Auth keeps no record of nonces. It accepts a token when the
 ///   SHA-256 (lowercase hex) of the raw nonce sent with it equals the token's
@@ -126,6 +133,16 @@ class _Initialization {
 /// first Google sign-in, never at startup, so an unconfigured build never
 /// touches it. Its own signed-in state is not kept: Supabase holds the
 /// session. It is cleared after every attempt.
+///
+/// Re-initializing: the app-facing package calls a second `initialize`
+/// undefined, but in the versions this app pins (google_sign_in 7.2.0,
+/// google_sign_in_android 7.2.19, google_sign_in_ios 6.4.0; a guard test
+/// fails on any other) it only replaces stored values: Android stores the
+/// server client ID and nonce, iOS stores the nonce and applies no
+/// configuration when Dart names no client, and neither platform has an
+/// event stream that a second call would subscribe twice. Only
+/// [reauthenticate] re-initializes, and it puts the process nonce back
+/// afterwards, so sign-in always runs on the process nonce.
 class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
   PluginGoogleIdTokenSource({
     String? webClientId,
@@ -152,6 +169,11 @@ class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
   /// `initialize` is kept as failed and never repeated.
   static final Expando<Future<_Initialization>> _initializations =
       Expando<Future<_Initialization>>('google_sign_in initialize');
+
+  /// Plugin objects whose re-initialization failed. Which nonce such a plugin
+  /// holds is unknown, so it is never used again in this process.
+  static final Expando<bool> _unusable =
+      Expando<bool>('google_sign_in re-initialize failed');
 
   @override
   bool get isConfigured => switch (_platform) {
@@ -180,16 +202,66 @@ class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
       // Nothing else may be called on a plugin that did not initialize.
       throw const GoogleTokenException(GoogleTokenFailure.failed);
     }
+    final idToken = await _authenticate(google, nonce.hashed);
+    return idToken == null
+        ? null
+        : GoogleIdTokens(idToken: idToken, nonce: nonce.raw);
+  }
+
+  /// Asked again for the same account with the same nonce, Google can hand
+  /// back the ID token it already issued while that token is still valid. A
+  /// reauthentication with the process nonce could therefore get the token
+  /// of the last Google sign-in of this process, issued before the deletion
+  /// challenge, which the server refuses as too old. So
+  /// every reauthentication initializes the plugin with a nonce of its own,
+  /// returns only a token that carries it (Google issued that token for this
+  /// request, after the challenge), and then puts the process nonce back.
+  /// The server never needs that nonce: it checks the token's signature,
+  /// audience, issuer, account and issue time itself.
+  @override
+  Future<String?> reauthenticate() async {
+    if (!isConfigured) {
+      throw const GoogleTokenException(GoogleTokenFailure.notConfigured);
+    }
+    final google = _google;
+    final fresh = GoogleSignInNonce.generate();
+    final GoogleSignInNonce processNonce;
+    try {
+      processNonce = await _initialized(google);
+      await _reinitialize(google, fresh);
+    } catch (_) {
+      if (kDebugMode) debugPrint('[google-sign-in] reinitialize -> failed');
+      throw const GoogleTokenException(GoogleTokenFailure.failed);
+    }
+    try {
+      return await _authenticate(google, fresh.hashed);
+    } finally {
+      try {
+        await _reinitialize(google, processNonce);
+      } catch (_) {
+        // The plugin is now unusable for this process (see [_unusable]).
+        if (kDebugMode) debugPrint('[google-sign-in] restore -> failed');
+      }
+    }
+  }
+
+  /// Shows the picker and returns the ID token only when its `nonce` claim
+  /// is [expectedNonce]; null when the user closes the picker. The plugin's
+  /// signed-in state is cleared afterwards in every case.
+  Future<String?> _authenticate(
+    GoogleSignIn google,
+    String expectedNonce,
+  ) async {
     try {
       final account = await google.authenticate();
       final idToken = account.authentication.idToken;
       if (idToken == null ||
           idToken.isEmpty ||
-          nonceClaimOf(idToken) != nonce.hashed) {
+          nonceClaimOf(idToken) != expectedNonce) {
         if (kDebugMode) debugPrint('[google-sign-in] token rejected -> failed');
         throw const GoogleTokenException(GoogleTokenFailure.failed);
       }
-      return GoogleIdTokens(idToken: idToken, nonce: nonce.raw);
+      return idToken;
     } on GoogleTokenException {
       rethrow;
     } on GoogleSignInException catch (error) {
@@ -212,6 +284,9 @@ class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
   }
 
   Future<GoogleSignInNonce> _initialized(GoogleSignIn google) async {
+    if (_unusable[google] ?? false) {
+      throw StateError('google_sign_in holds an unknown nonce');
+    }
     final serverClientId = _serverClientId;
     final initialization =
         _initializations[google] ??= _initialize(google, serverClientId);
@@ -238,6 +313,25 @@ class PluginGoogleIdTokenSource implements GoogleIdTokenSource {
       nonce: nonce.hashed,
     );
     return _Initialization(serverClientId, nonce);
+  }
+
+  /// Gives the already initialized plugin [nonce], with the same client.
+  Future<void> _reinitialize(
+    GoogleSignIn google,
+    GoogleSignInNonce nonce,
+  ) async {
+    if (_unusable[google] ?? false) {
+      throw StateError('google_sign_in holds an unknown nonce');
+    }
+    try {
+      await google.initialize(
+        serverClientId: _serverClientId,
+        nonce: nonce.hashed,
+      );
+    } catch (_) {
+      _unusable[google] = true;
+      rethrow;
+    }
   }
 
   /// The `nonce` claim of an ID token, read without verifying the token

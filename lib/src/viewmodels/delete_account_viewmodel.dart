@@ -359,7 +359,9 @@ class DeleteAccountViewModel extends ChangeNotifier {
         idToken = apple?.idToken;
         authorizationCode = apple?.authorizationCode;
       } else {
-        idToken = (await _googleTokens!.obtain())?.idToken;
+        // A token Google issues now, after the challenge: the server refuses
+        // one issued before it, such as the one from this process's sign-in.
+        idToken = await _googleTokens!.reauthenticate();
       }
     } on AccountDeletionFailure catch (error) {
       _errorKey = deleteAccountErrorKey(error.code, proof: _proof);

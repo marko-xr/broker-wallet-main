@@ -109,16 +109,31 @@ class _Google implements GoogleIdTokenSource {
   GoogleIdTokens? tokens =
       const GoogleIdTokens(idToken: _googleIdToken, nonce: 'process-nonce');
   Object? error;
+
+  /// Reauthentications (the deletion's Google sheet).
   int calls = 0;
+
+  /// Sign-ins: the deletion must never use one.
+  int signIns = 0;
+
+  /// Runs when the sheet opens.
+  void Function()? onReauthenticate;
 
   @override
   bool get isConfigured => configured;
 
   @override
   Future<GoogleIdTokens?> obtain() async {
-    calls++;
-    if (error != null) throw error!;
+    signIns++;
     return tokens;
+  }
+
+  @override
+  Future<String?> reauthenticate() async {
+    calls++;
+    onReauthenticate?.call();
+    if (error != null) throw error!;
+    return tokens?.idToken;
   }
 }
 
@@ -243,6 +258,11 @@ void main() {
       final session = _Session();
       final markers = _Markers();
       final google = _Google();
+      // The sheet opens only after the server issued the challenge, so the
+      // token Google issues for it is newer than the challenge.
+      var challengesWhenSheetOpened = -1;
+      google.onReauthenticate =
+          () => challengesWhenSheetOpened = gateway.challenges.length;
       final vm = _atConfirm(_vm(
         providers: {'google'},
         gateway: gateway,
@@ -254,6 +274,9 @@ void main() {
       expect(await vm.submitProvider(), isTrue);
       expect(gateway.challenges, [(_uid, AccountDeletionProvider.google)]);
       expect(google.calls, 1);
+      expect(challengesWhenSheetOpened, 1);
+      expect(google.signIns, 0,
+          reason: 'a sign-in token may predate the challenge');
       expect(gateway.deletes,
           [(_uid, AccountDeletionProvider.google, _googleIdToken, null)]);
       expect(markers.remembered, [_uid]);

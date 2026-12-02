@@ -219,6 +219,11 @@ class _FakeTokens implements GoogleIdTokenSource {
     if (error != null) throw error!;
     return tokens;
   }
+
+  /// Sign-in never reauthenticates.
+  @override
+  Future<String?> reauthenticate() =>
+      throw StateError('sign-in must not reauthenticate');
 }
 
 class _Repo {
@@ -835,6 +840,156 @@ void main() {
           GoogleTokenFailure.failed);
       expect(misconfigured.calls.last, 'signOut');
     });
+
+    test(
+        'B13 a reauthentication gets a token Google issued for it, never the '
+        'cached sign-in token; sign-in keeps the process nonce', () async {
+      for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+        // Like Google on the Samsung of T1 (2026-12-02): asked again for the
+        // same account with the same nonce, it hands back the token it
+        // already issued, with its old issue time.
+        var issued = 0;
+        final cache = <String?, String>{};
+        final plugin = _FakePlugin()
+          ..token = (nonce) => cache[nonce] ??=
+              _jwt({'sub': 'google-1', 'nonce': nonce, 'iat': ++issued});
+        final source = platform == TargetPlatform.iOS
+            ? _iosAdapter(plugin)
+            : _adapter(plugin);
+
+        final signIn = await source.obtain();
+        final processNonce = plugin.initializedNonce;
+        final first = await source.reauthenticate();
+        final second = await source.reauthenticate();
+        final again = await source.obtain();
+
+        final p = platform.name;
+        expect(first, isNot(signIn!.idToken), reason: p);
+        expect(second, isNot(first), reason: p);
+        expect(issued, 3, reason: '$p: each reauthentication is a new token');
+        final nonces = plugin.initializations.map((i) => i.nonce).toList();
+        // initialize: sign-in, reauth, restore, reauth, restore.
+        expect(nonces, hasLength(5), reason: p);
+        expect(nonces[0], processNonce, reason: p);
+        expect(nonces[2], processNonce, reason: p);
+        expect(nonces[4], processNonce, reason: p);
+        expect({nonces[1], nonces[3], processNonce}, hasLength(3), reason: p);
+        for (final nonce in [nonces[1], nonces[3]]) {
+          expect(nonce, matches(RegExp(r'^[0-9a-f]{64}$')), reason: p);
+        }
+        expect(PluginGoogleIdTokenSource.nonceClaimOf(first!), nonces[1],
+            reason: p);
+        expect(PluginGoogleIdTokenSource.nonceClaimOf(second!), nonces[3],
+            reason: p);
+        // Re-initializing names the same client as the first initialize.
+        for (final init in plugin.initializations) {
+          expect(init.clientId, isNull, reason: p);
+          expect(init.serverClientId,
+              platform == TargetPlatform.iOS ? isNull : _webClientId,
+              reason: p);
+        }
+        // Sign-in is unchanged: the same process nonce and raw value.
+        expect(again!.nonce, signIn.nonce, reason: p);
+        expect(again.idToken, signIn.idToken, reason: p);
+        expect(plugin.calls.where((c) => c == 'signOut'), hasLength(4),
+            reason: '$p: the plugin state is cleared after every attempt');
+      }
+    });
+
+    test(
+        'B14 a reauthentication before any sign-in, a closed picker, a plugin '
+        'error and a token without its nonce: null or failed, never another '
+        'token, and the process nonce is back', () async {
+      final first = _FakePlugin();
+      expect(await _adapter(first).reauthenticate(), isNotNull);
+      expect(first.calls, [
+        'initialize', // the process nonce, as a sign-in would
+        'initialize', // the reauthentication's own nonce
+        'authenticate',
+        'signOut',
+        'initialize', // the process nonce again
+      ]);
+      expect(
+          first.initializations.first.nonce, first.initializations.last.nonce);
+
+      final cancelled = _FakePlugin()
+        ..authenticateError = const GoogleSignInException(
+            code: GoogleSignInExceptionCode.canceled);
+      expect(await _adapter(cancelled).reauthenticate(), isNull);
+      expect(cancelled.calls.sublist(cancelled.calls.length - 2),
+          ['signOut', 'initialize']);
+      expect(cancelled.initializedNonce, cancelled.initializations.first.nonce);
+
+      final failing = _FakePlugin()
+        ..authenticateError = const GoogleSignInException(
+            code: GoogleSignInExceptionCode.unknownError,
+            description: 'raw-plugin-text');
+      expect(await _tokenFailureOf(_adapter(failing).reauthenticate),
+          GoogleTokenFailure.failed);
+      expect(failing.initializedNonce, failing.initializations.first.nonce);
+
+      // A plugin that kept the process nonce (the cached sign-in token),
+      // returned a token for another nonce or no token: never handed on.
+      final stale = _FakePlugin();
+      stale.token = (nonce) => _jwt({
+            'sub': 'google-1',
+            'nonce': stale.initializations.first.nonce,
+          });
+      expect(await _tokenFailureOf(_adapter(stale).reauthenticate),
+          GoogleTokenFailure.failed);
+      final other = _FakePlugin()
+        ..token =
+            (_) => _jwt({'sub': 'google-1', 'nonce': _sha256Hex('other')});
+      expect(await _tokenFailureOf(_adapter(other).reauthenticate),
+          GoogleTokenFailure.failed);
+      final none = _FakePlugin()..token = (_) => null;
+      expect(await _tokenFailureOf(_adapter(none).reauthenticate),
+          GoogleTokenFailure.failed);
+    });
+
+    test(
+        'B15 a failed re-initialize fails closed and the plugin is never used '
+        'again in this process', () async {
+      final plugin = _FakePlugin();
+      final source = _adapter(plugin);
+      expect(await source.obtain(), isNotNull);
+      plugin.initializeError = StateError('init');
+      expect(await _tokenFailureOf(source.reauthenticate),
+          GoogleTokenFailure.failed);
+      plugin.initializeError = null;
+      final callsAfterFailure = plugin.calls.length;
+      expect(await _tokenFailureOf(source.obtain), GoogleTokenFailure.failed);
+      expect(await _tokenFailureOf(source.reauthenticate),
+          GoogleTokenFailure.failed);
+      expect(plugin.calls, hasLength(callsAfterFailure),
+          reason: 'which nonce it holds is unknown');
+
+      // A failed restore after the reauthentication: the token is still
+      // returned (it carries the reauthentication's nonce), but the next
+      // sign-in fails closed instead of running on an unknown nonce.
+      final restore = _FakePlugin();
+      final restoring = _adapter(restore);
+      expect(await restoring.obtain(), isNotNull);
+      restore.token = (nonce) {
+        restore.initializeError = StateError('restore');
+        return _jwt({'sub': 'google-1', 'nonce': nonce});
+      };
+      expect(await restoring.reauthenticate(), isNotNull);
+      expect(
+          await _tokenFailureOf(restoring.obtain), GoogleTokenFailure.failed);
+    });
+
+    test('B16 an unconfigured build never reauthenticates', () async {
+      final plugin = _FakePlugin();
+      final off = PluginGoogleIdTokenSource(
+        webClientId: '',
+        platform: TargetPlatform.android,
+        googleSignIn: plugin,
+      );
+      expect(await _tokenFailureOf(off.reauthenticate),
+          GoogleTokenFailure.notConfigured);
+      expect(plugin.calls, isEmpty);
+    });
   });
 
   group('C. Screen flow', () {
@@ -1014,8 +1169,9 @@ void main() {
     });
 
     test('D5 only the adapter touches the process-wide plugin', () {
-      // `GoogleSignIn.instance.initialize` may run once per process; any
-      // second caller would make the nonce undefined.
+      // The adapter alone decides which nonce `GoogleSignIn.instance` holds
+      // (the process nonce, or a reauthentication's own while it runs); any
+      // other caller of `initialize` would change it under the adapter.
       final users = Directory('lib')
           .listSync(recursive: true)
           .whereType<File>()
@@ -1057,6 +1213,29 @@ void main() {
         expect(_read('ios/Flutter/$config.xcconfig'),
             contains('#include "GoogleSignIn.xcconfig"'),
             reason: '$config (Profile uses Release)');
+      }
+    });
+
+    test(
+        'D7 the reauthentication re-initializes only the plugin versions whose '
+        'initialize was read to replace stored values', () {
+      // google_sign_in 7.2.0 calls a second initialize undefined. In these
+      // exact versions it only stores the client and nonce again (see
+      // PluginGoogleIdTokenSource). Any other version must be read again
+      // before this test is changed.
+      final lock = _read('pubspec.lock').replaceAll('\r\n', '\n');
+      for (final entry in {
+        'google_sign_in': '7.2.0',
+        'google_sign_in_android': '7.2.19',
+        'google_sign_in_ios': '6.4.0',
+        'google_sign_in_platform_interface': '3.1.0',
+      }.entries) {
+        expect(
+            RegExp('\n  ${entry.key}:\n(?:    .*\n)*?    version: '
+                    '"${RegExp.escape(entry.value)}"\n')
+                .hasMatch(lock),
+            isTrue,
+            reason: entry.key);
       }
     });
   });

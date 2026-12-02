@@ -1,4 +1,16 @@
 import { ActiveSessionUnavailable, isCurrentAppSession } from './active_session.js';
+import {
+  AppleRevocationError,
+  ProviderFailure,
+  ProviderProofError,
+  appleAudiences,
+  appleRevocationConfigured,
+  googleAudiences,
+  newAppleNonce,
+  providerSubjects,
+  revokeAppleAuthorization,
+  verifyProviderIdToken,
+} from './provider_reauth.js';
 
 /**
  * Permanent deletion of a Broker Wallet account, and the server-owned work that
@@ -28,20 +40,36 @@ import { ActiveSessionUnavailable, isCurrentAppSession } from './active_session.
  *
  * ORDER (POST /account/delete)
  *   1. verify token; refuse a mismatched body id or a recovery session
- *   2. re-verify the password server-side (the device session is untouched);
- *      or, for an account that signs in by phone and sends `{ code }` without
- *      a password, the phone proof (PHONE ACCOUNTS below)
+ *   2. a RECENT REAUTHENTICATION proof, checked server-side (the device
+ *      session is untouched; an ordinary session alone never deletes):
+ *        { password }                         the account password
+ *        { code }                             phone accounts (PHONE ACCOUNTS)
+ *        { method: 'google', idToken }        Google accounts (PROVIDER PROOFS)
+ *        { method: 'apple', idToken, authorizationCode }
+ *      An account with an Apple identity must use the Apple proof, whatever
+ *      else it has: its Apple tokens are revoked at step 4, and only the
+ *      Apple sheet yields the code that makes that possible.
  *   3. claim the job row (status `quarantined`) -> /authorize stops signing
- *   4. inventory media by `owner_id` = verified id plus the R2 prefix; refuse
- *      unknown locations; delete; prove the prefix empty
- *   5. job -> `auth_delete_pending` (compare-and-set), then Supabase Auth admin
- *      delete; an ambiguous result is resolved by reading the user back
- *   6. job -> `auth_deleted`: this bucket's existing job is advanced by
+ *   4. Apple accounts: exchange the authorization code and revoke the app's
+ *      Apple tokens (provider_reauth.js); a failure stops here
+ *   5. Supabase Storage: delete every object the account owns (inventory RPC
+ *      `account_storage_objects`), prove none remain
+ *   6. R2: inventory media by `owner_id` = verified id plus the R2 prefix;
+ *      refuse unknown locations; delete; prove the prefix empty
+ *   7. job -> `auth_delete_pending` (compare-and-set), then Supabase Auth admin
+ *      delete, CONFIRMED by reading the user back (404); an ambiguous result
+ *      stays pending for the finalizer. A deleted auth user takes its sessions
+ *      and refresh tokens with it (auth schema cascade), and with them the
+ *      Single Active Device rows (`user_active_sessions`, `app_session_claims`)
+ *      and `public.profiles` with every row owned through it
+ *   8. job -> `auth_deleted`: this bucket's existing job is advanced by
  *      compare-and-set; if the job is absent (abandoned meanwhile) it is
  *      recreated with a conflict-ignoring insert; another bucket's job is never
  *      merge-overwritten. Then a best-effort immediate prefix sweep
- *   Any failure before 5 cancels the job, so an account that was not deleted
- *   is never left unable to upload.
+ *   Any failure before 7 cancels the job, so an account that was not deleted
+ *   is never left unable to upload. `{ status: 'deleted' }` is returned only
+ *   after steps 4-7 all succeeded; the finalizer's later R2 sweep covers only
+ *   URLs signed before the quarantine (SIGNED PUT RACE).
  *
  * SIGNED PUT RACE
  *   Maximum signed PUT lifetime: /authorize reads the clock (t0), checks for a
@@ -68,21 +96,44 @@ import { ActiveSessionUnavailable, isCurrentAppSession } from './active_session.
  *   Authorization header. A user's JWT travels only as `Authorization: Bearer`,
  *   paired with the publishable key.
  *
- * PHONE ACCOUNTS (Model X, C4)
+ * CHALLENGES (migration 20261202120000_account_reauthentication.sql)
+ *   Every proof except the password starts with
+ *     POST /account/delete/challenge { method: 'phone' | 'google' | 'apple' }
+ *   (no body = phone), which records a challenge bound to this account, this
+ *   app session, the purpose `account_deletion` and the method (database,
+ *   service role). A new challenge replaces the previous one; a challenge
+ *   expires after 10 minutes, allows five attempts and is used up by the
+ *   first accepted proof. A superseded or stolen older session is refused
+ *   before anything is issued and cannot use a challenge another session
+ *   asked for.
+ *
+ * PHONE ACCOUNTS
  *   An account that signs in by phone confirms deletion with a Supabase
  *   sign-in code for its OWN confirmed number, taken from the verified
- *   identity, never from the request:
- *     POST /account/delete/challenge   records a challenge bound to this
- *       account and this app session (database, service role) and asks
- *       Supabase Auth to send the code (`create_user: false`);
- *     POST /account/delete { code }    counts an attempt on that challenge,
- *       checks the code with `/auth/v1/verify`, revokes the session that
- *       check created (a failed revocation stops here), requires the same
- *       account, uses the challenge up (single use), then continues at 3.
- *   A superseded or stolen older session is refused before anything is sent
- *   and cannot use a challenge another session asked for; a code is useful
- *   once. An email account keeps the password path; a phone account that set
- *   a password through Add Email may use it too.
+ *   identity, never from the request: the challenge asks Supabase Auth to
+ *   send the code (`create_user: false`); POST /account/delete { code } counts
+ *   an attempt, checks the code with `/auth/v1/verify`, revokes the session
+ *   that check created (a failed revocation stops here), requires the same
+ *   account, uses the challenge up, then continues at 3. A phone account that
+ *   set a password through Add Email may use it instead.
+ *
+ * PROVIDER PROOFS (Google, Apple; provider_reauth.js)
+ *   The app shows the provider's own sign-in sheet after the challenge and
+ *   sends the ID token it returns. The Worker verifies the token against the
+ *   provider's published keys (never through Supabase's id_token sign-in,
+ *   which could create or link an account), requires this app's audience, an
+ *   issue time after the challenge and within 10 minutes, for Apple the
+ *   challenge's nonce, and a subject equal to the account's OWN identity for
+ *   that provider (from the verified identity, never from the request). A
+ *   token for another Google or Apple account is `provider_mismatch`.
+ *   Google's plugin fixes one nonce per app process, so for Google the issue
+ *   time, not the nonce, ties the token to this challenge.
+ *
+ * APPLE REVOCATION
+ *   Revocation happens before anything is deleted. If Apple does not confirm
+ *   it, the job is cancelled and the account stays as it was
+ *   (`apple_revocation_failed`); a Worker without the Apple key refuses Apple
+ *   accounts before the sheet is shown (`revocation_unavailable`).
  *
  * Responses carry only fixed error codes. Nothing here logs a token, password,
  * email, user id, object key, signed URL or error object.
@@ -152,8 +203,18 @@ export const DeletionErrorCode = Object.freeze({
   challengeExpired: 'challenge_expired',
   tooManyAttempts: 'too_many_attempts',
   verificationUnavailable: 'verification_unavailable',
+  providerMismatch: 'provider_mismatch',
+  appleReauthenticationRequired: 'apple_reauthentication_required',
+  appleRevocationFailed: 'apple_revocation_failed',
+  revocationUnavailable: 'revocation_unavailable',
+  storageCleanupFailed: 'storage_cleanup_failed',
   unknown: 'unknown',
 });
+
+/** The one purpose a challenge is issued for here. */
+export const DELETION_PURPOSE = 'account_deletion';
+
+const CHALLENGE_METHODS = Object.freeze(['phone', 'google', 'apple']);
 
 export class AccountDeletionError extends Error {
   constructor(code, status) {
@@ -219,16 +280,14 @@ async function deleteCallingAccount(request, env, fetchImpl, now) {
     throw new AccountDeletionError(DeletionErrorCode.recoverySession, 403);
   }
 
-  if (usesPhoneCode(body)) {
-    await verifyPhoneDeletionCode(identity, body.code, authorization, env, fetchImpl);
-  } else {
-    await verifyAccountPassword(identity, body.password, env, fetchImpl);
-  }
+  const proof = await verifyDeletionProof(identity, body, authorization, env, fetchImpl, now);
 
   await claimDeletionJob(userId, env, fetchImpl);
 
   let mediaObjectsRemoved;
   try {
+    if (proof.apple) await revokeAppleTokens(proof.apple, env, fetchImpl, now);
+    await removeAccountStorage(userId, env, fetchImpl);
     mediaObjectsRemoved = await removeAccountMedia(userId, env, fetchImpl, now);
   } catch (error) {
     await cancelJob(userId, [JobStatus.quarantined], env, fetchImpl);
@@ -337,9 +396,48 @@ async function readDeletionBody(request) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Checks the request's recent-reauthentication proof (ORDER step 2). Returns
+ * `{ method }`, plus `apple: { authorizationCode, clientId, sub }` for the
+ * Apple proof, whose tokens are revoked once the job is claimed. Throws
+ * AccountDeletionError; nothing has been deleted when it does.
+ */
+async function verifyDeletionProof(identity, body, authorization, env, fetchImpl, now) {
+  const method = proofMethod(body);
+  if (providerSubjects(identity, 'apple').size > 0 && method !== 'apple') {
+    throw new AccountDeletionError(DeletionErrorCode.appleReauthenticationRequired, 409);
+  }
+  switch (method) {
+    case 'google':
+      await verifyProviderDeletionProof(identity, 'google', body, authorization, env, fetchImpl, now);
+      return { method };
+    case 'apple': {
+      const verified = await verifyProviderDeletionProof(identity, 'apple', body, authorization, env, fetchImpl, now);
+      return {
+        method,
+        apple: { authorizationCode: body.authorizationCode, clientId: verified.aud, sub: verified.sub },
+      };
+    }
+    case 'phone':
+      await verifyPhoneDeletionCode(identity, body.code, authorization, env, fetchImpl);
+      return { method };
+    default:
+      await verifyAccountPassword(identity, body.password, env, fetchImpl);
+      return { method };
+  }
+}
+
+/** `method` selects a provider proof; `{ code }` without a password the phone proof; anything else the password. */
+function proofMethod(body) {
+  if (Object.prototype.hasOwnProperty.call(body, 'method')) {
+    if (body.method === 'google' || body.method === 'apple') return body.method;
+    throw new AccountDeletionError(DeletionErrorCode.invalidRequest, 400);
+  }
+  return usesPhoneCode(body) ? 'phone' : 'password';
+}
+
+/**
  * Re-verifies the account password against the verified account's email.
- * Google, Apple and phone accounts need their own confirmation here before
- * they ship; until then they are refused rather than waved through.
+ * Phone, Google and Apple accounts without a password use their own proofs.
  */
 export async function verifyAccountPassword(identity, password, env, fetchImpl) {
   const email = typeof identity.email === 'string' ? identity.email.trim() : '';
@@ -374,14 +472,17 @@ export async function verifyAccountPassword(identity, password, env, fetchImpl) 
   }
 
   const session = await readJsonOrNull(response);
-  await bestEffortRevokeSession(session?.access_token, env, fetchImpl);
+  // The check created a real session; it must not survive, whatever else happens.
+  const revoked = await revokeCheckSession(session?.access_token, env, fetchImpl);
   if (session?.user?.id !== identity.id) {
     throw new AccountDeletionError(DeletionErrorCode.accountMismatch, 403);
   }
+  if (!revoked) throw new AccountDeletionError(DeletionErrorCode.serviceUnavailable, 503);
 }
 
 // ---------------------------------------------------------------------------
-// Phone accounts (see PHONE ACCOUNTS above)
+// Challenges, phone and provider proofs (see CHALLENGES, PHONE ACCOUNTS and
+// PROVIDER PROOFS above)
 // ---------------------------------------------------------------------------
 
 const PHONE_CODE_PATTERN = /^[0-9]{6,10}$/;
@@ -430,6 +531,40 @@ async function deletionChallengeRpc(name, args, env, fetchImpl) {
   throw new AccountDeletionError(DeletionErrorCode.serviceUnavailable, 503);
 }
 
+function challengeArgs(userId, sessionId, method) {
+  return { p_user: userId, p_session: sessionId, p_purpose: DELETION_PURPOSE, p_method: method };
+}
+
+/**
+ * Counts one attempt on this session's challenge for [method]. Resolves to the
+ * challenge (`issued_at`, `nonce_hash`) when the attempt may proceed.
+ */
+async function attemptChallenge(userId, sessionId, method, env, fetchImpl) {
+  const attempt = await deletionChallengeRpc(
+    'account_reauth_challenge_attempt',
+    challengeArgs(userId, sessionId, method),
+    env,
+    fetchImpl,
+  );
+  const outcome = attempt?.outcome;
+  if (outcome === 'challenge_expired') throw new AccountDeletionError(DeletionErrorCode.challengeExpired, 410);
+  if (outcome === 'too_many_attempts') throw new AccountDeletionError(DeletionErrorCode.tooManyAttempts, 429);
+  if (outcome === 'challenge_required') throw new AccountDeletionError(DeletionErrorCode.challengeRequired, 409);
+  if (outcome !== 'ok') throw new AccountDeletionError(DeletionErrorCode.serviceUnavailable, 503);
+  return attempt;
+}
+
+/** Uses the challenge up; true exactly once per issued challenge. */
+async function consumeChallenge(userId, sessionId, method, env, fetchImpl) {
+  const consumed = await deletionChallengeRpc(
+    'account_reauth_challenge_consume',
+    challengeArgs(userId, sessionId, method),
+    env,
+    fetchImpl,
+  );
+  if (consumed !== true) throw new AccountDeletionError(DeletionErrorCode.challengeRequired, 409);
+}
+
 /**
  * POST /account/delete/challenge. Always resolves to a Response.
  */
@@ -445,6 +580,27 @@ export async function handleAccountDeletionChallenge(request, env, { respond, fe
     console.error('[account-delete] challenge unexpected failure');
     return respond({ error: DeletionErrorCode.unknown }, 500, env, { 'Cache-Control': 'no-store' });
   }
+}
+
+/** An empty body is the phone challenge (the original request shape). */
+async function readChallengeBody(request) {
+  let text;
+  try {
+    text = await request.text();
+  } catch (_) {
+    throw new AccountDeletionError(DeletionErrorCode.invalidRequest, 400);
+  }
+  if (!text || text.trim() === '') return {};
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch (_) {
+    throw new AccountDeletionError(DeletionErrorCode.invalidRequest, 400);
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AccountDeletionError(DeletionErrorCode.invalidRequest, 400);
+  }
+  return body;
 }
 
 async function issueDeletionChallenge(request, env, fetchImpl) {
@@ -467,13 +623,53 @@ async function issueDeletionChallenge(request, env, fetchImpl) {
   if (tokenCarriesRecoveryMethod(authorization)) {
     throw new AccountDeletionError(DeletionErrorCode.recoverySession, 403);
   }
+
+  const body = await readChallengeBody(request);
+  const method = body.method === undefined ? 'phone' : body.method;
+  if (!CHALLENGE_METHODS.includes(method)) throw new AccountDeletionError(DeletionErrorCode.invalidRequest, 400);
+  if (providerSubjects(identity, 'apple').size > 0 && method !== 'apple') {
+    throw new AccountDeletionError(DeletionErrorCode.appleReauthenticationRequired, 409);
+  }
+
+  if (method === 'phone') return issuePhoneChallenge(request, identity, authorization, env, fetchImpl);
+
+  // Google / Apple: refused before the app shows the provider's sheet when
+  // this account has no such identity or this Worker cannot check (or, for
+  // Apple, revoke) the result.
+  if (providerSubjects(identity, method).size === 0) {
+    throw new AccountDeletionError(DeletionErrorCode.reauthenticationUnsupported, 409);
+  }
+  if (method === 'google' && googleAudiences(env).length === 0) {
+    throw new AccountDeletionError(DeletionErrorCode.verificationUnavailable, 503);
+  }
+  if (method === 'apple' && !appleRevocationConfigured(env)) {
+    throw new AccountDeletionError(DeletionErrorCode.revocationUnavailable, 503);
+  }
+  const sessionId = tokenSessionId(authorization);
+  const nonce = method === 'apple' ? await newAppleNonce() : null;
+  const issued = await deletionChallengeRpc('account_reauth_challenge_issue', {
+    ...challengeArgs(identity.id, sessionId, method),
+    p_nonce_hash: nonce ? nonce.hash : null,
+  }, env, fetchImpl);
+  if (issued !== 'issued') throw new AccountDeletionError(DeletionErrorCode.serviceUnavailable, 503);
+  return {
+    status: 'challenge_issued',
+    method,
+    expiresInSeconds: DELETION_CHALLENGE_TTL_SECONDS,
+    // The raw nonce: the app gives Apple its SHA-256, and Apple puts that hash
+    // in the ID token, which must match the one stored with the challenge.
+    ...(nonce ? { nonce: nonce.raw } : {}),
+  };
+}
+
+async function issuePhoneChallenge(request, identity, authorization, env, fetchImpl) {
   const phone = confirmedSignInPhone(identity);
   if (!phone) throw new AccountDeletionError(DeletionErrorCode.reauthenticationUnsupported, 409);
   const sessionId = tokenSessionId(authorization);
 
-  const issued = await deletionChallengeRpc('account_deletion_challenge_issue', {
-    p_user: identity.id,
-    p_session: sessionId,
+  const issued = await deletionChallengeRpc('account_reauth_challenge_issue', {
+    ...challengeArgs(identity.id, sessionId, 'phone'),
+    p_nonce_hash: null,
   }, env, fetchImpl);
   if (issued !== 'issued') throw new AccountDeletionError(DeletionErrorCode.serviceUnavailable, 503);
 
@@ -508,13 +704,7 @@ async function verifyPhoneDeletionCode(identity, code, authorization, env, fetch
     throw new AccountDeletionError(DeletionErrorCode.reauthenticationFailed, 403);
   }
   const sessionId = tokenSessionId(authorization);
-  const args = { p_user: identity.id, p_session: sessionId };
-
-  const attempt = await deletionChallengeRpc('account_deletion_challenge_attempt', args, env, fetchImpl);
-  if (attempt === 'challenge_expired') throw new AccountDeletionError(DeletionErrorCode.challengeExpired, 410);
-  if (attempt === 'too_many_attempts') throw new AccountDeletionError(DeletionErrorCode.tooManyAttempts, 429);
-  if (attempt === 'challenge_required') throw new AccountDeletionError(DeletionErrorCode.challengeRequired, 409);
-  if (attempt !== 'ok') throw new AccountDeletionError(DeletionErrorCode.serviceUnavailable, 503);
+  await attemptChallenge(identity.id, sessionId, 'phone', env, fetchImpl);
 
   let response;
   try {
@@ -538,11 +728,84 @@ async function verifyPhoneDeletionCode(identity, code, authorization, env, fetch
   }
   if (!revoked) throw new AccountDeletionError(DeletionErrorCode.serviceUnavailable, 503);
 
-  const consumed = await deletionChallengeRpc('account_deletion_challenge_consume', args, env, fetchImpl);
-  if (consumed !== true) throw new AccountDeletionError(DeletionErrorCode.challengeRequired, 409);
+  await consumeChallenge(identity.id, sessionId, 'phone', env, fetchImpl);
 }
 
-/** Unlike the password check's best-effort revocation, the phone proof needs to know. */
+const MAX_PROVIDER_FIELD_LENGTH = 8192;
+
+/**
+ * The Google or Apple proof for POST /account/delete (PROVIDER PROOFS).
+ * Resolves to the verified token's claims (`sub`, `aud`); throws
+ * AccountDeletionError. No Supabase session is created by this check.
+ */
+async function verifyProviderDeletionProof(identity, provider, body, authorization, env, fetchImpl, now) {
+  const subjects = providerSubjects(identity, provider);
+  if (subjects.size === 0) throw new AccountDeletionError(DeletionErrorCode.reauthenticationUnsupported, 409);
+  const audiences = provider === 'apple' ? appleAudiences(env) : googleAudiences(env);
+  if (audiences.length === 0) throw new AccountDeletionError(DeletionErrorCode.verificationUnavailable, 503);
+  if (provider === 'apple' && !appleRevocationConfigured(env)) {
+    throw new AccountDeletionError(DeletionErrorCode.revocationUnavailable, 503);
+  }
+  if (
+    typeof body.idToken !== 'string' || body.idToken.length === 0 || body.idToken.length > MAX_PROVIDER_FIELD_LENGTH ||
+    (provider === 'apple' && (
+      typeof body.authorizationCode !== 'string' ||
+      body.authorizationCode.length === 0 ||
+      body.authorizationCode.length > MAX_PROVIDER_FIELD_LENGTH
+    ))
+  ) {
+    throw new AccountDeletionError(DeletionErrorCode.invalidRequest, 400);
+  }
+
+  const sessionId = tokenSessionId(authorization);
+  const challenge = await attemptChallenge(identity.id, sessionId, provider, env, fetchImpl);
+  const issuedAtMs = Date.parse(challenge.issued_at);
+  if (Number.isNaN(issuedAtMs)) throw new AccountDeletionError(DeletionErrorCode.serviceUnavailable, 503);
+
+  let claims;
+  try {
+    claims = await verifyProviderIdToken(
+      {
+        provider,
+        idToken: body.idToken,
+        audiences,
+        notBeforeMs: issuedAtMs,
+        expectedNonceHash: provider === 'apple' ? challenge.nonce_hash : null,
+      },
+      { fetchImpl, nowMs: now().getTime() },
+    );
+  } catch (error) {
+    if (error instanceof ProviderProofError && error.reason === ProviderFailure.unavailable) {
+      throw new AccountDeletionError(DeletionErrorCode.verificationUnavailable, 503);
+    }
+    throw new AccountDeletionError(DeletionErrorCode.reauthenticationFailed, 403);
+  }
+  if (!subjects.has(claims.sub)) {
+    throw new AccountDeletionError(DeletionErrorCode.providerMismatch, 403);
+  }
+
+  await consumeChallenge(identity.id, sessionId, provider, env, fetchImpl);
+  return claims;
+}
+
+/** ORDER step 4. Throws AccountDeletionError; the caller cancels the job. */
+async function revokeAppleTokens(apple, env, fetchImpl, now) {
+  try {
+    await revokeAppleAuthorization(
+      { authorizationCode: apple.authorizationCode, clientId: apple.clientId, expectedSub: apple.sub },
+      env,
+      { fetchImpl, nowMs: now().getTime() },
+    );
+  } catch (error) {
+    console.error('[account-delete] apple revocation failed');
+    if (error instanceof AppleRevocationError && error.reason === ProviderFailure.unavailable) {
+      throw new AccountDeletionError(DeletionErrorCode.revocationUnavailable, 503);
+    }
+    throw new AccountDeletionError(DeletionErrorCode.appleRevocationFailed, 502);
+  }
+}
+
+/** Every proof that creates a Supabase session revokes it, and needs to know it did. */
 async function revokeCheckSession(accessToken, env, fetchImpl) {
   if (typeof accessToken !== 'string' || !accessToken) return false;
   try {
@@ -553,18 +816,6 @@ async function revokeCheckSession(accessToken, env, fetchImpl) {
     return response.ok;
   } catch (_) {
     return false;
-  }
-}
-
-async function bestEffortRevokeSession(accessToken, env, fetchImpl) {
-  if (typeof accessToken !== 'string' || !accessToken) return;
-  try {
-    await fetchImpl(`${env.SUPABASE_URL}/auth/v1/logout?scope=local`, {
-      method: 'POST',
-      headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${accessToken}` },
-    });
-  } catch (_) {
-    // Deleting the account removes every session it has.
   }
 }
 
@@ -790,6 +1041,76 @@ export function presignedSignatureTime(presignedUrl) {
 }
 
 // ---------------------------------------------------------------------------
+// Supabase Storage cleanup (ORDER step 5)
+// ---------------------------------------------------------------------------
+
+const STORAGE_MAX_ROUNDS = 20;
+const STORAGE_DELETE_BATCH = 100;
+
+/**
+ * Deletes every Supabase Storage object the account owns and proves none
+ * remain. The app keeps its files in R2, so the inventory is normally empty;
+ * this makes sure a deletion is never reported complete while any object the
+ * account owns is left behind. Throws AccountDeletionError(storage_cleanup_failed).
+ */
+export async function removeAccountStorage(userId, env, fetchImpl) {
+  let removed = 0;
+  for (let round = 0; round < STORAGE_MAX_ROUNDS; round += 1) {
+    const objects = await listAccountStorageObjects(userId, env, fetchImpl);
+    if (objects.length === 0) return removed;
+
+    const byBucket = new Map();
+    for (const object of objects) {
+      if (typeof object?.bucket_id !== 'string' || typeof object?.object_name !== 'string' ||
+          object.bucket_id === '' || object.object_name === '') {
+        throw new AccountDeletionError(DeletionErrorCode.storageCleanupFailed, 502);
+      }
+      if (!byBucket.has(object.bucket_id)) byBucket.set(object.bucket_id, []);
+      byBucket.get(object.bucket_id).push(object.object_name);
+    }
+    for (const [bucket, names] of byBucket) {
+      for (let index = 0; index < names.length; index += STORAGE_DELETE_BATCH) {
+        let response;
+        try {
+          response = await fetchImpl(`${env.SUPABASE_URL}/storage/v1/object/${encodeURIComponent(bucket)}`, {
+            method: 'DELETE',
+            headers: adminHeaders(env),
+            body: JSON.stringify({ prefixes: names.slice(index, index + STORAGE_DELETE_BATCH) }),
+          });
+        } catch (_) {
+          throw new AccountDeletionError(DeletionErrorCode.storageCleanupFailed, 502);
+        }
+        if (!response.ok) {
+          console.error('[account-delete] storage delete failed');
+          throw new AccountDeletionError(DeletionErrorCode.storageCleanupFailed, 502);
+        }
+      }
+    }
+    removed += objects.length;
+  }
+  throw new AccountDeletionError(DeletionErrorCode.storageCleanupFailed, 502);
+}
+
+async function listAccountStorageObjects(userId, env, fetchImpl) {
+  let response;
+  try {
+    response = await fetchImpl(`${env.SUPABASE_URL}/rest/v1/rpc/account_storage_objects`, {
+      method: 'POST',
+      headers: adminHeaders(env),
+      body: JSON.stringify({ p_user: userId }),
+    });
+  } catch (_) {
+    throw new AccountDeletionError(DeletionErrorCode.storageCleanupFailed, 502);
+  }
+  const rows = response.ok ? await readJsonOrNull(response) : null;
+  if (!Array.isArray(rows)) {
+    console.error('[account-delete] storage inventory failed');
+    throw new AccountDeletionError(DeletionErrorCode.storageCleanupFailed, 502);
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
 // R2 cleanup
 // ---------------------------------------------------------------------------
 
@@ -925,15 +1246,17 @@ async function sweepAccountPrefix(userId, env) {
  */
 export async function deleteAuthUser(userId, env, fetchImpl) {
   try {
-    const response = await fetchImpl(`${env.SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+    await fetchImpl(`${env.SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
       method: 'DELETE',
       headers: adminHeaders(env),
       body: JSON.stringify({ should_soft_delete: false }),
     });
-    if (response.ok || response.status === 404) return 'deleted';
   } catch (_) {
     // Settled below.
   }
+  // Even a clean success is confirmed: the account (and with it every session
+  // and refresh token, which the auth schema cascades) is reported gone only
+  // when Supabase Auth no longer finds the user.
   return readAuthUserState(userId, env, fetchImpl);
 }
 

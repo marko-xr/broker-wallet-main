@@ -53,7 +53,9 @@ import { toHex } from './toolkit_content.js';
  *                          (Toolkit cloud documents; see toolkit_documents.js.
  *                          Answer 404 unless TOOLKIT_DOCUMENTS_ENABLED is "true")
  *   POST /account/delete   (see account_deletion.js)
- *   POST /account/delete/challenge (phone accounts' deletion code; see account_deletion.js)
+ *   POST /account/delete/challenge (recent reauthentication for Delete Account:
+ *                          phone code, Google or Apple; see account_deletion.js
+ *                          and provider_reauth.js)
  *   POST /account/contact-phone/start|confirm, /account/phone-identity/start|confirm
  *                          (Model X phone numbers; see phone_verification.js.
  *                          Answer 503 until an SMS verification provider is set)

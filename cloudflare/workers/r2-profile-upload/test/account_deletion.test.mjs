@@ -23,6 +23,14 @@ import {
   handleAccountDeletionChallenge,
   runDeletionFinalizer,
 } from '../account_deletion.js';
+import {
+  APPLE_JWKS_URL,
+  APPLE_REVOKE_URL,
+  APPLE_TOKEN_URL,
+  GOOGLE_JWKS_URL,
+  resetProviderKeyCache,
+  sha256Hex,
+} from '../provider_reauth.js';
 
 const SUPABASE_URL = 'https://project.supabase.test';
 const PUBLISHABLE = 'sb_publishable_test';
@@ -167,9 +175,14 @@ class FakeSupabase {
     this.validTokens = new Set();
     this.activeSessionAllowed = true;
     this.media = [];
+    // Supabase Storage objects: { bucket_id, object_name, owner }.
+    this.storageObjects = [];
+    this.storageInventoryStatus = 200;
+    this.storageDeleteStatus = 200;
+    this.stickyStorage = false;
     this.jobs = [];
     this.calls = [];
-    this.adminDeleteBehaviour = 'normal'; // normal | fail | throw | throw-after-delete
+    this.adminDeleteBehaviour = 'normal'; // normal | fail | throw | throw-after-delete | lie
     this.adminGetBehaviour = 'normal'; // normal | fail
     this.jobsUnavailable = false;
     this.passwordStatus = null;
@@ -267,9 +280,29 @@ class FakeSupabase {
       return new Response(null, { status: 204 });
     }
 
-    if (parsed.pathname.startsWith('/rest/v1/rpc/account_deletion_challenge_')) {
+    if (parsed.pathname.startsWith('/rest/v1/rpc/account_reauth_challenge_')) {
       assert.equal(headers.apikey, SECRET);
       return this.challengeRpc(parsed.pathname.slice('/rest/v1/rpc/'.length), JSON.parse(init.body));
+    }
+
+    if (parsed.pathname === '/rest/v1/rpc/account_storage_objects') {
+      assert.equal(headers.apikey, SECRET);
+      if (this.storageInventoryStatus !== 200) return json({ message: 'unavailable' }, this.storageInventoryStatus);
+      const { p_user: owner } = JSON.parse(init.body);
+      return json(this.storageObjects.filter((row) => row.owner === owner)
+        .map((row) => ({ bucket_id: row.bucket_id, object_name: row.object_name })));
+    }
+
+    if (parsed.pathname.startsWith('/storage/v1/object/')) {
+      assert.equal(headers.apikey, SECRET);
+      assert.equal(method, 'DELETE');
+      if (this.storageDeleteStatus !== 200) return json({ message: 'unavailable' }, this.storageDeleteStatus);
+      const bucket = decodeURIComponent(parsed.pathname.slice('/storage/v1/object/'.length));
+      const { prefixes } = JSON.parse(init.body);
+      this.storageObjects = this.storageObjects.filter(
+        (row) => !(row.bucket_id === bucket && prefixes.includes(row.object_name) && !this.stickyStorage),
+      );
+      return json([]);
     }
 
     if (parsed.pathname === '/auth/v1/otp') {
@@ -353,6 +386,7 @@ class FakeSupabase {
       assert.equal(JSON.parse(init.body).should_soft_delete, false);
       this.beforeAdminDelete?.();
       if (this.adminDeleteBehaviour === 'fail') return json({ error_code: 'unexpected_failure' }, 500);
+      if (this.adminDeleteBehaviour === 'lie') return json({}); // a success the read-back contradicts
       if (this.adminDeleteBehaviour === 'throw') throw new Error('connection reset');
       const existed = this.users.delete(userId);
       this.media = this.media.filter((row) => row.owner_id !== userId); // the cascade
@@ -363,30 +397,45 @@ class FakeSupabase {
     throw new Error(`unexpected request ${method} ${parsed.pathname}`);
   };
 
+  // Mirrors the challenge functions of 20261202120000_account_reauthentication.sql.
   challengeRpc(name, args) {
     const refusal = (message) => json({ code: 'P0001', message }, 400);
-    // Model X: only accounts created by phone hold a sign-in number.
-    const phoneAccount = Boolean(this.users.get(args.p_user)?.phone);
-    if (name === 'account_deletion_challenge_issue') {
-      if (!phoneAccount) return refusal('not_available_for_account');
+    assert.equal(args.p_purpose, 'account_deletion');
+    const user = this.users.get(args.p_user);
+    if (name === 'account_reauth_challenge_issue') {
+      if ((args.p_method === 'apple') !== (args.p_nonce_hash !== null)) return refusal('invalid_request');
+      const eligible = args.p_method === 'phone'
+        ? Boolean(user?.phone && user?.phone_confirmed_at)
+        : (user?.identities ?? []).some((entry) => entry.provider === args.p_method);
+      if (!eligible) return refusal('not_available_for_account');
       if (this.challengeIssueRefusal) return refusal(this.challengeIssueRefusal);
-      this.challenges.set(args.p_user, { session: args.p_session, attempts: 0, consumed: false, expired: false });
+      this.challenges.set(args.p_user, {
+        session: args.p_session,
+        method: args.p_method,
+        nonceHash: args.p_nonce_hash,
+        issuedAt: this.clock.now().toISOString(),
+        attempts: 0,
+        consumed: false,
+        expired: false,
+      });
       return json('issued');
     }
     const challenge = this.challenges.get(args.p_user);
-    if (name === 'account_deletion_challenge_attempt') {
-      if (!challenge || challenge.consumed || challenge.session !== args.p_session) return json('challenge_required');
-      if (challenge.expired) return json('challenge_expired');
+    const usable = Boolean(challenge) && !challenge.consumed &&
+      challenge.session === args.p_session && challenge.method === args.p_method;
+    if (name === 'account_reauth_challenge_attempt') {
+      if (!usable) return json({ outcome: 'challenge_required' });
+      if (challenge.expired) return json({ outcome: 'challenge_expired' });
       if (challenge.attempts >= 5) {
         challenge.expired = true;
-        return json('too_many_attempts');
+        return json({ outcome: 'too_many_attempts' });
       }
       challenge.attempts += 1;
-      return json('ok');
+      return json({ outcome: 'ok', issued_at: challenge.issuedAt, nonce_hash: challenge.nonceHash });
     }
-    if (name === 'account_deletion_challenge_consume') {
+    if (name === 'account_reauth_challenge_consume') {
       if (this.consumeOverride !== undefined) return json(this.consumeOverride);
-      const ok = Boolean(challenge) && !challenge.consumed && !challenge.expired && challenge.session === args.p_session;
+      const ok = usable && !challenge.expired;
       if (ok) challenge.consumed = true;
       return json(ok);
     }
@@ -1284,8 +1333,10 @@ test('phone: the challenge sends a code to the account\'s own confirmed number, 
   const result = await callChallenge(ctx, { authorization: phoneBearer(ctx) });
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { status: 'code_sent', expiresInSeconds: 600 });
-  const issue = ctx.supabase.callsTo('/rest/v1/rpc/account_deletion_challenge_issue')[0];
-  assert.deepEqual(JSON.parse(issue.body), { p_user: PAT, p_session: SESSION_1 });
+  const issue = ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_issue')[0];
+  assert.deepEqual(JSON.parse(issue.body), {
+    p_user: PAT, p_session: SESSION_1, p_purpose: 'account_deletion', p_method: 'phone', p_nonce_hash: null,
+  });
   const otp = ctx.supabase.callsTo('/auth/v1/otp');
   assert.equal(otp.length, 1);
   assert.deepEqual(JSON.parse(otp[0].body), { phone: PAT_PHONE, create_user: false });
@@ -1299,7 +1350,7 @@ test('phone: an email account gets no challenge and no SMS', async () => {
   assert.equal(result.status, 409);
   assert.deepEqual(result.body, { error: 'reauthentication_unsupported' });
   assert.equal(ctx.supabase.callsTo('/auth/v1/otp').length, 0);
-  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_deletion_challenge_issue').length, 0);
+  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_issue').length, 0);
 });
 
 test('phone: a superseded session or a recovery session cannot ask for a code', async () => {
@@ -1368,8 +1419,8 @@ test('phone: a valid code deletes exactly this account through the existing life
   const revoke = ctx.supabase.callsTo('/auth/v1/logout')[0];
   assert.equal(revoke.headers.Authorization, 'Bearer phone-check-session', 'the check session is revoked');
   const order = ctx.supabase.calls.map((call) => call.path);
-  assert.ok(order.indexOf('/auth/v1/logout') < order.indexOf('/rest/v1/rpc/account_deletion_challenge_consume'));
-  assert.ok(order.indexOf('/rest/v1/rpc/account_deletion_challenge_consume') < order.indexOf('/rest/v1/account_deletion_jobs'));
+  assert.ok(order.indexOf('/auth/v1/logout') < order.indexOf('/rest/v1/rpc/account_reauth_challenge_consume'));
+  assert.ok(order.indexOf('/rest/v1/rpc/account_reauth_challenge_consume') < order.indexOf('/rest/v1/account_deletion_jobs'));
   assert.equal(ctx.supabase.callsTo('/auth/v1/token').length, 0, 'no password involved');
 });
 
@@ -1411,7 +1462,7 @@ test('phone: a superseded session cannot use a code, even the right one', async 
   const result = await callDelete(ctx, { authorization, body: { code: SMS_CODE } });
   assert.equal(result.status, 403);
   assert.deepEqual(result.body, { error: 'session_superseded' });
-  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_deletion_challenge_attempt').length, 0);
+  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_attempt').length, 0);
   assert.equal(ctx.supabase.users.has(PAT), true);
 });
 
@@ -1456,7 +1507,7 @@ test('phone: if the check session cannot be revoked, nothing is deleted', async 
   await callChallenge(ctx, { authorization });
   const result = await callDelete(ctx, { authorization, body: { code: SMS_CODE } });
   assert.equal(result.status, 503);
-  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_deletion_challenge_consume').length, 0);
+  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_consume').length, 0);
   assert.equal(ctx.supabase.users.has(PAT), true);
 });
 
@@ -1481,7 +1532,7 @@ test('phone: a malformed code is refused before any check', async () => {
     const result = await callDelete(ctx, { authorization, body: { code } });
     assert.equal(result.status, 403, String(code));
   }
-  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_deletion_challenge_attempt').length, 0);
+  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_attempt').length, 0);
   assert.equal(ctx.supabase.callsTo('/auth/v1/verify').length, 0);
 });
 
@@ -1537,4 +1588,652 @@ test('phone: nothing about the number, code or session is logged', async () => {
   for (const secret of [PAT_PHONE, '999999', SMS_CODE, PAT, SESSION_1, 'phone-check-session', 'Bearer']) {
     assert.equal(text.includes(secret), false, secret);
   }
+});
+
+// ===========================================================================
+// Task 02D: Google and Apple proofs, Apple revocation, Supabase Storage
+// cleanup, the confirmed auth delete and strict check-session revocation
+// ===========================================================================
+
+const GIA = '55555555-5555-4555-8555-555555555555'; // Google only
+const APL = '66666666-6666-4666-8666-666666666666'; // Apple only
+const LNK = '77777777-7777-4777-8777-777777777777'; // email + linked Apple identity
+const GIA_SUB = '109876543210987654321';
+const OTHER_GOOGLE_SUB = '100000000000000000001';
+const APL_SUB = '001234.abcdef0123456789abcdef0123456789.0123';
+const LNK_SUB = '001234.fedcba9876543210fedcba9876543210.3210';
+const OTHER_APPLE_SUB = '009999.99999999999999999999999999999999.9999';
+const WEB_CLIENT = 'web-client.apps.googleusercontent.com';
+const IOS_CLIENT = 'ios-client.apps.googleusercontent.com';
+const BUNDLE_ID = 'com.nmodigital.brokerwallet';
+const TEAM_ID = 'TEAMID1234';
+const KEY_ID = 'KEYID12345';
+const APPLE_CODE = 'c0de.apple.authorization.0001';
+
+const RSA = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
+const googleSigningKey = await crypto.subtle.generateKey(RSA, true, ['sign', 'verify']);
+const appleSigningKey = await crypto.subtle.generateKey(RSA, true, ['sign', 'verify']);
+const strangerSigningKey = await crypto.subtle.generateKey(RSA, true, ['sign', 'verify']);
+const appleClientKey = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+
+function b64u(bytes) {
+  return Buffer.from(bytes).toString('base64url');
+}
+
+async function publicJwk(pair, kid) {
+  const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+  return { kty: 'RSA', n: jwk.n, e: jwk.e, kid, alg: 'RS256', use: 'sig' };
+}
+
+async function signJwt(pair, header, payload) {
+  const input = `${base64Url(header)}.${base64Url(payload)}`;
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(input));
+  return `${input}.${b64u(new Uint8Array(signature))}`;
+}
+
+const GOOGLE_JWKS = [await publicJwk(googleSigningKey, 'g1')];
+const APPLE_JWKS = [await publicJwk(appleSigningKey, 'a1')];
+const applePkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', appleClientKey.privateKey));
+const APPLE_PEM = `-----BEGIN PRIVATE KEY-----\n${Buffer.from(applePkcs8).toString('base64').match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----\n`;
+
+const PROVIDER_ENV = {
+  GOOGLE_CLIENT_IDS: `${WEB_CLIENT}, ${IOS_CLIENT}`,
+  APPLE_CLIENT_IDS: BUNDLE_ID,
+  APPLE_TEAM_ID: TEAM_ID,
+  APPLE_KEY_ID: KEY_ID,
+  APPLE_PRIVATE_KEY: APPLE_PEM,
+};
+
+function decodeSegment(segment) {
+  return JSON.parse(Buffer.from(segment, 'base64url').toString());
+}
+
+/** Google's key endpoint and Apple's key, token and revoke endpoints. */
+class FakeProviders {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.googleJwksStatus = 200;
+    this.appleJwksStatus = 200;
+    this.jwksCalls = { google: 0, apple: 0 };
+    // Authorization codes Apple issued: code -> the Apple subject it belongs to.
+    this.appleCodes = new Map([[APPLE_CODE, APL_SUB]]);
+    this.usedCodes = new Set();
+    this.tokenStatus = null;
+    this.revokeStatus = 200;
+    this.revoked = [];
+    this.tokenCalls = 0;
+    this.revokeCalls = 0;
+    this.onRevoke = null;
+    this.calls = [];
+  }
+
+  async verifyClientSecret(secret, clientId) {
+    const [header, payload, signature] = secret.split('.');
+    const h = decodeSegment(header);
+    const p = decodeSegment(payload);
+    const valid = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      appleClientKey.publicKey,
+      Buffer.from(signature, 'base64url'),
+      new TextEncoder().encode(`${header}.${payload}`),
+    );
+    return valid && h.alg === 'ES256' && h.kid === KEY_ID && p.iss === TEAM_ID && p.sub === clientId &&
+      p.aud === 'https://appleid.apple.com' && p.exp > p.iat && p.exp - p.iat <= 15777000;
+  }
+
+  fetch = async (url, init = {}) => {
+    const method = init.method ?? 'GET';
+    this.calls.push({ url, method });
+    if (url === GOOGLE_JWKS_URL) {
+      this.jwksCalls.google += 1;
+      if (this.googleJwksStatus !== 200) return json({}, this.googleJwksStatus);
+      return new Response(JSON.stringify({ keys: GOOGLE_JWKS }), {
+        status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' },
+      });
+    }
+    if (url === APPLE_JWKS_URL) {
+      this.jwksCalls.apple += 1;
+      if (this.appleJwksStatus !== 200) return json({}, this.appleJwksStatus);
+      return json({ keys: APPLE_JWKS });
+    }
+    if (url === APPLE_TOKEN_URL || url === APPLE_REVOKE_URL) {
+      assert.equal(method, 'POST');
+      assert.equal(init.headers['Content-Type'], 'application/x-www-form-urlencoded');
+      const form = new URLSearchParams(init.body);
+      if (!(await this.verifyClientSecret(form.get('client_secret'), form.get('client_id')))) {
+        return json({ error: 'invalid_client' }, 400);
+      }
+      if (url === APPLE_TOKEN_URL) {
+        this.tokenCalls += 1;
+        if (this.tokenStatus) return json({ error: 'server_error' }, this.tokenStatus);
+        assert.equal(form.get('grant_type'), 'authorization_code');
+        const code = form.get('code');
+        const sub = this.appleCodes.get(code);
+        if (!sub || this.usedCodes.has(code)) return json({ error: 'invalid_grant' }, 400);
+        this.usedCodes.add(code);
+        return json({
+          access_token: `apple-access-${sub}`,
+          refresh_token: `apple-refresh-${sub}`,
+          token_type: 'Bearer',
+          expires_in: 3600,
+          id_token: `${base64Url({ alg: 'RS256', kid: 'a1' })}.${base64Url({ sub, aud: form.get('client_id') })}.sig`,
+        });
+      }
+      this.revokeCalls += 1;
+      this.onRevoke?.();
+      if (this.revokeStatus !== 200) return json({ error: 'invalid_request' }, this.revokeStatus);
+      this.revoked.push({ token: form.get('token'), hint: form.get('token_type_hint'), clientId: form.get('client_id') });
+      return new Response(null, { status: 200 });
+    }
+    throw new Error(`unexpected provider request ${method} ${url}`);
+  };
+}
+
+function isProviderUrl(url) {
+  return url.startsWith('https://www.googleapis.com/') || url.startsWith('https://appleid.apple.com/');
+}
+
+function providerSetup(options) {
+  resetProviderKeyCache();
+  const ctx = setup(options);
+  Object.assign(ctx.env, PROVIDER_ENV);
+  ctx.providers = new FakeProviders(ctx);
+  ctx.fetch = (url, init) => (isProviderUrl(url) ? ctx.providers.fetch(url, init) : ctx.supabase.fetch(url, init));
+  ctx.supabase.users.set(GIA, {
+    id: GIA, email: 'gia@gmail.example.test',
+    identities: [{ provider: 'google', id: GIA_SUB, identity_data: { sub: GIA_SUB } }],
+  });
+  ctx.supabase.users.set(APL, {
+    id: APL, email: 'apl@privaterelay.example.test',
+    identities: [{ provider: 'apple', id: APL_SUB, identity_data: { sub: APL_SUB } }],
+  });
+  ctx.supabase.users.set(LNK, {
+    id: LNK, email: 'lnk@example.test',
+    identities: [{ provider: 'email' }, { provider: 'apple', id: LNK_SUB, identity_data: { sub: LNK_SUB } }],
+  });
+  ctx.supabase.passwords.set('lnk@example.test', { password: 'Lnk-Password-1', userId: LNK });
+  return ctx;
+}
+
+const bearerFor = (ctx, userId, sessionId = SESSION_1) =>
+  `Bearer ${ctx.supabase.issue(userId, [{ method: 'oauth', timestamp: 1 }], sessionId)}`;
+
+async function challengeP(ctx, { authorization, body }) {
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  if (authorization !== undefined) headers.set('Authorization', authorization);
+  const request = new Request('https://media-api.test/account/delete/challenge', {
+    method: 'POST', headers, body: body === undefined ? '' : JSON.stringify(body),
+  });
+  const response = await handleAccountDeletionChallenge(request, ctx.env, { respond, fetchImpl: ctx.fetch });
+  const text = await response.text();
+  return { status: response.status, text, body: text ? JSON.parse(text) : null };
+}
+
+async function deleteP(ctx, { authorization, body }) {
+  const request = new Request('https://media-api.test/account/delete', {
+    method: 'POST',
+    headers: new Headers({ 'Content-Type': 'application/json', Authorization: authorization }),
+    body: JSON.stringify(body),
+  });
+  const response = await handleAccountDeletion(request, ctx.env, { respond, fetchImpl: ctx.fetch, now: ctx.clock.now });
+  const text = await response.text();
+  return { status: response.status, text, body: text ? JSON.parse(text) : null };
+}
+
+const nowSeconds = (ctx) => Math.floor(ctx.clock.ms / 1000);
+
+function googleToken(ctx, overrides = {}, { pair = googleSigningKey, header = {} } = {}) {
+  const iat = nowSeconds(ctx);
+  return signJwt(pair, { alg: 'RS256', kid: 'g1', typ: 'JWT', ...header }, {
+    iss: 'https://accounts.google.com', aud: WEB_CLIENT, azp: 'android-client', sub: GIA_SUB,
+    email: 'gia@gmail.example.test', email_verified: true, nonce: 'process-nonce-hash', iat, exp: iat + 3600, ...overrides,
+  });
+}
+
+function appleToken(ctx, nonceHash, overrides = {}, { pair = appleSigningKey } = {}) {
+  const iat = nowSeconds(ctx);
+  return signJwt(pair, { alg: 'RS256', kid: 'a1' }, {
+    iss: 'https://appleid.apple.com', aud: BUNDLE_ID, sub: APL_SUB, nonce: nonceHash, nonce_supported: true,
+    email: 'apl@privaterelay.example.test', iat, exp: iat + 600, ...overrides,
+  });
+}
+
+/** A challenge, then the provider's sheet a few seconds later. */
+async function googleChallenge(ctx, authorization) {
+  const challenge = await challengeP(ctx, { authorization, body: { method: 'google' } });
+  assert.equal(challenge.status, 200, challenge.text);
+  ctx.clock.advance(5000);
+  return challenge;
+}
+
+async function appleChallenge(ctx, authorization) {
+  const challenge = await challengeP(ctx, { authorization, body: { method: 'apple' } });
+  assert.equal(challenge.status, 200, challenge.text);
+  ctx.clock.advance(5000);
+  return { challenge, nonceHash: await sha256Hex(challenge.body.nonce) };
+}
+
+function assertNothingDeleted(ctx, userId, keys = []) {
+  assert.equal(ctx.supabase.users.has(userId), true, 'the account still exists');
+  assert.equal(ctx.supabase.job(userId), null, 'no deletion job is left behind');
+  for (const key of keys) assert.equal(ctx.bucket.objects.has(key), true, `${key} kept`);
+  assert.equal(ctx.supabase.callsTo('/auth/v1/admin/users/', 'DELETE').length, 0, 'no auth delete');
+}
+
+test('google: a fresh token for the account\'s own Google identity deletes it, without any Supabase sign-in', async () => {
+  const key = `profiles/${GIA}/g1.jpg`;
+  const ctx = providerSetup({ bucketKeys: [key] });
+  ctx.supabase.media = [mediaRow(GIA, 'g1')];
+  const authorization = bearerFor(ctx, GIA);
+
+  const challenge = await googleChallenge(ctx, authorization);
+  assert.deepEqual(challenge.body, { status: 'challenge_issued', method: 'google', expiresInSeconds: 600 });
+  const issue = JSON.parse(ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_issue')[0].body);
+  assert.deepEqual(issue, { p_user: GIA, p_session: SESSION_1, p_purpose: 'account_deletion', p_method: 'google', p_nonce_hash: null });
+
+  const result = await deleteP(ctx, { authorization, body: { method: 'google', idToken: await googleToken(ctx) } });
+  assert.equal(result.status, 200, result.text);
+  assert.deepEqual(result.body, { status: 'deleted', mediaObjectsRemoved: 1 });
+  assert.equal(ctx.supabase.users.has(GIA), false);
+  assert.equal(ctx.bucket.objects.has(key), false);
+  for (const path of ['/auth/v1/token', '/auth/v1/verify', '/auth/v1/logout', '/auth/v1/otp']) {
+    assert.equal(ctx.supabase.callsTo(path).length, 0, `${path}: the proof creates no Supabase session`);
+  }
+
+  const order = ctx.supabase.calls.map((call) => `${call.method} ${call.path}`);
+  const at = (entry) => order.indexOf(entry);
+  assert.ok(at('POST /rest/v1/rpc/account_reauth_challenge_attempt') < at('POST /rest/v1/rpc/account_reauth_challenge_consume'));
+  assert.ok(at('POST /rest/v1/rpc/account_reauth_challenge_consume') < at('POST /rest/v1/account_deletion_jobs'));
+  assert.ok(at('POST /rest/v1/account_deletion_jobs') < at('POST /rest/v1/rpc/account_storage_objects'));
+  assert.ok(at('POST /rest/v1/rpc/account_storage_objects') < at(`DELETE /auth/v1/admin/users/${GIA}`));
+  assert.ok(at(`DELETE /auth/v1/admin/users/${GIA}`) < order.lastIndexOf(`GET /auth/v1/admin/users/${GIA}`),
+    'the auth delete is confirmed by reading the user back');
+});
+
+test('google: the iOS client is an accepted audience too', async () => {
+  const ctx = providerSetup();
+  const authorization = bearerFor(ctx, GIA);
+  await googleChallenge(ctx, authorization);
+  const result = await deleteP(ctx, { authorization, body: { method: 'google', idToken: await googleToken(ctx, { aud: IOS_CLIENT }) } });
+  assert.equal(result.status, 200, result.text);
+});
+
+test('google: a token older than the challenge, from the future, expired, not for this app or not signed by Google deletes nothing', async () => {
+  const cases = [
+    ['issued before the challenge', (ctx) => googleToken(ctx, { iat: nowSeconds(ctx) - 5 - 61 })],
+    ['issued in the future', (ctx) => googleToken(ctx, { iat: nowSeconds(ctx) + 120 })],
+    ['expired', (ctx) => googleToken(ctx, { exp: nowSeconds(ctx) - 1 })],
+    ['another app', (ctx) => googleToken(ctx, { aud: 'someone-else.apps.googleusercontent.com' })],
+    ['several audiences', (ctx) => googleToken(ctx, { aud: [WEB_CLIENT, 'someone-else'] })],
+    ['another issuer', (ctx) => googleToken(ctx, { iss: 'https://accounts.example.test' })],
+    ['no subject', (ctx) => googleToken(ctx, { sub: '' })],
+    ['signed by another key', (ctx) => googleToken(ctx, {}, { pair: strangerSigningKey })],
+    ['not RS256', (ctx) => googleToken(ctx, {}, { header: { alg: 'HS256' } })],
+    ['not a JWT', () => Promise.resolve('not-a-token')],
+    ['a tampered payload', async (ctx) => {
+      const [h, , s] = (await googleToken(ctx)).split('.');
+      return `${h}.${base64Url({ iss: 'https://accounts.google.com', aud: WEB_CLIENT, sub: GIA_SUB })}.${s}`;
+    }],
+  ];
+  for (const [name, makeToken] of cases) {
+    const key = `profiles/${GIA}/keep.jpg`;
+    const ctx = providerSetup({ bucketKeys: [key] });
+    const authorization = bearerFor(ctx, GIA);
+    await googleChallenge(ctx, authorization);
+    const result = await deleteP(ctx, { authorization, body: { method: 'google', idToken: await makeToken(ctx) } });
+    assert.equal(result.status, 403, `${name}: ${result.text}`);
+    assert.deepEqual(result.body, { error: 'reauthentication_failed' }, name);
+    assertNothingDeleted(ctx, GIA, [key]);
+    assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_consume').length, 0, `${name}: challenge kept`);
+  }
+});
+
+test('google: a token of another Google account is provider_mismatch, and the right one may follow', async () => {
+  const ctx = providerSetup();
+  const authorization = bearerFor(ctx, GIA);
+  await googleChallenge(ctx, authorization);
+  const wrong = await deleteP(ctx, { authorization, body: { method: 'google', idToken: await googleToken(ctx, { sub: OTHER_GOOGLE_SUB }) } });
+  assert.equal(wrong.status, 403);
+  assert.deepEqual(wrong.body, { error: 'provider_mismatch' });
+  assertNothingDeleted(ctx, GIA);
+
+  const right = await deleteP(ctx, { authorization, body: { method: 'google', idToken: await googleToken(ctx) } });
+  assert.equal(right.status, 200, right.text);
+  assert.equal(ctx.supabase.users.has(GIA), false);
+});
+
+test('google: without this session\'s challenge the token is never checked', async () => {
+  const none = providerSetup();
+  const noChallenge = await deleteP(none, { authorization: bearerFor(none, GIA), body: { method: 'google', idToken: await googleToken(none) } });
+  assert.equal(noChallenge.status, 409);
+  assert.deepEqual(noChallenge.body, { error: 'challenge_required' });
+  assert.equal(none.providers.jwksCalls.google, 0);
+  assertNothingDeleted(none, GIA);
+
+  const other = providerSetup();
+  await googleChallenge(other, bearerFor(other, GIA, SESSION_1));
+  const stolen = await deleteP(other, {
+    authorization: bearerFor(other, GIA, SESSION_2), body: { method: 'google', idToken: await googleToken(other) },
+  });
+  assert.equal(stolen.status, 409, 'a challenge another session asked for cannot be used');
+  assert.deepEqual(stolen.body, { error: 'challenge_required' });
+  assertNothingDeleted(other, GIA);
+});
+
+test('google: a used challenge cannot be replayed after a deletion that stopped', async () => {
+  const key = `profiles/${GIA}/g1.jpg`;
+  const ctx = providerSetup({ bucketKeys: [key] });
+  const authorization = bearerFor(ctx, GIA);
+  await googleChallenge(ctx, authorization);
+  const idToken = await googleToken(ctx);
+  ctx.supabase.storageInventoryStatus = 500;
+  const first = await deleteP(ctx, { authorization, body: { method: 'google', idToken } });
+  assert.equal(first.status, 502);
+  assert.deepEqual(first.body, { error: 'storage_cleanup_failed' });
+  assertNothingDeleted(ctx, GIA, [key]);
+
+  ctx.supabase.storageInventoryStatus = 200;
+  const replay = await deleteP(ctx, { authorization, body: { method: 'google', idToken } });
+  assert.equal(replay.status, 409);
+  assert.deepEqual(replay.body, { error: 'challenge_required' });
+  assertNothingDeleted(ctx, GIA, [key]);
+});
+
+test('google: an account without a Google identity has no Google proof; a Google-only account has no password', async () => {
+  const ctx = providerSetup();
+  const alice = `Bearer ${ctx.supabase.issue(ALICE, undefined, SESSION_1)}`;
+  const challenge = await challengeP(ctx, { authorization: alice, body: { method: 'google' } });
+  assert.equal(challenge.status, 409);
+  assert.deepEqual(challenge.body, { error: 'reauthentication_unsupported' });
+  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_issue').length, 0);
+  const deletion = await deleteP(ctx, { authorization: alice, body: { method: 'google', idToken: await googleToken(ctx) } });
+  assert.equal(deletion.status, 409);
+  assert.equal(ctx.supabase.users.has(ALICE), true);
+
+  const password = await deleteP(ctx, { authorization: bearerFor(ctx, GIA), body: { password: 'anything' } });
+  assert.equal(password.status, 409);
+  assert.deepEqual(password.body, { error: 'reauthentication_unsupported' });
+  assert.equal(ctx.supabase.callsTo('/auth/v1/token').length, 0);
+
+  const unknown = await deleteP(ctx, { authorization: bearerFor(ctx, GIA), body: { method: 'facebook', idToken: 'x' } });
+  assert.equal(unknown.status, 400);
+  assert.deepEqual(unknown.body, { error: 'invalid_request' });
+});
+
+test('google: a Worker without Google client IDs, or without Google\'s keys, deletes nothing', async () => {
+  const unconfigured = providerSetup();
+  delete unconfigured.env.GOOGLE_CLIENT_IDS;
+  const challenge = await challengeP(unconfigured, { authorization: bearerFor(unconfigured, GIA), body: { method: 'google' } });
+  assert.equal(challenge.status, 503);
+  assert.deepEqual(challenge.body, { error: 'verification_unavailable' });
+  assert.equal(unconfigured.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_issue').length, 0);
+
+  const down = providerSetup();
+  const authorization = bearerFor(down, GIA);
+  await googleChallenge(down, authorization);
+  down.providers.googleJwksStatus = 500;
+  const result = await deleteP(down, { authorization, body: { method: 'google', idToken: await googleToken(down) } });
+  assert.equal(result.status, 503);
+  assert.deepEqual(result.body, { error: 'verification_unavailable' });
+  assertNothingDeleted(down, GIA);
+});
+
+test('google: an unknown key id refreshes Google\'s keys at most once a minute', async () => {
+  const second = providerSetup();
+  const bearer = bearerFor(second, GIA);
+  await googleChallenge(second, bearer);
+  for (let index = 0; index < 3; index += 1) {
+    const result = await deleteP(second, { authorization: bearer, body: { method: 'google', idToken: await googleToken(second, {}, { header: { kid: 'rotated' } }) } });
+    assert.equal(result.status, 403);
+  }
+  assert.equal(second.providers.jwksCalls.google, 1, 'no refresh storm from made-up key ids');
+  second.clock.advance(61 * 1000);
+  await deleteP(second, { authorization: bearer, body: { method: 'google', idToken: await googleToken(second, {}, { header: { kid: 'rotated' } }) } });
+  assert.equal(second.providers.jwksCalls.google, 2);
+});
+
+test('apple: the challenge stores only the hash of its nonce; a matching token deletes the account after Apple revokes the app\'s tokens', async () => {
+  const key = `profiles/${APL}/a1.jpg`;
+  const ctx = providerSetup({ bucketKeys: [key] });
+  ctx.supabase.media = [mediaRow(APL, 'a1')];
+  const authorization = bearerFor(ctx, APL);
+
+  const { challenge, nonceHash } = await appleChallenge(ctx, authorization);
+  assert.equal(challenge.body.status, 'challenge_issued');
+  assert.equal(challenge.body.method, 'apple');
+  assert.match(challenge.body.nonce, /^[A-Za-z0-9_-]{43}$/);
+  const issue = JSON.parse(ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_issue')[0].body);
+  assert.equal(issue.p_nonce_hash, nonceHash);
+  assert.equal(JSON.stringify(issue).includes(challenge.body.nonce), false, 'the raw nonce is never stored');
+
+  let atRevoke = null;
+  ctx.providers.onRevoke = () => {
+    atRevoke = {
+      job: ctx.supabase.job(APL)?.status ?? null,
+      userExists: ctx.supabase.users.has(APL),
+      mediaKept: ctx.bucket.objects.has(key),
+    };
+  };
+  const result = await deleteP(ctx, {
+    authorization,
+    body: { method: 'apple', idToken: await appleToken(ctx, nonceHash), authorizationCode: APPLE_CODE },
+  });
+  assert.equal(result.status, 200, result.text);
+  assert.deepEqual(result.body, { status: 'deleted', mediaObjectsRemoved: 1 });
+  assert.deepEqual(ctx.providers.revoked, [{ token: `apple-refresh-${APL_SUB}`, hint: 'refresh_token', clientId: BUNDLE_ID }]);
+  assert.deepEqual(atRevoke, { job: 'quarantined', userExists: true, mediaKept: true },
+    'Apple revokes after the job is claimed and before anything is deleted');
+  assert.equal(ctx.supabase.users.has(APL), false);
+  assert.equal(ctx.bucket.objects.has(key), false);
+  assert.equal(ctx.supabase.callsTo('/auth/v1/token').length, 0);
+});
+
+test('apple: a token without this challenge\'s nonce, or not for this app, revokes and deletes nothing', async () => {
+  const cases = [
+    ['another nonce', (ctx) => appleToken(ctx, '0'.repeat(64))],
+    ['no nonce', (ctx) => appleToken(ctx, undefined)],
+    ['another app', (ctx, hash) => appleToken(ctx, hash, { aud: 'com.example.other' })],
+    ['a Google issuer', (ctx, hash) => appleToken(ctx, hash, { iss: 'https://accounts.google.com' })],
+    ['signed by another key', (ctx, hash) => appleToken(ctx, hash, {}, { pair: strangerSigningKey })],
+  ];
+  for (const [name, makeToken] of cases) {
+    const ctx = providerSetup();
+    const authorization = bearerFor(ctx, APL);
+    const { nonceHash } = await appleChallenge(ctx, authorization);
+    const result = await deleteP(ctx, {
+      authorization, body: { method: 'apple', idToken: await makeToken(ctx, nonceHash), authorizationCode: APPLE_CODE },
+    });
+    assert.equal(result.status, 403, `${name}: ${result.text}`);
+    assert.deepEqual(result.body, { error: 'reauthentication_failed' }, name);
+    assert.equal(ctx.providers.tokenCalls + ctx.providers.revokeCalls, 0, `${name}: Apple was not called`);
+    assertNothingDeleted(ctx, APL);
+  }
+});
+
+test('apple: a token of another Apple ID is provider_mismatch; an authorization code of another Apple ID cannot stand in', async () => {
+  const mismatch = providerSetup();
+  const bearer = bearerFor(mismatch, APL);
+  const first = await appleChallenge(mismatch, bearer);
+  const wrongToken = await deleteP(mismatch, {
+    authorization: bearer,
+    body: { method: 'apple', idToken: await appleToken(mismatch, first.nonceHash, { sub: OTHER_APPLE_SUB }), authorizationCode: APPLE_CODE },
+  });
+  assert.equal(wrongToken.status, 403);
+  assert.deepEqual(wrongToken.body, { error: 'provider_mismatch' });
+  assertNothingDeleted(mismatch, APL);
+
+  const key = `profiles/${APL}/a1.jpg`;
+  const ctx = providerSetup({ bucketKeys: [key] });
+  ctx.providers.appleCodes.set('code-of-someone-else', OTHER_APPLE_SUB);
+  const authorization = bearerFor(ctx, APL);
+  const { nonceHash } = await appleChallenge(ctx, authorization);
+  const result = await deleteP(ctx, {
+    authorization,
+    body: { method: 'apple', idToken: await appleToken(ctx, nonceHash), authorizationCode: 'code-of-someone-else' },
+  });
+  assert.equal(result.status, 502);
+  assert.deepEqual(result.body, { error: 'apple_revocation_failed' });
+  assert.equal(ctx.providers.revokeCalls, 0, 'nothing of the other Apple ID is revoked');
+  assertNothingDeleted(ctx, APL, [key]);
+});
+
+test('apple: when Apple does not confirm the revocation, nothing is deleted and a new attempt can succeed', async () => {
+  const cases = [
+    ['revoke refused', (ctx) => { ctx.providers.revokeStatus = 400; }, 502, 'apple_revocation_failed'],
+    ['revoke unavailable', (ctx) => { ctx.providers.revokeStatus = 503; }, 503, 'revocation_unavailable'],
+    ['code already used', (ctx) => { ctx.providers.usedCodes.add(APPLE_CODE); }, 502, 'apple_revocation_failed'],
+    ['token endpoint down', (ctx) => { ctx.providers.tokenStatus = 500; }, 503, 'revocation_unavailable'],
+  ];
+  for (const [name, prepare, status, error] of cases) {
+    const key = `profiles/${APL}/a1.jpg`;
+    const ctx = providerSetup({ bucketKeys: [key] });
+    ctx.supabase.media = [mediaRow(APL, 'a1')];
+    prepare(ctx);
+    const authorization = bearerFor(ctx, APL);
+    const { nonceHash } = await appleChallenge(ctx, authorization);
+    const result = await deleteP(ctx, {
+      authorization, body: { method: 'apple', idToken: await appleToken(ctx, nonceHash), authorizationCode: APPLE_CODE },
+    });
+    assert.equal(result.status, status, `${name}: ${result.text}`);
+    assert.deepEqual(result.body, { error }, name);
+    assertNothingDeleted(ctx, APL, [key]);
+    assert.equal(ctx.supabase.media[0].status, 'ready', `${name}: media metadata untouched`);
+
+    // The user repeats the Apple sheet: a new challenge, a new code.
+    ctx.providers.revokeStatus = 200;
+    ctx.providers.tokenStatus = null;
+    ctx.providers.appleCodes.set('second-code', APL_SUB);
+    const again = await appleChallenge(ctx, authorization);
+    const retry = await deleteP(ctx, {
+      authorization, body: { method: 'apple', idToken: await appleToken(ctx, again.nonceHash), authorizationCode: 'second-code' },
+    });
+    assert.equal(retry.status, 200, `${name} retry: ${retry.text}`);
+  }
+});
+
+test('apple: a Worker that cannot revoke Apple tokens refuses Apple accounts before the sheet', async () => {
+  for (const missing of ['APPLE_PRIVATE_KEY', 'APPLE_KEY_ID', 'APPLE_TEAM_ID', 'APPLE_CLIENT_IDS']) {
+    const ctx = providerSetup();
+    delete ctx.env[missing];
+    const authorization = bearerFor(ctx, APL);
+    const challenge = await challengeP(ctx, { authorization, body: { method: 'apple' } });
+    assert.equal(challenge.status, 503, missing);
+    assert.deepEqual(challenge.body, { error: 'revocation_unavailable' }, missing);
+    assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_reauth_challenge_issue').length, 0, missing);
+    const result = await deleteP(ctx, {
+      authorization, body: { method: 'apple', idToken: await appleToken(ctx, '0'.repeat(64)), authorizationCode: APPLE_CODE },
+    });
+    assert.ok(result.status === 503, `${missing}: ${result.text}`);
+    assertNothingDeleted(ctx, APL);
+  }
+});
+
+test('apple: an account with a linked Apple identity must confirm with Apple, whatever else it has', async () => {
+  const ctx = providerSetup();
+  const authorization = bearerFor(ctx, LNK);
+  const password = await deleteP(ctx, { authorization, body: { password: 'Lnk-Password-1' } });
+  assert.equal(password.status, 409);
+  assert.deepEqual(password.body, { error: 'apple_reauthentication_required' });
+  assert.equal(ctx.supabase.callsTo('/auth/v1/token').length, 0, 'the password is not even checked');
+  for (const body of [undefined, { method: 'phone' }, { method: 'google' }]) {
+    const challenge = await challengeP(ctx, { authorization, body });
+    assert.equal(challenge.status, 409);
+    assert.deepEqual(challenge.body, { error: 'apple_reauthentication_required' });
+  }
+  assertNothingDeleted(ctx, LNK);
+
+  ctx.providers.appleCodes.set('lnk-code', LNK_SUB);
+  const { nonceHash } = await appleChallenge(ctx, authorization);
+  const result = await deleteP(ctx, {
+    authorization, body: { method: 'apple', idToken: await appleToken(ctx, nonceHash, { sub: LNK_SUB }), authorizationCode: 'lnk-code' },
+  });
+  assert.equal(result.status, 200, result.text);
+  assert.deepEqual(ctx.providers.revoked.map((entry) => entry.token), [`apple-refresh-${LNK_SUB}`]);
+});
+
+test('storage: objects the account owns are deleted through the Storage API and proven gone; others are untouched', async () => {
+  const ctx = setup();
+  ctx.supabase.storageObjects = [
+    { bucket_id: 'avatars', object_name: `${ALICE}/a.png`, owner: ALICE },
+    { bucket_id: 'documents', object_name: 'contracts/alice.pdf', owner: ALICE },
+    { bucket_id: 'avatars', object_name: `${BOB}/b.png`, owner: BOB },
+  ];
+  const result = await callDelete(ctx, { authorization: `Bearer ${ctx.supabase.issue(ALICE)}` });
+  assert.equal(result.status, 200, result.text);
+  assert.deepEqual(ctx.supabase.storageObjects.map((row) => row.object_name), [`${BOB}/b.png`]);
+  const deletes = ctx.supabase.callsTo('/storage/v1/object/', 'DELETE').map((call) => [call.path, JSON.parse(call.body)]);
+  assert.deepEqual(deletes, [
+    ['/storage/v1/object/avatars', { prefixes: [`${ALICE}/a.png`] }],
+    ['/storage/v1/object/documents', { prefixes: ['contracts/alice.pdf'] }],
+  ]);
+  assert.equal(ctx.supabase.callsTo('/rest/v1/rpc/account_storage_objects').length, 2, 'the inventory is read again to prove it empty');
+});
+
+test('storage: an unreadable inventory, a refused delete or an object that will not go stops before R2 and keeps the account', async () => {
+  const cases = [
+    ['inventory unavailable', (ctx) => { ctx.supabase.storageInventoryStatus = 404; }],
+    ['delete refused', (ctx) => { ctx.supabase.storageDeleteStatus = 403; }],
+    ['object never goes', (ctx) => { ctx.supabase.stickyStorage = true; }],
+  ];
+  for (const [name, prepare] of cases) {
+    const key = `profiles/${ALICE}/a1.jpg`;
+    const ctx = setup({ bucketKeys: [key] });
+    ctx.supabase.media = [mediaRow(ALICE, 'a1')];
+    ctx.supabase.storageObjects = [{ bucket_id: 'avatars', object_name: `${ALICE}/a.png`, owner: ALICE }];
+    prepare(ctx);
+    const result = await callDelete(ctx, { authorization: `Bearer ${ctx.supabase.issue(ALICE)}` });
+    assert.equal(result.status, 502, `${name}: ${result.text}`);
+    assert.deepEqual(result.body, { error: 'storage_cleanup_failed' }, name);
+    assert.equal(ctx.bucket.deleteCalls.length, 0, `${name}: R2 untouched`);
+    assert.equal(ctx.supabase.media[0].status, 'ready', name);
+    assertNothingDeleted(ctx, ALICE, [key]);
+  }
+});
+
+test('auth delete: a success that the read-back contradicts is not reported as a deletion', async () => {
+  const ctx = setup();
+  ctx.supabase.adminDeleteBehaviour = 'lie';
+  const result = await callDelete(ctx, { authorization: `Bearer ${ctx.supabase.issue(ALICE)}` });
+  assert.equal(result.status, 502);
+  assert.deepEqual(result.body, { error: 'server_delete_failed' });
+  assert.equal(ctx.supabase.users.has(ALICE), true);
+  assert.equal(ctx.supabase.job(ALICE), null, 'the job is cancelled so the account can upload again');
+});
+
+test('password: a check session that cannot be revoked stops the deletion', async () => {
+  const key = `profiles/${ALICE}/a1.jpg`;
+  const ctx = setup({ bucketKeys: [key] });
+  ctx.supabase.revokeOk = false;
+  const result = await callDelete(ctx, { authorization: `Bearer ${ctx.supabase.issue(ALICE)}` });
+  assert.equal(result.status, 503);
+  assert.deepEqual(result.body, { error: 'service_unavailable' });
+  assertNothingDeleted(ctx, ALICE, [key]);
+});
+
+test('provider proofs: no token, code, nonce, subject or key reaches a response or a log', async () => {
+  const ctx = providerSetup();
+  const authorization = bearerFor(ctx, APL);
+  const secrets = [];
+  let failedText = '';
+  const { lines } = await captureConsoleErrors(async () => {
+    const { challenge, nonceHash } = await appleChallenge(ctx, authorization);
+    const idToken = await appleToken(ctx, nonceHash);
+    secrets.push(idToken, nonceHash, challenge.body.nonce);
+    ctx.providers.revokeStatus = 400;
+    const failed = await deleteP(ctx, { authorization, body: { method: 'apple', idToken, authorizationCode: APPLE_CODE } });
+    failedText = failed.text;
+    const google = providerSetup();
+    const gBearer = bearerFor(google, GIA);
+    await googleChallenge(google, gBearer);
+    const gToken = await googleToken(google, { sub: OTHER_GOOGLE_SUB });
+    secrets.push(gToken);
+    await deleteP(google, { authorization: gBearer, body: { method: 'google', idToken: gToken } });
+  });
+  const text = lines.join('\n');
+  assert.ok(lines.length >= 2);
+  for (const value of [APPLE_CODE, APL_SUB, GIA_SUB, OTHER_GOOGLE_SUB, APL, GIA, KEY_ID, TEAM_ID, 'PRIVATE KEY',
+    `apple-refresh-${APL_SUB}`, ...secrets]) {
+    assert.equal(text.includes(value), false, `log leaked ${value.slice(0, 12)}`);
+  }
+  assert.deepEqual(JSON.parse(failedText), { error: 'apple_revocation_failed' }, 'the failure response carries a code only');
 });

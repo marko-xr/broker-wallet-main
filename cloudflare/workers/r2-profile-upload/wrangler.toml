@@ -54,6 +54,25 @@ OWNER_MEDIA_SWEEP_MODE = "off"
 # version (96783f3d-6557-437f-addc-658a8f252d0f), which has no Toolkit routes.
 TOOLKIT_DOCUMENTS_ENABLED = "true"
 TOOLKIT_DOCUMENT_SWEEP_MODE = "off"
+# Delete Account recent reauthentication (task 02D; account_deletion.js,
+# provider_reauth.js). Public identifiers, not secrets. SOURCE ONLY until the
+# owner approves deploying this Worker version, AFTER migration
+# 20261202120000_account_reauthentication.sql is applied.
+# GOOGLE_CLIENT_IDS: the audiences a Google ID token may carry. Android tokens
+#   are issued to the Web client ID (the app's GOOGLE_WEB_CLIENT_ID build
+#   value), iOS tokens to the iOS client. The Web client ID is not recorded in
+#   this repository: the owner appends it here before deploying; until then
+#   Android Google deletion is refused (reauthentication_failed) and nothing is
+#   deleted.
+# APPLE_CLIENT_IDS: the bundle ID Apple issues the app's tokens to.
+# APPLE_TEAM_ID: the team that owns the Sign in with Apple key.
+# APPLE_KEY_ID and APPLE_PRIVATE_KEY (a Sign in with Apple .p8 key) are set
+# with `wrangler secret put` (not listed as required: without them only
+# accounts with an Apple identity are refused, with revocation_unavailable,
+# before anything is deleted).
+GOOGLE_CLIENT_IDS = "285578142613-gm518n0fh4ma483gvnlvn28ah6mht6hp.apps.googleusercontent.com"
+APPLE_CLIENT_IDS = "com.nmodigital.brokerwallet"
+APPLE_TEAM_ID = "XCQ42DUUP5"
 
 [secrets]
 required = [
@@ -110,6 +129,10 @@ OWNER_MEDIA_SWEEP_MODE = "off"
 # measure on staging first). Ships unset (= off).
 TOOLKIT_DOCUMENTS_ENABLED = "true"
 TOOLKIT_DOCUMENT_SWEEP_MODE = "off"
+# Delete Account recent reauthentication: as production above.
+GOOGLE_CLIENT_IDS = "285578142613-gm518n0fh4ma483gvnlvn28ah6mht6hp.apps.googleusercontent.com"
+APPLE_CLIENT_IDS = "com.nmodigital.brokerwallet"
+APPLE_TEAM_ID = "XCQ42DUUP5"
 
 [env.staging.secrets]
 required = [

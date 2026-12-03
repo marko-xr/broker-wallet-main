@@ -766,8 +766,8 @@ edge and auth logs).**
   sign-in with no sign-in in between, and the first proof was accepted: the iOS run of the case that failed on Android
   before `6174694`.
 
-**T4 — Apple-only, real iPhone, staging: deletion PASS, cleanup PASS, Apple revocation server-evidenced, NOT VERIFIED
-on Apple's side (checked 2026-12-03 21:55–22:07Z; SELECT, edge and auth logs, R2 gets).**
+**T4 — Apple-only, real iPhone, staging: deletion PASS, cleanup PASS, Apple revocation OWNER-VERIFIED PASS (checked
+2026-12-03 21:55–22:07Z; SELECT, edge and auth logs, R2 gets; revocation reported by the owner afterwards).**
 - Account `ef570e98-bf46-4302-b2e0-3b4c6ecd2d80`: Apple sign-up 21:51:52Z (Apple shared the real email, not a relay);
   the auth log has no other event for it until the deletion, and no account held that email then, so its only
   identity was Apple (no email, Google or phone).
@@ -780,8 +780,8 @@ on Apple's side (checked 2026-12-03 21:55–22:07Z; SELECT, edge and auth logs, 
   photo key is absent under every allowed extension; the finalizer proved the prefix empty.
 - Apple revocation: same server evidence as the Apple-linked case (revocation sits between the job claim and the
   inventory, and any failure stops the deletion). Its sign-in at 21:51 created a new authorization for that Apple ID,
-  so the owner's earlier check does not cover it: NOT VERIFIED until the Apple ID's Sign in with Apple list no longer
-  shows Broker Wallet.
+  so the owner's earlier check did not cover it. The owner then checked the iPhone: the Apple ID's Sign in with Apple
+  list no longer shows Broker Wallet (reported 2026-12-03). OWNER-VERIFIED PASS (owner-reported; no Apple-side log).
 - Unrelated activity in the same minutes, not part of the deletion: an existing account (`…ea51ef33`) asked for a
   password reset (21:50:44Z), opened the link in an Android browser and signed in with its password from an Android
   app at 21:53:05Z (app user agent; the Worker's calls carry none).

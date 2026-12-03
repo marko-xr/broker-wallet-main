@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-03 (T3 email + Google deletion PASS; the iPhone Apple deletion failed because that build used the production Worker, which has no 02D route yet, configuration only; T1 retest checked: Google-only deletion PASS on other test accounts, the original T1 was removed from the Dashboard and its 4 leftover staging R2 objects were deleted with approval; UI tasks 03A–03C integrated into the 02D branch; task 02D implemented locally on `feature/auth-account-security`: Delete Account for every sign-in method with server-verified recent reauthentication and Apple token revocation, CODE + LOCAL_TESTED, hosted H1 rollback-only validation PASS and H2 migration `20261202120000` applied and read back, Worker not deployed; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-03 (Apple-linked deletion on the real iPhone PASS with cleanup, Apple revocation server-evidenced but not yet seen on Apple's side; T3 email + Google deletion PASS; the first iPhone Apple attempt failed because that build used the production Worker, configuration only; T1 retest checked: Google-only deletion PASS on other test accounts, the original T1 was removed from the Dashboard and its 4 leftover staging R2 objects were deleted with approval; UI tasks 03A–03C integrated into the 02D branch; task 02D implemented locally on `feature/auth-account-security`: Delete Account for every sign-in method with server-verified recent reauthentication and Apple token revocation, CODE + LOCAL_TESTED, hosted H1 rollback-only validation PASS and H2 migration `20261202120000` applied and read back, Worker not deployed; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -538,8 +538,15 @@ another account); `ffb4759` corrects the tests only. The three UI tasks are not 
 - The Apple-linked account `…f215fb768ce4` is intact and NOT designated for deletion.
 - Dashboard deletions today (10:21Z four accounts, including the one preserved after T1; 17:28Z an Apple sign-up) are
   recorded in section 8d; none had Worker media.
-**NEXT:** the owner runs the iPhone build from this branch with `flutter run --debug` and the staging defines (section
-8b, "Real iPhone"), designates the Apple test account in writing, then the Apple deletion (T4 or T5) is retried once.
+**Apple-linked deletion on the real iPhone (2026-12-03 20:40Z, staging; section 8d):** `…f215fb768ce4` (Apple + email
++ Google, Apple proof) deleted by the staging Worker: deletion **PASS**, data and R2 cleanup **PASS** (finalized
+20:50:55Z). Apple revocation: the server only continues after Apple confirms it, and it continued; Apple's side not
+yet observed, so **NOT VERIFIED**. New Google account `…91ade7f87ba2` (same email) is empty and preserved.
+**NEXT (same attached iPhone run, no rebuild):** (1) before any Sign in with Apple, the owner checks that the Apple ID
+no longer lists Broker Wallet (closes the revocation check); (2) Google-only deletion on iOS with `…91ade7f87ba2`, the
+iOS audience case, after the owner designates it; (3) T4 Apple-only: Sign in with Apple again (a first-time consent
+sheet confirms the revocation too), then delete it with the Apple proof. T6 (phone-only) waits for a second WhatsApp
+number and the allowlist approval.
 Delete test accounts only in the app, never from the Dashboard.
 **Later (plan for T3–T6):** fresh test identities only (owner decision; plan T1–T6 and baseline T0 in section 8b): the owner creates the
 new Google account and Apple ID, gives the second UAE WhatsApp number for the allowlist (approval), types the gate key

@@ -712,6 +712,30 @@ disposable identity until the owner says so.
   `deleteAccountErrorUnavailable` and the staging gate (403 `Forbidden`) does not (25/25 pass, analyzer clean).
 - Retest on the real iPhone: a debug build started by `flutter run` with the staging Worker and the gate key (below).
 
+**T5-type — Apple + email + Google linked, Apple proof, real iPhone (staging): deletion PASS, cleanup PASS, Apple
+revocation server-evidenced but NOT VERIFIED on Apple's side (checked 2026-12-03 20:49–20:55Z; SELECT, edge and auth
+logs, R2 gets).** The owner designated and deleted `a4530f5f-f0f1-4830-858e-f215fb768ce4` (the account above) from
+the iPhone build run with the staging defines.
+- Chain (staging Worker, every call with the Worker's empty user agent): profile photo uploaded 20:40:15–19Z (media
+  `…84b05b42`); challenge issued 20:40:29.7 (Apple, nonce); attempt 20:40:36.0, consumed 20:40:37.0; job 201
+  20:40:37.4; Storage inventory 20:40:38.8; media quarantined; job `auth_delete_pending`; Auth DELETE 200 20:40:40.0;
+  GET 404; job `auth_deleted`; app logout 403; stamped 20:40:55.7; finalized 20:50:55Z (the Worker proved the R2
+  prefix empty, then removed the job). Auth log: `user_deleted` 20:40:40Z by the service role, not the Dashboard.
+- Supabase: user, identities, sessions, refresh tokens and Storage objects 0; no row in any of the 84 uuid columns of
+  the public tables. R2: the photo key is absent from `broker-wallet-media-staging` under every allowed extension.
+- Apple revocation: the Worker revokes between the job claim and the Storage inventory (`account_deletion.js` step
+  4): token exchange with the one-time code, subject check, then `/auth/revoke`; any failure cancels the job and
+  nothing is deleted. Staging #34 runs `4067b36`, identical to this branch for `provider_reauth.js`,
+  `account_deletion.js` and `worker.js`. The inventory and the Auth delete did happen, and the job-to-inventory gap was
+  1.36 s against 0.42 s for T3's password deletion, room for the two Apple calls. So the server code only continued
+  after Apple answered both with success. Apple's own answer is not logged (Worker observability is off), and the
+  owner has not yet looked at the Apple ID, so the case stays NOT VERIFIED until Settings > [name] > Sign-In &
+  Security > Sign in with Apple no longer lists Broker Wallet, or the next Sign in with Apple shows the first-time
+  consent sheet again. The same Apple ID was behind the Apple sign-up deleted from the Dashboard at 17:28:30Z (same
+  hashed email), so one revocation covers both.
+- New account: `768f5bc0-f8ef-4bf6-b650-91ade7f87ba2`, Google sign-up 20:41:16Z, same email as the deleted account,
+  Google identity only, a profile and nothing else (no photo, listing, request, media, job or challenge). Preserved.
+
 ## 8c. Production handoff (prepared; NOT deployed)
 
 - **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`

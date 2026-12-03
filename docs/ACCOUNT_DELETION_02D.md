@@ -766,6 +766,26 @@ edge and auth logs).**
   sign-in with no sign-in in between, and the first proof was accepted: the iOS run of the case that failed on Android
   before `6174694`.
 
+**T4 — Apple-only, real iPhone, staging: deletion PASS, cleanup PASS, Apple revocation server-evidenced, NOT VERIFIED
+on Apple's side (checked 2026-12-03 21:55–22:07Z; SELECT, edge and auth logs, R2 gets).**
+- Account `ef570e98-bf46-4302-b2e0-3b4c6ecd2d80`: Apple sign-up 21:51:52Z (Apple shared the real email, not a relay);
+  the auth log has no other event for it until the deletion, and no account held that email then, so its only
+  identity was Apple (no email, Google or phone).
+- Chain (staging Worker): profile photo uploaded 21:52:44–50 (media `…7b00d2`); challenge 21:52:57.7 (Apple, nonce);
+  attempt 21:53:04.1, consumed 21:53:04.9 (first proof accepted: Apple's signature, audience, issuer, issue time,
+  challenge nonce and the account's own Apple subject); job 201 21:53:05.1; Storage inventory 21:53:06.5; media
+  quarantined; Auth DELETE 200 21:53:07.5; GET 404; job `auth_deleted`; app release and logout 403; stamped 21:55:55;
+  finalized 22:05:55Z (204).
+- Read-back: user, identities, sessions, refresh tokens and Storage objects 0; no row in the 84 uuid columns. R2: the
+  photo key is absent under every allowed extension; the finalizer proved the prefix empty.
+- Apple revocation: same server evidence as the Apple-linked case (revocation sits between the job claim and the
+  inventory, and any failure stops the deletion). Its sign-in at 21:51 created a new authorization for that Apple ID,
+  so the owner's earlier check does not cover it: NOT VERIFIED until the Apple ID's Sign in with Apple list no longer
+  shows Broker Wallet.
+- Unrelated activity in the same minutes, not part of the deletion: an existing account (`…ea51ef33`) asked for a
+  password reset (21:50:44Z), opened the link in an Android browser and signed in with its password from an Android
+  app at 21:53:05Z (app user agent; the Worker's calls carry none).
+
 ## 8c. Production handoff (prepared; NOT deployed)
 
 - **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`

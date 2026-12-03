@@ -734,7 +734,37 @@ the iPhone build run with the staging defines.
   consent sheet again. The same Apple ID was behind the Apple sign-up deleted from the Dashboard at 17:28:30Z (same
   hashed email), so one revocation covers both.
 - New account: `768f5bc0-f8ef-4bf6-b650-91ade7f87ba2`, Google sign-up 20:41:16Z, same email as the deleted account,
-  Google identity only, a profile and nothing else (no photo, listing, request, media, job or challenge). Preserved.
+  Google identity only, a profile and nothing else (no photo, listing, request, media, job or challenge). Preserved
+  then; deleted later (next entry).
+- Apple revocation: OWNER-VERIFIED PASS afterwards (the owner's check on the iPhone, reported 2026-12-03).
+
+**Second Apple-linked deletion, not the Google-only case (2026-12-03 21:08Z, real iPhone, staging).** `768f5bc0-…
+91ade7f87ba2` got an Apple identity at 21:02:30Z: a Sign in with Apple with the same email linked automatically. An
+account with an Apple identity can only be deleted with the Apple proof (`apple_reauthentication_required` otherwise),
+so the deletion at 21:08:37Z (challenge 21:08:25, attempt and consume 21:08:33–34, job, inventory, Auth DELETE 200,
+GET 404) used Apple and revoked the new Apple authorization again. Finalized 21:20:55Z; no row left. PASS as an
+Apple-linked deletion; it does not count as Google-only.
+
+**Google-only deletion on iOS (iOS audience), real iPhone, staging: PASS (checked 2026-12-03 21:40–21:42Z; SELECT,
+edge and auth logs).**
+- Approved account `67d86fd8-f4cf-42e9-b490-6b9b5e225585` (owner's written approval): Google sign-up 21:09:06Z; the
+  auth log shows Google events only until the deletion (logout 21:20:38, Google sign-in 21:21:20), so its only
+  identity was Google. Challenge 21:21:32.6; attempt 21:21:43.6, consumed 21:21:43.8 (first proof accepted); job 201;
+  Storage inventory; media read (none); Auth DELETE 200 21:21:45.2; GET 404; job `auth_deleted`; app logout 403;
+  stamped 21:25:55; finalized 21:35:55Z (204). Read-back: user, identities, sessions, refresh tokens, Storage 0 and no
+  row in the 84 uuid columns. It never had media, so R2 holds nothing to check by key; the finalizer proved the prefix
+  empty.
+- The proof passed every server check the Worker makes for Google: signature against Google's keys, audience in
+  `GOOGLE_CLIENT_IDS` (the iPhone's `GIDClientID` is the iOS client `…gm518…`, listed there), issuer, issue time
+  after the challenge, and subject equal to the account's own Google identity. The Worker consumes a challenge only
+  after the proof is accepted. Its challenge came 12 s after the sign-in, inside the 60 s skew, so it does not show the
+  cached-token case.
+- **Not covered by the approval:** a second Google-only account, `7824eff8-6c48-412e-a8e2-fcee23a620da`, was created
+  at 21:25:58Z with the Google email used before in the Apple-linked tests (the account in the owner's screenshots),
+  then deleted from the iPhone at 21:27:52Z by the same chain (challenge 21:27:25.2, attempt and consume
+  21:27:50.8–51.0, Auth DELETE 200, GET 404), finalized 21:40:55Z; no row left. Its challenge came 87 s after its Google
+  sign-in with no sign-in in between, and the first proof was accepted: the iOS run of the case that failed on Android
+  before `6174694`.
 
 ## 8c. Production handoff (prepared; NOT deployed)
 

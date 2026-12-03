@@ -269,6 +269,10 @@ class _PhoneAuth implements AuthRepository, PhoneSignInCapability {
   Completer<void>? verifyGate;
   int nameFailuresLeft = 0;
 
+  /// The real repository reads the profile after publishing the session, so
+  /// verify returns a moment after the app saw the new identity.
+  Duration? lagAfterPublish;
+
   final List<(String, bool)> requests = [];
   int verifyCalls = 0;
   final List<String> names = [];
@@ -309,6 +313,7 @@ class _PhoneAuth implements AuthRepository, PhoneSignInCapability {
     if (verifyError != null) throw verifyError!;
     final user = _profile(name: accountExisted ? 'Existing' : '');
     if (publishOnVerify) emit(user);
+    if (lagAfterPublish != null) await Future<void>.delayed(lagAfterPublish!);
     return PhoneSignInResult(user: user, accountExisted: accountExisted);
   }
 
@@ -404,6 +409,34 @@ class _Flow {
     vm.dispose();
     authVM.dispose();
     await auth.close();
+  }
+
+  /// For a flow whose code screen the router already closed ([vm] disposed).
+  Future<void> disposeAfterScreenClosed() async {
+    authVM.dispose();
+    await auth.close();
+  }
+
+  /// What the device does (task 02D T6): the session is published, the router
+  /// leaves the code screen for Home as soon as the app is authenticated, and
+  /// only then does verify return to the screen's view model.
+  Future<PhoneOtpOutcome> verifyWhileRouterLeaves() async {
+    auth.lagAfterPublish = const Duration(milliseconds: 60);
+    var closed = false;
+    void leave() {
+      if (!closed && authVM.status == AuthStatus.authenticated) {
+        closed = true;
+        vm.dispose();
+      }
+    }
+
+    authVM.addListener(leave);
+    final outcome = await vm.verifyCode('123456');
+    authVM.removeListener(leave);
+    expect(closed, isTrue, reason: 'the screen closed before verify returned');
+    // The detached save waits for access (at most accessTimeout, 200 ms).
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    return outcome;
   }
 }
 
@@ -762,6 +795,58 @@ void main() {
       expect(await f.vm.verifyCode('123456'), PhoneOtpOutcome.signedIn);
       expect(f.auth.names, isEmpty);
       await f.dispose();
+    });
+
+    // Task 02D T6 on the Samsung: the router closed the code screen before
+    // verify returned, and the typed sign-up name was never saved.
+    test('B10a sign-up saves the name although the router closed the screen',
+        () async {
+      final f = await _Flow.start(isSignup: true, name: ' Sara Ali ');
+      expect(await f.verifyWhileRouterLeaves(), PhoneOtpOutcome.none);
+      expect(f.authVM.status, AuthStatus.authenticated);
+      expect(f.auth.names, ['Sara Ali']);
+      await f.disposeAfterScreenClosed();
+    });
+
+    test('B10b a closed screen never renames an existing account', () async {
+      final f = await _Flow.start(isSignup: true, name: 'Someone Else');
+      f.auth.accountExisted = true;
+      await f.verifyWhileRouterLeaves();
+      expect(f.auth.names, isEmpty);
+      await f.disposeAfterScreenClosed();
+    });
+
+    test('B10c a closed login screen never sends a name', () async {
+      final f = await _Flow.start(name: 'ignored');
+      await f.verifyWhileRouterLeaves();
+      expect(f.auth.names, isEmpty);
+      await f.disposeAfterScreenClosed();
+    });
+
+    test('B10d a failed save after the screen closed stays silent', () async {
+      final f = await _Flow.start(isSignup: true, name: 'Sara');
+      f.auth.nameFailuresLeft = 1;
+      // An unhandled error here would fail the test through its zone.
+      await f.verifyWhileRouterLeaves();
+      expect(f.auth.names, ['Sara'], reason: 'tried once, never retried');
+      expect(f.authVM.status, AuthStatus.authenticated,
+          reason: 'the session is untouched');
+      await f.disposeAfterScreenClosed();
+    });
+
+    test('B10e a closed screen saves nothing for an account never granted access',
+        () async {
+      final f = await _Flow.start(isSignup: true, name: 'Sara');
+      f.auth.publishOnVerify = false;
+      f.auth.verifyGate = Completer<void>();
+      final outcome = f.vm.verifyCode('123456');
+      f.vm.dispose(); // the user left the screen while verify was in flight
+      f.auth.verifyGate!.complete();
+      expect(await outcome, PhoneOtpOutcome.none);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(f.authVM.status, isNot(AuthStatus.authenticated));
+      expect(f.auth.names, isEmpty);
+      await f.disposeAfterScreenClosed();
     });
 
     test('B11 server refusals become fixed message keys', () async {

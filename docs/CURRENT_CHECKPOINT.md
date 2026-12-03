@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-03 (T1 retest checked: Google-only deletion PASS on other test accounts, the original T1 was removed from the Dashboard and its 4 leftover staging R2 objects were deleted with approval; UI tasks 03A–03C integrated into the 02D branch; task 02D implemented locally on `feature/auth-account-security`: Delete Account for every sign-in method with server-verified recent reauthentication and Apple token revocation, CODE + LOCAL_TESTED, hosted H1 rollback-only validation PASS and H2 migration `20261202120000` applied and read back, Worker not deployed; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-03 (T3 email + Google deletion PASS; the iPhone Apple deletion failed because that build used the production Worker, which has no 02D route yet, configuration only; T1 retest checked: Google-only deletion PASS on other test accounts, the original T1 was removed from the Dashboard and its 4 leftover staging R2 objects were deleted with approval; UI tasks 03A–03C integrated into the 02D branch; task 02D implemented locally on `feature/auth-account-security`: Delete Account for every sign-in method with server-verified recent reauthentication and Apple token revocation, CODE + LOCAL_TESTED, hosted H1 rollback-only validation PASS and H2 migration `20261202120000` applied and read back, Worker not deployed; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up DEFERRED / NOT VERIFIED, merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 **Active development branch (2026-12-03):** `development/broker-wallet-unified`, created pointing exactly at
@@ -536,7 +536,17 @@ another account); `ffb4759` corrects the tests only. The three UI tasks are not 
   by the app, so it is not a PASS of the app. The 4 staging R2 objects it left were deleted by hand with the owner's
   approval (22:51Z, read back as absent): FU-02D-T1-R2-ORPHANS closed.
 - New Google account `…1b8cba`: another user id, no old data, a different Google account from T1's; preserved.
-**NEXT:** T3 (email account linked with Google, Samsung).
+**T3 and the iPhone Apple failure (checked 2026-12-03 20:06Z; section 8d):**
+- T3 email + Google linked, password proof, Samsung: **PASS**; finalized 20:00:55Z, both photo keys absent from staging
+  R2; the old password is refused; the new Google account `…17a07ce` is empty and preserved.
+- Apple on the real iPhone ("unavailable"): the iPhone build had no staging Worker URL, so it called the production
+  Worker `64a9589b`, which has no `/account/delete/challenge` route (404 → "unavailable"); the staging Worker never saw
+  the request. Build configuration only; no code change. Regression test added (25/25 pass).
+- The Apple-linked account `…f215fb768ce4` is intact and NOT designated for deletion.
+- Dashboard deletions today (10:21Z four accounts, including the one preserved after T1; 17:28Z an Apple sign-up) are
+  recorded in section 8d; none had Worker media.
+**NEXT:** the owner runs the iPhone build from this branch with `flutter run --debug` and the staging defines (section
+8b, "Real iPhone"), designates the Apple test account in writing, then the Apple deletion (T4 or T5) is retried once.
 Delete test accounts only in the app, never from the Dashboard.
 **Later (plan for T3–T6):** fresh test identities only (owner decision; plan T1–T6 and baseline T0 in section 8b): the owner creates the
 new Google account and Apple ID, gives the second UAE WhatsApp number for the allowlist (approval), types the gate key

@@ -521,6 +521,10 @@ first (the Mac needs the acceptance commits). Then in Terminal:
 after the session `rm -f "$F"`. In the Simulator: Settings > Sign in to your iPhone with the TEST Apple ID only. A
 Simulator result proves the server path with real Apple tokens and real revocation, but is not physical-device
 acceptance: the iPhone case stays NOT VERIFIED until it runs on a real device with a test Apple ID.
+**Real iPhone (2026-12-03):** the same commands with the iPhone's id from `flutter devices` in place of the Simulator,
+`flutter run --debug -d <iPhone id> …` with all four defines. Only a debug build honours the gate key, and an iOS
+debug build runs only while `flutter run` stays attached; a build from Xcode, a profile or release build, or a run
+without `R2_UPLOAD_WORKER_URL` talks to the production Worker, where Delete Account answers "unavailable" until H5.
 
 **Per identity** (owner on the device; agent read-back with `supabase/validation/account_deletion_acceptance_readback.sql`,
 SELECT only, the account's uuid in a copy outside the repository; validated on the hosted schema with a random uuid,
@@ -664,6 +668,49 @@ Google account has not signed in since its deletion. The new account is preserve
 Not verified: the APK installed on the Samsung (the phone was not connected). The local staging APK built from this
 branch at 20:16:59Z has sha256 `1ee71a08578d85b9…`, the staging Worker URL, the fresh-nonce code and 03A–03C.
 Rule for T3–T6: delete a test account only in the app. A Dashboard deletion leaves its R2 objects behind.
+
+**T3 — email + Google linked, password proof, Samsung (staging): PASS (checked 2026-12-03 19:58–20:06Z; SELECT, edge
+and auth logs, R2 gets).** Account `5df43796-5dc4-4e4a-a2b4-1695abce35ab`: email sign-up 19:23:44Z, Google sign-in
+19:24:09Z linked to it, profile photo uploaded through the staging Worker 19:24:24–44Z. Deletion 19:48:16–21Z: session
+and app-session check, password checked (token 200, check session logged out 204), job 201, Storage inventory,
+media quarantined, Auth DELETE 200, GET 404, job `auth_deleted`; app logout 403. Stamped 19:50:55Z, finalized
+20:00:55Z (the Worker proved the R2 prefix empty, then removed the job: 204). Read-back: user, identities, profile,
+media and offers 0, no job. Both photo keys are absent from `broker-wallet-media-staging` under every allowed
+extension. The old password was refused afterwards (400, 19:48:42Z). Google sign-in then created a new, empty account
+`378d8dd4-76d1-457e-ae1f-ef6ce17a07ce` (19:48:54Z, Google only, profile only), preserved.
+
+**Dashboard deletions on 2026-12-03 (not the app; for the record):** 10:21:13–27Z four accounts — two unconfirmed
+email sign-ups (`…a95a`, `…ea14`), the Google account `…3631` (created 01:14Z) and the account preserved after T1
+(`7a8b6460-…1b8cba`); 17:28:30Z the Apple sign-up `f092ad7c-…bab9db` (created 17:24:38Z). No Worker request ever
+carried any of their ids, so none had media through the Worker. A Dashboard deletion does not revoke Apple's
+authorization: the Apple ID behind `…bab9db` may still list Broker Wallet.
+
+**Apple on a real iPhone: "حذف الحساب غير متاح حاليًا. لم يُحذف أي شيء." — cause found: the build used the production
+Worker.** Account `a4530f5f-f0f1-4830-858e-f215fb768ce4` (email sign-up 17:30:41Z, then Google 17:31:27Z and Apple
+17:31:49Z linked; Apple + email + Google). It is intact: 1 profile, 1 session, no listing, media, job or challenge;
+the only account with its email (a real address, not an Apple relay). It was created during this testing, after T0,
+but the owner has not designated it, and whether its Apple ID is the owner's own is not known, so it is not a
+disposable identity until the owner says so.
+- The app shows this text for `unavailable` only: Worker URL empty, a gateway without provider support, the Worker's
+  `verification_unavailable` / `revocation_unavailable`, or **HTTP 404**.
+- The staging Worker #34 runs every Apple challenge through `GET /auth/v1/user` and `is_current_app_session` (Worker
+  calls, empty user agent) before any Apple check; it did so for T3. From 17:20 to 19:23Z there was no Worker call to
+  Supabase at all, and none carried this account's id. So the staging Worker never handled the request, and its two
+  Apple refusals (which come after those calls) did not happen. Its gate refuses a request without the key with 403
+  `Forbidden`, which the app shows as the "unknown" error, not this text.
+- Without `--dart-define=R2_UPLOAD_WORKER_URL`, the app uses `https://media-api.brokerwallet.ae`, the production
+  Worker `64a9589b` (2026-10-21). Its code predates `5d15ddb`, where `/account/delete/challenge` first appears; it
+  answers any unknown route with 404 `Not found` before any authentication, and the app maps 404 to `unavailable`.
+  That is exactly the observed text with no server trace.
+- Ruled out: an older app (for this account it would offer the password, and the production Worker would then call
+  Supabase), Apple configuration (staging has `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, team `XCQ42DUUP5`;
+  `APPLE_CLIENT_IDS` = `com.nmodigital.brokerwallet` = the Runner bundle id), nonce and revocation (never reached).
+  Not observable: the Worker's own request log (observability is off), so the production 404 is inferred from the
+  code and the absence of every staging trace, not read from Cloudflare.
+- Layer: build configuration of the iPhone run. No app, Worker or Apple change is needed. Regression test added:
+  `test/account/delete_account_provider_test.dart` pins that a missing route (404 `Not found`) reads as
+  `deleteAccountErrorUnavailable` and the staging gate (403 `Forbidden`) does not (25/25 pass, analyzer clean).
+- Retest on the real iPhone: a debug build started by `flutter run` with the staging Worker and the gate key (below).
 
 ## 8c. Production handoff (prepared; NOT deployed)
 

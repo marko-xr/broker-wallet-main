@@ -573,6 +573,33 @@ void main() {
           AccountDeletionFailureCode.reauthenticationUnsupported);
     });
 
+    test(
+        'a Worker without the challenge route reads as unavailable, the '
+        'staging gate as unknown', () {
+      // Task 02D, iPhone Apple run of 2026-12-03: the production Worker before
+      // H5 has no /account/delete/challenge route and answers its fallback
+      // 404; the staging Worker answers 403 to a request without its gate key.
+      // The two must stay distinguishable from the message alone.
+      AccountDeletionFailureCode failureOf(int status, String body) {
+        try {
+          interpretProviderChallengeResponse(status, body,
+              provider: AccountDeletionProvider.apple);
+        } on AccountDeletionFailure catch (error) {
+          return error.code;
+        }
+        fail('expected a failure');
+      }
+
+      final missingRoute = failureOf(404, '{"error":"Not found"}');
+      expect(missingRoute, AccountDeletionFailureCode.unavailable);
+      expect(deleteAccountErrorKey(missingRoute),
+          'deleteAccountErrorUnavailable');
+      final gateRefused = failureOf(403, '{"error":"Forbidden"}');
+      expect(gateRefused, AccountDeletionFailureCode.unknown);
+      expect(deleteAccountErrorKey(gateRefused),
+          isNot('deleteAccountErrorUnavailable'));
+    });
+
     test('the new server codes map to fixed outcomes', () {
       AccountDeletionFailureCode deleteCode(int status, String body) {
         try {

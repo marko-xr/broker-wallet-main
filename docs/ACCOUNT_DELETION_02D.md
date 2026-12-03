@@ -623,6 +623,48 @@ security incident. Follow-ups: stop the stale Apple authorization on the iPhone;
   account's media requests to the staging Worker. More than a minute must pass between the Google sign-in and the
   deletion, as in the failed run; the closed sheet and the wrong account already passed and need no repeat.
 
+**T1 retest — result (checked 2026-12-02 22:36–22:45Z; SELECT, edge and auth logs, R2 gets; nothing changed).** The
+owner reports PASS on the Samsung. The server evidence splits that into two results:
+
+1. **Google-only deletion on Android after `6174694`: PASS, on other disposable Google accounts.** Four Google-only
+   accounts were deleted through the staging Worker (job bucket `broker-wallet-media-staging`), each with challenge →
+   attempt → consume → job → Storage inventory → Auth DELETE 200 → GET 404 → job finalized by the cron (204):
+
+   | Account | Google sign-up | Challenge → consumed | Deleted | Finalized |
+   |---|---|---|---|---|
+   | `…ae31ab` | 20:32:25 | 20:33:28 → not consumed (attempt 20:34:28); 20:34:36 → 20:34:42 | 20:34:44 | 20:45:55 |
+   | `…978d29` | 20:34:47 | 22:15:57 → 22:16:04 | 22:16:05 | 22:30:55 |
+   | `…dd371a` | 22:27:41 | 22:27:53 → not consumed (attempt 22:28:00); 22:28:04 → 22:28:11 | 22:28:12 | 22:40:58 |
+   | `…927812` | 22:28:37 | 22:29:01 → 22:29:08 | 22:29:09 | 22:40:59 |
+
+   `…ae31ab` is the run that proves the fix: its proof was accepted for a challenge issued 131 s after its Google
+   sign-in in the same app run (no other sign-in, and none of the reads of an app start, in between), which is the
+   condition that failed before. `…dd371a` and `…927812` were
+   inside the 60 s skew and prove nothing about the nonce. The logs do not say why the two first attempts were refused.
+   The email account `…a22681` was also deleted (wrong password 400, then correct; 22:26:53, finalized 22:40:56).
+   No row of any of these accounts remains (84 uuid columns of the public tables). They had no media: this run proves
+   that the finalizer completes, not that it removes R2 objects (T2 proved that).
+2. **The original T1 `1f09ab77-ae87-4d70-9d09-fff557369d80`: deleted, but NOT by the app — not a PASS.** It was removed
+   at 22:24:28Z by the Supabase Dashboard / Management API (`DELETE /auth/v1/admin/users/…` 200, user agent
+   `@supabase-infra/mgmt-api`; the same request for `…978d29`, already deleted by the Worker, returned 404). There was
+   no Worker deletion job for T1. T1's last Google sign-in was 17:03:41Z, before the fix.
+   - Supabase: clean. Users, identities, sessions, refresh tokens, profile, media rows, Storage objects and job are 0.
+   - **Staging R2: not cleaned by the app; cleaned by hand.** T1's 4 ready objects (3 images, 1 video, 5,083,290 bytes)
+     were still in `broker-wallet-media-staging` under `profiles/1f09ab77-…/` (no job, so the finalizer would never have
+     removed them); its 3 failed uploads never had an object. With the owner's approval exactly these 4 keys were deleted
+     with `wrangler r2 object delete` on 2026-12-02 22:50–22:51Z, after checking bucket, prefix, sizes and that no
+     database row refers to the prefix. Read-back: all 7 known keys absent. The prefix was not listed.
+
+**New Google account: separate and empty.** `7a8b6460-203f-4686-8a47-c1e4e01b8cba`, created 22:29:19Z, Google only, one
+session, one profile, no listing, media, job or challenge; its only public rows are the profile and the session claim
+(2 rows). It is not T1's Google account: the hashed email differs from T1's and equals that of `…978d29`, `…dd371a` and
+`…927812`, so it is the fresh account of that same Google user after three deletions (the expected behaviour). T1's own
+Google account has not signed in since its deletion. The new account is preserved for later tests.
+
+Not verified: the APK installed on the Samsung (the phone was not connected). The local staging APK built from this
+branch at 20:16:59Z has sha256 `1ee71a08578d85b9…`, the staging Worker URL, the fresh-nonce code and 03A–03C.
+Rule for T3–T6: delete a test account only in the app. A Dashboard deletion leaves its R2 objects behind.
+
 ## 8c. Production handoff (prepared; NOT deployed)
 
 - **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`
@@ -654,6 +696,8 @@ security incident. Follow-ups: stop the stale Apple authorization on the iPhone;
 - **FU-02D-STORAGE-KEY:** confirm on staging that Storage's delete accepts the `sb_secret_` key in `apikey` only (the
   Worker's rule for every secret-key call). If it does not, the Worker refuses deletions that find Storage objects
   (`storage_cleanup_failed`), which today is none.
+- **FU-02D-T1-R2-ORPHANS: CLOSED 2026-12-02.** The 4 staging objects left by T1's Dashboard deletion were deleted with
+  the owner's approval and read back as absent (section 8d).
 - **FU-02D-SUBSCRIPTION:** before subscriptions go live, Delete Account must cancel or refuse an active paid
   agreement on the provider side (Tap agreement, Play subscription) and keep the tax records; the review sheet's
   existing note covers App Store / Play purchases only.

@@ -440,7 +440,7 @@ void main() {
       ) as Map<String, dynamic>;
       const keys = [
         'hiGreeting',
-        'favoritesGuestUser',
+        'greetingNoName',
         'favoritesOverviewTitle',
         'favoritesRefreshHint',
         'favoritesLoadingPrimary',
@@ -454,7 +454,8 @@ void main() {
         'favoritesFilterEmptySubtitle',
         'clearFilter',
       ];
-      // The greeting and the guest name are drawn by the shared header.
+      // The greeting, or the generic one when the account has no name, is
+      // drawn by the shared header.
       final header = _source('lib/src/views/Widgets/user_screen_header.dart');
       for (final key in keys) {
         expect('$favorites\n$header'.contains("'$key'"), isTrue,

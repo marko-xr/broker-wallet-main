@@ -41,9 +41,11 @@ class UserScreenHeader extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
     final resolvedName = authVM.displayName.trim();
-    final userName = resolvedName.isNotEmpty
-        ? resolvedName
-        : localization.translate('favoritesGuestUser');
+    // A signed-in account with no saved name gets a generic greeting, never
+    // "Guest" and never an identifier such as its phone number.
+    final greeting = resolvedName.isNotEmpty
+        ? '${localization.translate('hiGreeting')} $resolvedName'
+        : localization.translate('greetingNoName');
 
     return Row(
       children: [
@@ -61,8 +63,8 @@ class UserScreenHeader extends StatelessWidget {
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
                   child: Text(
-                    '${localization.translate('hiGreeting')} $userName',
-                    key: ValueKey(userName),
+                    greeting,
+                    key: ValueKey(greeting),
                     style: textTheme.headlineSmall,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

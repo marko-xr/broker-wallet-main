@@ -863,6 +863,10 @@ staging acceptance against the shared Supabase project and the staging Worker an
 
 ## 8c. Production handoff (prepared; NOT deployed)
 
+The H5 preflight of 2026-12-04 (section 8f) re-read production and replaces the order below with H5-S (Version URLs
+off), the secrets, `versions upload`, a 0 % deployment probed with a version override, then `versions deploy`, and the
+rollback target with the last H5a version. The rest still applies.
+
 - **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`
   (the H4 recipe). The Worker sources are unchanged since `5d1a386` (later commits change the app, tools and docs), so
   the artifact equals staging #34 (`24af491a`, etag `f48a251c…`); check the export's hashes against `4067b36` and the
@@ -904,9 +908,231 @@ staging acceptance against the shared Supabase project and the staging Worker an
    staging leftovers; the test accounts kept on the shared project (`50ec7697-…a46b8f4c52a1` and any other marked
    preserved in section 8d), deleted only through the app; FU-02D-STORAGE-KEY (section 9).
 5. **Release path:** app builds that contain the 02D client (installed older builds show the password step and are
-   refused safely); bringing the 02D commits after `77d9683` into `development/broker-wallet-unified` (the owner's
-   step); the store gates of `docs/CURRENT_CHECKPOINT.md`. Phone authentication's own release blockers stay with task
-   02C (`docs/PHONE_AUTH_WHATSAPP.md` section 8).
+   refused safely); the store gates of `docs/CURRENT_CHECKPOINT.md`. Phone authentication's own release blockers stay
+   with task 02C (`docs/PHONE_AUTH_WHATSAPP.md` section 8). The 02D commits are in `development/broker-wallet-unified`
+   since merge `daee86d` (2026-12-04, on origin; section 8f).
+
+## 8f. H5 preflight (2026-12-04, read-only; nothing deployed, set or written)
+
+Owner-authorized read-only inspection of Git, Cloudflare, Supabase and configuration before H5. No deployment,
+secret, migration, account, build, install, merge or push. Hosted side effects: the Supabase CLI's ephemeral login
+role (one `secrets list`) and wrangler's refresh of its own login file.
+
+**Git (`git ls-remote`, no fetch).** origin `development/broker-wallet-unified` = `daee86d` (merge of
+`feature/auth-account-security` `e8d11af` into `59609a4`); origin `feature/auth-account-security` = `e8d11af`. The
+Worker's runtime files (`worker.js`, `account_deletion.js`, `active_session.js`, `phone_verification.js`,
+`provider_reauth.js`, `staging_gate.js`, `toolkit_content.js`, `toolkit_documents.js`, `wrangler.toml`,
+`package.json`, `package-lock.json`) at `daee86d` are blob-identical to `4067b36`, the source of staging #34; only
+two `staging-acceptance/` scripts differ in that folder.
+
+**Cloudflare** (wrangler 4.151.3 from the npx cache, the owner's login, account Nmo Digital
+`cb2f5eeef339651f8c7d94dd04866726`). Every Workers and R2 API request was a GET; the only other requests were the
+two GraphQL analytics queries of `r2 bucket info` (audited from the debug log).
+
+| | Production `r2-profile-upload` | Staging `r2-profile-upload-staging` |
+|---|---|---|
+| Active | #11 `64a9589b-718b-4419-8594-cb6fef01c021`, 100 %, deployed 2026-10-21T19:26:17Z, tag `toolkit2-f45173f3` | #34 `24af491a-d5ac-4853-b8e2-2bdf2b900899`, 100 %, deployed 2026-12-02T11:27:14Z, tag `02d-h4-4067b36` |
+| Script etag | `fe4284fd…` | `f48a251c…` |
+| Served module | `worker.js` sha256 `f45173f3…`, 224,940 bytes (the C3.4 bundle) | `worker.js` sha256 `31bce849…`, 280,259 bytes |
+| Sources in the served source map | equal commit **`75b3894`** for all six modules | equal **`daee86d`** for all eight modules |
+| Bucket | `broker-wallet-media` | `broker-wallet-media-staging` |
+| Plain vars | 9, each equal to `wrangler.toml` `[vars]`; `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS`, `APPLE_TEAM_ID` absent (they come with the code) | 12, each equal to `[env.staging.vars]` |
+| Secret names | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SUPABASE_SECRET_KEY` (no `APPLE_*`, no `STAGING_TEST_KEY`) | those three + `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `STAGING_TEST_KEY` |
+| Routes, triggers | custom domain `media-api.brokerwallet.ae` (zone `brokerwallet.ae`; set outside `wrangler.toml`), cron `*/5 * * * *`, `workers_dev` false, `preview_urls` true | no route, cron `*/5 * * * *`, `workers_dev` true, `preview_urls` false |
+
+- Sources: `wrangler init --from-dash <script> --no-delegate-c3` in empty scratch folders (GET requests only; no npm or
+  create-cloudflare run), then each `sourcesContent` entry of the served source map compared with the Git blob (CRLF
+  normalized). Last-deployed-from is `wrangler` on both scripts, so a deploy shows no dashboard-difference prompt.
+- R2: both buckets have r2.dev public access disabled and no custom domain. `r2 bucket info` reports 0 objects for the
+  production bucket; that figure is the newest storage-analytics sample of the last 24 hours (wrangler prints 0 when
+  there is none), not a listing: 75 `ready` media rows name the production bucket.
+
+**Code delta, production → `daee86d`** (`git diff 75b3894 daee86d`, runtime files; +1,775 / −28 in 6 files):
+`account_deletion.js` (02D reauthentication, Apple revocation, Storage cleanup), `provider_reauth.js` (new),
+`phone_verification.js` (new, Model X), `worker.js` (`POST /account/delete/challenge`, the four Model X phone routes,
+subscription checks on media authorize/remove), `toolkit_documents.js` (quota error mapping), `wrangler.toml` (the three
+vars). Inert on production: the subscription check returns at once unless `SUBSCRIPTION_ENFORCEMENT` is `"on"` (not
+set, not in `wrangler.toml`); the `PBQ` error codes exist only in the unapplied migration `20261123100000` (no hosted
+function contains them); the phone routes authenticate the caller, then answer 503 `verification_unavailable` (no
+provider). Installed older app builds send `{ password }`, which takes the password proof as today; Google-only,
+Apple and phone accounts are refused before anything is deleted. One intended change: an email account with a linked
+Apple identity now needs the Apple proof (`apple_reauthentication_required`); the old code accepted its password.
+
+**Supabase** (SELECT only through the Supabase MCP SQL tool; function and secret NAMES only):
+- Migration history 23 rows, latest `20261202120000` (once); `account_reauth_challenges` present with 0 rows; the four
+  02D functions present, EXECUTE for `service_role` only.
+- `account_deletion_jobs`: 0 rows, so neither finalizer has work in flight. `storage.objects`: 0.
+- Accounts: 8 users, 8 profiles; identities email 7, Google 2, phone 1; 0 accounts with an Apple identity; 1 phone
+  account (the T6b account `…a46b8f4c52a1`, kept).
+- `media_objects`: production bucket 75 `ready` + 3 `deleted`; staging bucket 32 `ready` + 38 `deleted` + 1
+  `pending_upload`; 0 production `ready` rows without an account; 0 rows under `…ef0b91`'s prefix (its R2 objects stay
+  unverified: no read-only tool here lists R2 objects).
+- Mixed buckets: `…c2d6e7` (owner) has media rows in both buckets, so every Worker refuses to delete it
+  (`media_cleanup_failed`, before anything is deleted; the old code has the same rule); `…e2e5ff` has staging rows only,
+  so the production Worker refuses it; `…51ef33` and `…d8a82d` have production rows only.
+- Phone deletion configuration (shared project, the same one staging acceptance used): `send-whatsapp-otp` version 3
+  ACTIVE; function secret names `SEND_SMS_HOOK_SECRETS` and ten `WHATSAPP_*` names, `WHATSAPP_OTP_DESTINATION_ALLOWLIST`
+  included, present.
+
+**Provider configuration for production:** Apple needs the secrets `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (missing);
+the key file `AuthKey_AL36ARTQ52.p8` is still in the owner's Downloads folder (presence checked, not read). Google needs
+no secret, only `GOOGLE_CLIENT_IDS`, which arrives with the code. Phone needs nothing on the Worker beyond its existing
+Supabase secret.
+
+**Credential-free baseline on `https://media-api.brokerwallet.ae`** (for the H5 smoke):
+
+| Request | Now (`64a9589b`) | Expected after H5 |
+|---|---|---|
+| `OPTIONS /account/delete` | 204 | 204 |
+| `POST /account/delete` | 401 `session_expired` | 401 `session_expired` |
+| `POST /account/delete/challenge` | 404 `Not found` | 401 `session_expired` |
+| `POST /account/contact-phone/start` | 404 `Not found` | 401 `session_expired` (checked before the 503) |
+| `GET /profile-image-url` | 401 | 401 |
+| `GET /toolkit-documents` | 401 | 401 |
+| `POST /authorize` | 401 | 401 |
+| `GET /no-such-route` | 404 | 404 |
+
+**Preview URLs (finding, FU-02D-PREVIEW-URLS).** With `preview_urls = true`, the preview URL of production version
+#6 `6387e2c0` (2026-09-28, before Single Active Device) still answers from the Worker (401 on `/profile-image-url`,
+credential-free), with the production bindings and secrets. After H5 an older version reached that way would skip 02D's
+rules (for example delete an Apple-linked email account with its password, without Apple revocation). Version ids are
+not published. Cloudflare now calls these Version URLs ("previously called preview URLs"): public once enabled, they
+run one uploaded version against the Worker's production resources. They are turned off first, as step H5-S below.
+
+**Deployment method.** Neither `wrangler deploy` nor `versions upload` / `versions deploy` touches the dashboard custom
+domain (wrangler 4.151.3 writes routes and custom domains only when the configuration lists them). `wrangler deploy`
+and `wrangler triggers deploy` also write the Version URL setting from `preview_urls`, which is `true` in
+`daee86d`'s `wrangler.toml`: with that file they would turn Version URLs back on, so neither is used for production
+until `wrangler.toml` says `false` (FU-02D-PREVIEW-URLS). `versions upload` only reads the setting (to print a URL) and
+`versions deploy` does not touch it. Recommended: `versions upload` (one write, no traffic) → a deployment that gives
+the new version 0 % → probes that reach it with a version override → `versions deploy` at 100 %.
+
+**Version overrides (Cloudflare documentation, read 2026-12-04).** Header
+`Cloudflare-Workers-Version-Overrides: r2-profile-upload="<version id>"` (a Dictionary Structured Header: Worker
+name = version id). It applies only if that version is in the current deployment, "even those set to serve 0% of
+traffic"; the documented smoke test is the new version at 0 % beside the old one at 100 %. A malformed or inapplicable
+override is ignored and the request quietly takes the normal split, so every probe must prove which code answered:
+`POST /account/delete/challenge` is 404 on the old code and 401 `session_expired` on the new. Anyone may send the
+header, but it can reach only the two versions of the current deployment (the live one and the one about to go live),
+never an older version.
+
+**H5 plan, each step only with the owner's approval of that exact step:**
+0. **H5-S, Version URLs off for production (before H5a; DONE 2026-12-04, result at the end of this item).** The setting is the Worker's
+   script-level subdomain flag `previews_enabled` (`POST /accounts/<acct>/workers/scripts/r2-profile-upload/subdomain`
+   with `{"enabled": false, "previews_enabled": false}`; `enabled` is the workers.dev route, already off). It is not
+   part of a version: wrangler writes it in a call of its own, apart from uploads and deployments.
+   - **Operation (agent-run through the guard, after approval):** in an empty scratch folder outside the repository, a
+     three-line `wrangler.toml` (`name = "r2-profile-upload"`, `workers_dev = false`, `preview_urls = false`; no
+     `[triggers]`, routes, bindings or code), then `wrangler@4.151.3 triggers deploy --config <that file>` with
+     `CLOUDFLARE_ACCOUNT_ID` set and the debug log in the scratch folder. Read in wrangler 4.151.3: with no
+     `[triggers]` the cron is not sent (crons stay `undefined`, so no `PUT …/schedules`); with no routes or domains
+     nothing is published for them; no queues or workflows; the only write is `POST …/subdomain`. The guard fixes the
+     argv, strips token variables and afterwards requires exactly one non-GET request, that POST, on
+     `r2-profile-upload` only. wrangler labels `triggers deploy` experimental; its `--dry-run` with the same file and an
+     invalid token passed on 2026-12-04 (config parsed, zero API requests). Fallback with the same effect (owner-run):
+     Cloudflare dashboard, Workers & Pages → `r2-profile-upload` → Settings → Domains & Routes → Version URLs →
+     Disable; afterwards check that last deployed from is still `wrangler` (a `dash` value would make a later
+     `versions upload --strict` stop on the configuration difference, safely).
+   - **Unchanged:** the custom domain `media-api.brokerwallet.ae` (its own `previews_enabled` is already false), the
+     cron `*/5 * * * *`, deployment `ca5b6a68` with version `64a9589b` at 100 %, the 10 versions, the three secrets,
+     every binding, and the app (it calls only `media-api.brokerwallet.ae`; nothing in the app or the repository's
+     scripts calls a production Version URL).
+   - **Effect:** expected at once for every version, with no new version or deployment; Cloudflare's documentation
+     says only that disabling "disables routing to Version URLs and aliased Version URLs", so the verification below
+     is the proof.
+   - **Verification (read-only):** `init --from-dash r2-profile-upload --no-delegate-c3` in a new empty folder shows
+     `preview_urls` false, `workers_dev` false, the custom domain and the cron; `deployments status` still `ca5b6a68` /
+     `64a9589b` 100 %; `versions list` still 10; `versions view 64a9589b` etag `fe4284fd…` and last deployed from
+     `wrangler`; secret names unchanged; credential-free GET `/profile-image-url` on the Version URLs of `64a9589b` and
+     `6387e2c0` no longer answers from the Worker (it was 401 JSON); the custom-domain baseline table unchanged; the
+     debug log shows the one POST.
+   - **Rollback:** the same command with `preview_urls = true` (or the dashboard's Enable): one write, no version or
+     deployment.
+   - **H5-S result (2026-12-04, owner-approved "Approve H5-S"): DONE, Version URLs off.**
+     - Before (01:47:20Z, read-only, 12 GET requests): deployment `ca5b6a68` with `64a9589b` at 100 %, 10 versions
+       (latest #11 `64a9589b`), etag `fe4284fd…`, last deployed from `wrangler`, 13 bindings, secret names
+       `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SUPABASE_SECRET_KEY`, `workers_dev` false, `preview_urls` true,
+       custom domain `media-api.brokerwallet.ae` (enabled, its previews off), cron `*/5 * * * *`.
+     - Run once (01:48:15Z–01:48:23Z): `wrangler@4.151.3 triggers deploy --config <scratch three-line file>` through the
+       guard, exit 0, "No targets deployed for r2-profile-upload". Requests: `GET …/workers/workers/r2-profile-upload`
+       and `POST …/workers/scripts/r2-profile-upload/subdomain`, nothing else. GUARD PASS.
+     - After (01:48:34Z, same read-only snapshot): only `preview_urls` changed, true → false. Deployment, version count
+       and latest version, etag, last deployed from `wrangler`, bindings, secret names, `workers_dev`, the custom domain
+       and the cron are identical. No new version and no new deployment, so the setting took effect without one.
+     - Probes (01:49Z, credential-free): the Version URLs of `64a9589b` and `6387e2c0` now answer 404 `error code:
+       1042` from Cloudflare's edge (text/plain) instead of the Worker's 401 JSON; every row of the custom-domain
+       baseline table is unchanged (production still serves `64a9589b`).
+     - Not touched: code, secrets, routes, cron, R2, Supabase, accounts, Git. The repository's `wrangler.toml` still says
+       `preview_urls = true` (FU-02D-PREVIEW-URLS, repository part).
+1. **H5a, production Apple secrets (owner-run; the script asks for the Worker name; DONE 2026-12-04, result at the end
+   of this item):** from
+   `cloudflare/workers/r2-profile-upload`,
+   `pwsh -File staging-bootstrap/set_apple_revocation_secrets.ps1 -KeyPath "<path>\AuthKey_AL36ARTQ52.p8" -Environment production -ConfirmProduction`.
+   Each `wrangler secret put` is one `PUT …/scripts/r2-profile-upload/secrets`; Cloudflare then creates and deploys a
+   version of the CURRENT (`75b3894`) code with the secret, so two versions, no new code. It touches no route, cron or
+   Version URL setting. If a newer version were uploaded but not deployed, wrangler 4.151.3 refuses ("the latest
+   version of your Worker isn't currently deployed") instead of deploying it, so H5a must run before H5c. Check: five
+   secret names, script etag still `fe4284fd…`, baseline probes unchanged. Record the last new version id: it is the
+   rollback target for H5c and H5d.
+   - **H5a result (2026-12-04, owner-approved "Approve H5a"): DONE, production has the two Apple secrets.**
+     - Before (read-only snapshot, 12 GET requests): deployment `ca5b6a68` with `64a9589b` at 100 %, latest version #11
+       `64a9589b`, etag `fe4284fd…`, last deployed from `wrangler`, 13 bindings, secret names `R2_ACCESS_KEY_ID`,
+       `R2_SECRET_ACCESS_KEY`, `SUPABASE_SECRET_KEY`, `workers_dev` false, `preview_urls` false, custom domain
+       `media-api.brokerwallet.ae` (enabled, its previews off), cron `*/5 * * * *`; the baseline table as recorded above;
+       the Version URLs of `64a9589b` and `6387e2c0` answer 404 `error code: 1042`.
+     - Run: the owner started the script in a Terminal tab (pwsh 7.7.0, `CLOUDFLARE_ACCOUNT_ID` set to the Nmo Digital
+       account so wrangler could not prompt for or pick another account) and typed `r2-profile-upload` at its prompt.
+       Key check offline 9/9 PASS (key ID `AL36ARTQ52`, team `XCQ42DUUP5`, client `com.nmodigital.brokerwallet`; the
+       key was never printed or copied); "Success! Uploaded secret APPLE_KEY_ID" and "Success! Uploaded secret
+       APPLE_PRIVATE_KEY" on `r2-profile-upload` (wrangler 4.151.3 warned that no `--env` was given: expected, the
+       script targets the top-level production environment on purpose); the script's own read-back listed the five
+       names.
+     - New versions and deployments (both `source=wrangler`, no message, no tag): #12
+       `56119649-82e9-47ab-8fd2-188aafb14f12` (10:11:48Z, deployment `c7a82091` at 100 %, 14 bindings: `APPLE_KEY_ID`
+       added) and #13 `b6389479-c397-4ead-bb44-8721be7eeefd` (10:11:55Z, deployment `fcd1645a` at 100 %, 15 bindings:
+       `APPLE_PRIVATE_KEY` added). Both carry etag `fe4284fd…`: the same `75b3894` code, no new code.
+     - After (same read-only snapshot, 12 GET requests, 0 writes): deployment `fcd1645a` with `b6389479` at 100 %; secret
+       names `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SUPABASE_SECRET_KEY`; the
+       other 13 bindings (bucket `broker-wallet-media`), etag, last deployed from `wrangler`, `workers_dev` false,
+       `preview_urls` false, the custom domain and the cron identical. Every row of the custom-domain baseline table is
+       byte-identical to before (`POST /account/delete/challenge` still 404: the old code serves). The Version URLs of
+       `56119649` and `b6389479` answer 404 `error code: 1042`, like the older ones.
+     - The running code (`75b3894`) reads no `APPLE_*` binding (`git grep` of its Worker folder), so the secrets are inert
+       until H5d.
+     - **`<last H5a version>` = `b6389479-c397-4ead-bb44-8721be7eeefd`** (#13): the rollback target for H5c and H5d.
+     - Not touched: code, vars, routes, cron, Version URL setting, R2, Supabase, accounts, Git.
+2. **H5b, artifact and gate (local):** `git -c core.autocrlf=false archive daee86d` of the Worker folder into a scratch
+   folder, blobs checked against `4067b36`, the local `node_modules` (`aws4fetch` 1.0.20, the lock file's version)
+   copied in; `account_deletion` + `apple_key_check` tests (87/87); `wrangler@4.151.3 versions upload --dry-run
+   --outfile` with an invalid token (zero API requests); compare the module with staging's served module (bytes, or
+   bytes without the esbuild path comments, as in C3.4).
+3. **H5c, upload and version-specific test (no Version URL):**
+   - H5c-1: `versions upload --strict --tag 02d-h5-daee86d --message "Task 02D Delete Account H5 from daee86d
+     (staging 24af491a)"` through the guard (exactly one `POST …/versions` on `r2-profile-upload`). No traffic; with
+     Version URLs off it has no public address. Read back the version: bucket `broker-wallet-media`, the 12 vars, five
+     secrets.
+   - H5c-2: `versions deploy <last H5a version>@100% <H5c version>@0% --name r2-profile-upload --message "…" --yes`
+     through the guard (exactly one `POST …/deployments`). All traffic, cron included, stays on the old code; the new
+     version only becomes selectable by an override.
+   - H5c-3, credential-free probes on `https://media-api.brokerwallet.ae`: without the header
+     `POST /account/delete/challenge` is still 404 (old code serves); with
+     `-H 'Cloudflare-Workers-Version-Overrides: r2-profile-upload="<H5c version id>"'` it is 401 `session_expired`
+     (the override reached the new code). Then every other row of the baseline table with the header, each matching
+     the "Expected after H5" column. Any 404 on the challenge route with the header means the override was ignored:
+     stop, nothing has changed for users.
+   - Stop condition at any point: `versions deploy <last H5a version>@100%` (one write) removes the new version from
+     the deployment.
+4. **H5d, deploy:** `versions deploy <H5c version>@100% --name r2-profile-upload --message "…" --yes` through the guard
+   (exactly one `POST …/deployments`).
+5. **H5e, smoke (non-destructive):** the baseline table above on `media-api.brokerwallet.ae`; `deployments status` and
+   `versions view`; `wrangler tail` (read-only) across one cron run (0 jobs to finalize); the owner opens the app once
+   (profile image, listings and Toolkit documents load).
+6. **Rollback:** `versions deploy <last H5a version>@100% --name r2-profile-upload` (old code with the Apple secrets;
+   `b6389479-c397-4ead-bb44-8721be7eeefd`, H5a result above), or `64a9589b-718b-4419-8594-cb6fef01c021`. Deletions and Apple revocations already done cannot be undone; the
+   migration stays (inert for the old code); the old code refuses Google, Apple and phone deletions again.
+
+Separate approvals after H5: production acceptance (section 8e item 2), the `wrangler.toml` part of FU-02D-PREVIEW-URLS,
+the staging clean-up and `STAGING_TEST_KEY` rotation (8e item 3), the legacy R2 clean-up (8e item 4).
 
 ## 9. Follow-ups
 
@@ -924,3 +1150,13 @@ staging acceptance against the shared Supabase project and the staging Worker an
   them to the phone app. A web provider proof would need a redirect flow.
 - **FU-02D-GOOGLE-NONCE:** a per-challenge Google nonce needs a `google_sign_in` initialization per attempt, which 7.x
   does not allow (see FU-02A-NONCE-PER-PROCESS); recency binding is used instead.
+- **FU-02D-PREVIEW-URLS (2026-12-04, section 8f):** production has `preview_urls = true`, so older production versions
+  (for example #6 `6387e2c0`, before Single Active Device) still answer at their preview URLs with the production
+  bindings. After H5 such a version would skip 02D's rules. Hosted part: **DONE 2026-12-04** (H5-S, section 8f:
+  Version URLs off, old versions answer Cloudflare's 404 `error code: 1042`). Repository part: production `preview_urls` in `wrangler.toml` is still `true` (also in `daee86d`); set it to
+  `false` in a later commit, and until then never run `wrangler deploy` or `wrangler triggers deploy` for production
+  with the repository's `wrangler.toml` (either would turn Version URLs back on). `versions upload` and `versions deploy`
+  leave the setting alone.
+- **FU-02D-MIXED-BUCKETS (2026-12-04, section 8f):** the owner's account `…c2d6e7` has media rows in both the
+  production and the staging bucket, and `…e2e5ff` in the staging bucket only, so the production Worker refuses to
+  delete them (`media_cleanup_failed`, nothing deleted). Resolve before either account is ever deleted.

@@ -1,7 +1,9 @@
 # Task 02D: account security and Delete Account for every sign-in method
 
-Branch `feature/auth-account-security`, cut from the development baseline `9307f7b` (2026-12-02). Status: **CODE +
-LOCAL_TESTED**. Nothing was applied, deployed, sent or deleted on any hosted system; no hosted account was touched.
+Branch `feature/auth-account-security`, cut from the development baseline `9307f7b` (2026-12-02). Status
+(2026-12-04): **staging acceptance COMPLETE**: Delete Account passed on real devices through the staging Worker for
+every sign-in method (section 8d, summary table at its end). **Production is NOT deployed**: H5 and the rest of section
+8e each need the owner's approval. Hosted so far: H1 validation, H2 migration, H3b and H4 on the staging Worker only.
 
 ## 1. Baseline check (2026-12-02)
 
@@ -443,7 +445,7 @@ passes the gate and the request reaches the authentication checks; `/account/del
 `/account/delete/challenge` answer 401 `session_expired` with no session and with a made-up one (4/4). Production
 re-read afterwards: identical to the H4 snapshot.
 
-## 8b. Staging acceptance on real devices (prepared 2026-12-02; nothing deleted yet)
+## 8b. Staging acceptance on real devices (prepared 2026-12-02; COMPLETE 2026-12-04, results in 8d)
 
 **Routing (app, DEBUG builds only).** `R2Config.workerStagingKey` + `PolicyGuardedClient`: with
 `--dart-define=R2_UPLOAD_WORKER_URL=<staging workers.dev>` and `WORKER_STAGING_KEY` (from a define file), a debug build
@@ -786,6 +788,79 @@ edge and auth logs).**
   password reset (21:50:44Z), opened the link in an Android browser and signed in with its password from an Android
   app at 21:53:05Z (app user agent; the Worker's calls carry none).
 
+**T6 — phone-only sign-up, Samsung (staging APK `1ee71a08…`, Dart byte-identical to `89c7ab9`): sign-up PASS, but the
+name typed at sign-up was NOT saved; fixed in the app (checked 2026-12-03 ~23:00Z; SELECT, edge and auth logs, R2 gets).**
+- Preflight (read-only): the installed APK was the local `app-debug.apk`, compiled with `PHONE_AUTH_ENABLED=true`, the
+  staging Worker URL and the gate key. The number was the allowlisted `…42` (free since the Dashboard deletion of
+  `…598b52`), not a second number, so no allowlist or hosted change was needed.
+- Account `5c41d91f-5e90-4bd2-9395-56cdebf09ab0`: created 22:49:15Z, WhatsApp code verified 22:49:26Z, phone identity
+  only (no email), one session and one app session; profile photo uploaded through the staging Worker (row in
+  `broker-wallet-media-staging`, `ready`; the R2 object present with the recorded size).
+- Defect 1, the sign-up name was never saved: the profile trigger creates the row with an empty name; publishing the
+  session moves the router to Home and closes the code screen while `verifyCode` is still running, and the view model
+  returned at `if (_disposed)` before saving the name. Edge logs: no name write after the verify; the name was saved
+  later from Edit Profile (22:50:16Z). This is FU-02C-SIGNUP-ACCEPTANCE, now seen on a device.
+- Defect 2, Home showed the full phone number as the name: the display-name fallbacks of `AuthViewModel` and
+  `ProfileViewModel` ended with the phone number.
+- Fixes (app only; no server, Worker or hosted change):
+  - `a8e8113`: a phone number is never a display name (it stays on the Profile identity line). With no name the header
+    shows a localized generic greeting (`greetingNoName`: "Hi there" / «أهلاً بك»); e-mail accounts keep their e-mail
+    fallback. `test/profile/display_name_never_phone_test.dart` (9 tests).
+  - `a1299ef`: when the code screen has closed after a successful verify of a NEW account, the name is still saved in
+    the background with the same guards (only after access is granted, only for the same account, never over an
+    existing name; a failure is silent and the session is unaffected); a login sends no name. Tests B10a–B10e in
+    `test/auth/phone_sign_in_test.dart`; B10a fails on the old code exactly as on the device.
+  - LOCAL_TESTED (agent-run): 11 focused test files, 198 tests PASS; analyzer clean on the changed files.
+
+**T6 — phone-only deletion, Samsung (staging, owner-approved for `5c41d91f-…56cdebf09ab0`): PASS (checked 2026-12-03
+after the finalizer; SELECT, edge logs, R2 gets).** The deletion code was unchanged, so the installed APK was used.
+- Chain (staging Worker): challenge 23:16:37.9; Worker `POST /auth/v1/otp` 23:16:38.3, a fresh code (the WhatsApp hook
+  accepted it 23:16:40.3); Worker `/auth/v1/verify` 200 23:16:49.5; challenge consumed 23:16:49.9; job 201; Storage
+  inventory; photo quarantined; Auth DELETE 200 23:16:51.8; GET 404; job `auth_deleted`; stamped 23:20:55.8; finalized
+  23:30:55Z (204). Every call came from the Worker, none from the Dashboard.
+- Read-back: user, phone identity, sessions, refresh tokens and Storage objects 0; no row in the 84 uuid columns; no
+  deletion job; 0 phone users. R2: the photo key `…bed12e07` is absent from `broker-wallet-media-staging` under every
+  allowed extension.
+
+**T6b — phone sign-up with the fixes, Samsung (2026-12-03 23:51–23:55Z): PASS (device: owner; hosted: SELECT and edge
+logs).**
+- APK built by the owner with the unchanged script from `a1299ef`: `app-debug.apk` sha256 `24c20b30a87bf194…`. Checked
+  read-only before the install: the 545 embedded app libraries are byte-identical to `a1299ef` (against `89c7ab9`
+  exactly the four fixed files differ); both ARB files equal `a1299ef` and carry `greetingNoName`;
+  `PHONE_AUTH_ENABLED` true, staging Worker URL, gate key present (not printed); same package, version, manifest and
+  debug certificate `6dcf852d…` as the installed `1ee71a08…`; only the kernel and the two ARB files differ.
+- Install (owner-approved): hash-gated `adb -s R5CY10YYLSM install -r --user 0` → Success at 23:51:51Z. The phone's
+  `base.apk` is `24c20b30…`; the user 0 data inodes, the Dual App copy's data (user 95) and the first-install time are
+  unchanged (in-place update, no data lost).
+- Sign-up: account `50ec7697-28cc-4fba-b103-a46b8f4c52a1` (created 23:54:42Z, phone identity only, no email, one session
+  and one app session). The owner saw the typed name in the Home greeting at once. Edge logs, all from the app:
+  `/auth/v1/otp` 23:54:41.9 → WhatsApp hook claim and finish 23:54:43.2 / 45.2 → `/auth/v1/verify` 200 23:54:52.5 →
+  app-session claim 23:54:53.0 → `PATCH profiles?id=eq.<id>&select=name` 200 at 23:54:54.4 (the sign-up name save, 2.0 s
+  after the verify) → profile reads. The profile's last update equals that PATCH (name of 4 characters, no digits); no
+  Edit Profile write.
+- `50ec7697-…a46b8f4c52a1` is **preserved** (owner decision); it is deleted only through the app, with approval.
+- FU-02C-SIGNUP-ACCEPTANCE (a new phone account on a real device): PASS on Android. Phone sign-up on iOS was not run
+  (the iPhone acceptance build has no phone define).
+
+**Staging acceptance: COMPLETE (2026-12-04).**
+
+| Case | Device | Account (deleted unless noted) | Proof | Result |
+|---|---|---|---|---|
+| Email-only (T2) | Samsung | `…7553781612c4` | password; a wrong one refused, nothing deleted | PASS |
+| Google-only, Android | Samsung | `…ae31ab`, `…978d29`, `…dd371a`, `…927812` | Google ID token, fresh nonce (`6174694`) | PASS |
+| Google-only, iOS | real iPhone | `…6b9b5e225585`; also `…fcee23a620da` | Google ID token, iOS audience | PASS |
+| Email + Google (T3) | Samsung | `…1695abce35ab` | password | PASS |
+| Apple-linked | real iPhone | `…f215fb768ce4`, `…91ade7f87ba2` | Apple ID token and challenge nonce | PASS; revocation OWNER-VERIFIED |
+| Apple-only (T4) | real iPhone | `…3b4c6ecd2d80` | Apple ID token and challenge nonce | PASS; revocation OWNER-VERIFIED |
+| Phone-only (T6) | Samsung | `…56cdebf09ab0` | fresh WhatsApp code | PASS |
+| Phone sign-up and name (T6b) | Samsung | `…a46b8f4c52a1` (kept) | — | PASS (device and edge logs) |
+
+Every deletion ran the Worker-only chain (challenge, proof, job, Storage inventory, media quarantine, Auth DELETE, GET
+404), and each read back as Supabase 0, its R2 keys absent or prefix proven empty, and the job removed by the finalizer.
+Not covered, by design: partial-failure paths on hosted systems (tests and mutations only), Supabase Storage objects
+(none exist), an independent per-key R2 check for T2, phone sign-up on iOS, deletion from the web (FU-02D-WEB). This is
+staging acceptance against the shared Supabase project and the staging Worker and bucket; production is section 8e.
+
 ## 8c. Production handoff (prepared; NOT deployed)
 
 - **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`
@@ -808,9 +883,30 @@ edge and auth logs).**
   and Apple revocations already done cannot be undone; the old code refuses Google, Apple and phone deletions again;
   the migration and the Apple secrets stay (inert for the old code; delete the secrets separately if wanted); deletion
   jobs are compatible with the old finalizer.
-- **Remaining release blockers:** the staging acceptance of section 8b; H5 approval; app builds that contain the 02D
-  client (installed older builds show the password step and are refused safely); the store gates of
-  `docs/CURRENT_CHECKPOINT.md`.
+- **Remaining release blockers:** the staging acceptance of section 8b is COMPLETE (section 8d); what remains is
+  section 8e.
+
+## 8e. Remaining production work (2026-12-04; each step only with the owner's approval of that exact step)
+
+1. **H5, production Worker:** the production Apple secrets, then the export, gate, dry run, deployment and
+   non-destructive smoke of section 8c. Until then the production Worker `64a9589b` answers 404 for the challenge route
+   and the app shows "unavailable"; nothing is deleted.
+2. **Production acceptance:** after H5, with a build that does not carry the staging defines (so it uses the production
+   Worker and `broker-wallet-media`): designated disposable accounts deleted through the app, with the same read-back,
+   R2 and finalizer checks. Which sign-in methods to repeat is the owner's decision.
+3. **Staging clean-up and key rotation:** the staging APK holds the gate key in its kernel. Replace it on the Samsung
+   with a normal build (in place: `adb install -r --user 0`, data kept; the Dual App copy, user 95, shares the code) or
+   uninstall it (that wipes the app's data); `flutter clean` (removes `build/` and `.dart_tool/`, both hold the key);
+   delete the Mac's `~/bw-02d-acceptance` clone and any define file left there; delete scratch copies of staging APKs;
+   then rotate `STAGING_TEST_KEY` on `r2-profile-upload-staging` (staging secret update).
+4. **Legacy clean-up:** the probably orphaned production R2 prefix `profiles/79790252-18cf-47b5-a098-d7ec83ef0b91/` in
+   `broker-wallet-media` (the Dashboard-deleted `…ef0b91`, section 8d), deleted only after the checks used for T1's
+   staging leftovers; the test accounts kept on the shared project (`50ec7697-…a46b8f4c52a1` and any other marked
+   preserved in section 8d), deleted only through the app; FU-02D-STORAGE-KEY (section 9).
+5. **Release path:** app builds that contain the 02D client (installed older builds show the password step and are
+   refused safely); bringing the 02D commits after `77d9683` into `development/broker-wallet-unified` (the owner's
+   step); the store gates of `docs/CURRENT_CHECKPOINT.md`. Phone authentication's own release blockers stay with task
+   02C (`docs/PHONE_AUTH_WHATSAPP.md` section 8).
 
 ## 9. Follow-ups
 
@@ -819,6 +915,8 @@ edge and auth logs).**
   (`storage_cleanup_failed`), which today is none.
 - **FU-02D-T1-R2-ORPHANS: CLOSED 2026-12-02.** The 4 staging objects left by T1's Dashboard deletion were deleted with
   the owner's approval and read back as absent (section 8d).
+- **FU-02C-SIGNUP-ACCEPTANCE (from task 02C): PASS on Android 2026-12-04** (section 8d, T6b), after the app fixes
+  `a8e8113` and `a1299ef`; phone sign-up on iOS not run.
 - **FU-02D-SUBSCRIPTION:** before subscriptions go live, Delete Account must cancel or refuse an active paid
   agreement on the provider side (Tap agreement, Play subscription) and keep the tax records; the review sheet's
   existing note covers App Store / Play purchases only.

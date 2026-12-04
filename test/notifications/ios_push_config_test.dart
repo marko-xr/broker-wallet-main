@@ -7,6 +7,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:broker_wallet/src/services/push/firebase_push_platform.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _bundleId = 'com.nmodigital.brokerwallet';
@@ -140,6 +142,51 @@ void main() {
         throwsA(isA<ApnsTokenUnavailable>()),
       );
       expect(reads, apnsTokenWaits.length + 1);
+    });
+  });
+
+  // Task 03 (2026-12-05): the app icon badge is set through the app's own
+  // channel, no package. Android keeps drawing its own launcher dot.
+  group('app icon badge', () {
+    final calls = <MethodCall>[];
+
+    setUp(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      calls.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(appBadgeChannel, (call) async {
+        calls.add(call);
+        return null;
+      });
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(appBadgeChannel, null);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('iOS sets the number through the app channel', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await FirebasePushPlatform().setBadgeCount(3);
+      expect(calls, hasLength(1));
+      expect(calls.single.method, 'setBadgeCount');
+      expect(calls.single.arguments, 3);
+    });
+
+    test('Android is left as it is', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await FirebasePushPlatform().setBadgeCount(3);
+      expect(calls, isEmpty);
+    });
+
+    test('AppDelegate answers on the same channel, on every iOS version', () {
+      final delegate = _read('ios/Runner/AppDelegate.swift');
+      expect(delegate.contains('name: "${appBadgeChannel.name}"'), isTrue);
+      expect(delegate.contains('call.method == "setBadgeCount"'), isTrue);
+      // iOS 16 and later, and the iOS 15 fallback (deployment target 15.0).
+      expect(delegate.contains('.setBadgeCount(count)'), isTrue);
+      expect(delegate.contains('applicationIconBadgeNumber = count'), isTrue);
     });
   });
 }

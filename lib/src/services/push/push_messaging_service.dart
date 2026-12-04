@@ -30,6 +30,10 @@ abstract class PushPlatform {
   /// True once if the app was started by tapping a push.
   Future<bool> launchedFromMessage();
 
+  /// Shows [count] on the app icon (iOS; 0 removes it). Other platforms do
+  /// nothing: Android draws its launcher dot from the notifications shown.
+  Future<void> setBadgeCount(int count);
+
   String get platformName;
 }
 
@@ -106,9 +110,25 @@ class PushMessagingService {
   Timer? _retry;
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
+  /// The account's preferences allow push, so the app icon may show a count.
+  bool _badgeAllowed = true;
+
+  /// The signed-in account's last server-confirmed unread count; null until
+  /// one is known.
+  int? _unread;
+
   bool get isActive => _active;
   @visibleForTesting
   bool get hasPendingOpen => _pendingOpen;
+
+  /// The account's master and push switches, read the way the server's
+  /// `notification_push_allowed` reads them (anything but `false` is on).
+  /// The reminder kinds only choose which pushes are sent, not the badge.
+  static bool badgeAllowedBy(Map<String, dynamic> preferences) {
+    final nested = preferences['notifications'];
+    return preferences['notificationsEnabled'] != false &&
+        !(nested is Map && nested['push'] == false);
+  }
 
   Future<void> start() async {
     if (_started) return;
@@ -131,25 +151,69 @@ class PushMessagingService {
     } catch (_) {}
     unawaited(_platform.updateChannel(_languageCode).catchError((Object _) {}));
     _sync();
+    if (_userId != null) _applyBadge();
   }
 
-  /// Called whenever the signed-in account or the app language changes.
-  /// [userId] is null while signed out or during a password recovery.
-  void attach({required String? userId, required String languageCode}) {
+  /// Called whenever the signed-in account, its push preference or the app
+  /// language changes. [userId] is null while signed out or during a password
+  /// recovery. [badgeAllowed] is [badgeAllowedBy] of the account's
+  /// preferences.
+  void attach({
+    required String? userId,
+    required String languageCode,
+    bool badgeAllowed = true,
+  }) {
     final languageChanged = languageCode != _languageCode;
-    final userChanged = userId != _userId;
+    final previousUserId = _userId;
+    final userChanged = userId != previousUserId;
+    final badgeAllowedChanged = badgeAllowed != _badgeAllowed;
     // A new sign-in is a new app session: the token must be bound again even
     // when the account is the same as before.
-    if (userChanged) _registeredKey = null;
+    if (userChanged) {
+      _registeredKey = null;
+      _unread = null;
+    }
     _userId = userId;
     _languageCode = languageCode;
+    _badgeAllowed = badgeAllowed;
     if (!_active) return;
     if (languageChanged) {
       unawaited(
           _platform.updateChannel(languageCode).catchError((Object _) {}));
     }
     if (userChanged || languageChanged) _sync();
+    if (userChanged && previousUserId != null) {
+      // Signed out, or another account: no count of the previous account's
+      // inbox stays on the app icon.
+      _setBadge(0);
+    } else if (badgeAllowedChanged && userId != null) {
+      _applyBadge();
+    }
     if (userId != null && _pendingOpen) _openNow();
+  }
+
+  /// Shows the signed-in account's unread count, as the server confirmed it,
+  /// on the app icon. Ignored while signed out. iOS itself still decides
+  /// whether to draw it (the app's Badges setting in iOS Settings).
+  void showUnreadCount(int count) {
+    if (_userId == null) return;
+    _unread = count < 0 ? 0 : count;
+    if (_active) _applyBadge();
+  }
+
+  /// The badge for the signed-in account: its count, or none while its push
+  /// preference is off. An unknown count leaves the icon as it is.
+  void _applyBadge() {
+    final unread = _unread;
+    if (!_badgeAllowed) {
+      _setBadge(0);
+    } else if (unread != null) {
+      _setBadge(unread);
+    }
+  }
+
+  void _setBadge(int count) {
+    unawaited(_platform.setBadgeCount(count).catchError((Object _) {}));
   }
 
   /// Asks for the notification permission at a moment the user understands

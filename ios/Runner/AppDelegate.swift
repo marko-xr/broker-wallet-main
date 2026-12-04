@@ -1,8 +1,9 @@
 import UIKit
 import Flutter
 import FirebaseCore
-import GoogleMaps 
+import GoogleMaps
 import firebase_messaging
+import UserNotifications
 
 // UIScene lifecycle (required when building with Xcode 27 / the iOS 27 SDK).
 // Info.plist declares FlutterSceneDelegate, so the storyboard's
@@ -58,6 +59,28 @@ import firebase_messaging
         result(FlutterError(code: "EXCLUDE_FAILED",
                             message: "Could not exclude the item from backup",
                             details: nil))
+      }
+    }
+
+    // Notifications: the app icon badge shows the inbox's unread count (0
+    // removes it). iOS draws it only while the user allows badges for the app
+    // (Settings > Notifications > Broker Wallet > Badges); otherwise the call
+    // changes nothing.
+    let badgeChannel = FlutterMethodChannel(
+      name: "com.example.broker_wallet/app_badge",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    badgeChannel.setMethodCallHandler { call, result in
+      guard call.method == "setBadgeCount", let count = call.arguments as? Int, count >= 0 else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      if #available(iOS 16.0, *) {
+        UNUserNotificationCenter.current().setBadgeCount(count) { _ in
+          DispatchQueue.main.async { result(nil) }
+        }
+      } else {
+        UIApplication.shared.applicationIconBadgeNumber = count
+        result(nil)
       }
     }
   }

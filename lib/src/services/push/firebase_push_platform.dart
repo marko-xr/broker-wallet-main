@@ -2,11 +2,19 @@ import 'package:broker_wallet/src/services/push/push_messaging_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// Must match `android.notification.channel_id` in the push-dispatch Edge
 /// Function and the default channel in AndroidManifest.xml.
 const String followUpChannelId = 'follow_up_reminders';
+
+/// The app's own channel for the iOS app icon badge, answered in
+/// ios/Runner/AppDelegate.swift. No package offers it here: Firebase
+/// Messaging cannot set the badge and flutter_local_notifications only sets it
+/// while showing a notification.
+const MethodChannel appBadgeChannel =
+    MethodChannel('com.example.broker_wallet/app_badge');
 
 /// iOS is wired: the app (bundle `com.nmodigital.brokerwallet`) carries the
 /// `broker-wallet` `GoogleService-Info.plist`, the `aps-environment`
@@ -140,6 +148,14 @@ class FirebasePushPlatform implements PushPlatform {
   Future<bool> launchedFromMessage() async {
     final message = await _messaging.getInitialMessage();
     return message != null && _isOurs(message);
+  }
+
+  /// iOS only. Android is left exactly as it was: its launcher draws a dot
+  /// from the notifications themselves.
+  @override
+  Future<void> setBadgeCount(int count) async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    await appBadgeChannel.invokeMethod<void>('setBadgeCount', count);
   }
 
   static bool _isOurs(RemoteMessage message) =>

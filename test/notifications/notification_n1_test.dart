@@ -654,6 +654,59 @@ void main() {
     });
   });
 
+  // Task 03 (2026-12-05): the iOS app icon badge follows these counts.
+  group('unread count for the app icon badge', () {
+    test('every count the server confirms is reported, for this account only',
+        () async {
+      final repo = _Repo()..unreadValue = 1;
+      final reported = <int>[];
+      final vm = NotificationViewModel(repository: repo, isOnline: () => true)
+        ..onUnreadCount = reported.add
+        ..attachUser('user-a');
+      expect(reported, isEmpty, reason: 'nothing is known yet');
+      repo.unread['user-a']!.add(2);
+      expect(reported, [2]);
+      await vm.markAsRead(_uuid(1));
+      await pumpEventQueue();
+      expect(reported, [2, 1], reason: 'reading re-reads the count');
+      await vm.refreshUnreadCount();
+      expect(reported, [2, 1, 1], reason: 'a push in the foreground');
+
+      final previous = repo.unread['user-a']!;
+      vm.attachUser('user-b');
+      previous.add(9);
+      repo.unread['user-b']!.addError(StateError('feed'));
+      expect(reported, [2, 1, 1],
+          reason: 'no count of the previous account, an error is no count');
+      vm.dispose();
+    });
+
+    test('the app coming back re-reads the count while signed in', () async {
+      final repo = _Repo()..unreadValue = 3;
+      final hints = StreamController<void>.broadcast(sync: true);
+      final reported = <int>[];
+      final vm = NotificationViewModel(
+        repository: repo,
+        isOnline: () => true,
+        refreshHints: hints.stream,
+      )
+        ..onUnreadCount = reported.add
+        ..attachUser('user-a');
+      hints.add(null);
+      await pumpEventQueue();
+      expect(reported, [3]);
+
+      vm.attachUser(null);
+      final counted = repo.countCalls;
+      hints.add(null);
+      await pumpEventQueue();
+      expect(repo.countCalls, counted, reason: 'signed out: nothing is read');
+      expect(hints.hasListener, isFalse);
+      vm.dispose();
+      await hints.close();
+    });
+  });
+
   group('notification tap targets', () {
     test('match opens match details only with two record ids', () {
       final target = notificationTarget(_n(1,

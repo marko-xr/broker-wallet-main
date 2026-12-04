@@ -381,11 +381,17 @@ Future<void> _main() async {
           lazy: true,
           create: (_) => NotificationViewModel(
             repository: RepositoryProvider.instance.notificationRepository,
+            refreshHints: ListRefreshSignals.instance.hints,
           ),
           update: (_, authVM, notifier) {
             notifier ??= NotificationViewModel(
               repository: RepositoryProvider.instance.notificationRepository,
+              refreshHints: ListRefreshSignals.instance.hints,
             );
+            // Task 03: the iOS app icon badge follows the server-confirmed
+            // unread count (the push service clears it on sign-out).
+            notifier.onUnreadCount =
+                PushMessagingService.current?.showUnreadCount;
             // A recovery session must not start any account-scoped background
             // work. The router already keeps Home unreachable; passing null
             // here means the Realtime notification channel is never opened
@@ -411,6 +417,9 @@ Future<void> _main() async {
                   ? null
                   : authVM.currentUser?.uid,
               languageCode: localeVM.locale.languageCode,
+              badgeAllowed: PushMessagingService.badgeAllowedBy(
+                authVM.currentUser?.preferences ?? const {},
+              ),
             );
             return previous ?? const _PushAttachment();
           },

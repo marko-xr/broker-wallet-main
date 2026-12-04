@@ -42,6 +42,15 @@ class _Platform implements PushPlatform {
   Future<bool> launchedFromMessage() async => launched;
   @override
   String get platformName => 'android';
+
+  final List<int> badges = [];
+  Object? badgeError;
+  @override
+  Future<void> setBadgeCount(int count) async {
+    final error = badgeError;
+    if (error != null) throw error;
+    badges.add(count);
+  }
 }
 
 class _Registrar implements PushRegistrar {
@@ -229,5 +238,91 @@ void main() {
     service.onForegroundMessage = () => refreshed++;
     platform.foreground.add(null);
     expect(refreshed, 1);
+  });
+
+  // Task 03 (2026-12-05): the iOS app icon badge. Nothing set it before, so
+  // the iPhone never showed a number. It follows the inbox's server-confirmed
+  // unread count while an account is signed in.
+  group('app icon badge', () {
+    test('follows the confirmed unread count, signed in only', () async {
+      final (service, platform, _) = await _started();
+      service.showUnreadCount(4);
+      expect(platform.badges, isEmpty, reason: 'nobody is signed in');
+      service.attach(userId: 'a', languageCode: 'en');
+      expect(platform.badges, isEmpty, reason: 'the count is not known yet');
+      service.showUnreadCount(3);
+      service.showUnreadCount(0);
+      service.showUnreadCount(-1);
+      expect(platform.badges, [3, 0, 0]);
+    });
+
+    test('a sign-out or another account clears it', () async {
+      final (service, platform, _) = await _started();
+      service.attach(userId: 'a', languageCode: 'en');
+      service.showUnreadCount(2);
+      service.attach(userId: null, languageCode: 'en');
+      expect(platform.badges, [2, 0]);
+      service.showUnreadCount(5);
+      expect(platform.badges, [2, 0], reason: 'a late count for nobody');
+      service.attach(userId: 'b', languageCode: 'en');
+      service.showUnreadCount(1);
+      service.attach(userId: 'c', languageCode: 'en');
+      expect(platform.badges, [2, 0, 1, 0]);
+      service.showUnreadCount(6);
+      service.attach(userId: 'c', languageCode: 'ar');
+      expect(platform.badges, [2, 0, 1, 0, 6],
+          reason: 'a language change is not another account');
+    });
+
+    test('push switched off in the app keeps it at zero', () async {
+      final (service, platform, _) = await _started();
+      service.attach(userId: 'a', languageCode: 'en', badgeAllowed: false);
+      service.showUnreadCount(4);
+      expect(platform.badges, [0, 0]);
+      service.attach(userId: 'a', languageCode: 'en', badgeAllowed: true);
+      expect(platform.badges, [0, 0, 4], reason: 'the last count comes back');
+    });
+
+    test('the preference mirrors the server push switches', () {
+      expect(PushMessagingService.badgeAllowedBy(const {}), isTrue);
+      expect(
+        PushMessagingService.badgeAllowedBy(
+            const {'notificationsEnabled': false}),
+        isFalse,
+      );
+      expect(
+        PushMessagingService.badgeAllowedBy(const {
+          'notifications': {'push': false},
+        }),
+        isFalse,
+      );
+      // The reminder kinds only choose which pushes are sent.
+      expect(
+        PushMessagingService.badgeAllowedBy(const {
+          'notificationsEnabled': true,
+          'notifications': {
+            'push': true,
+            'requestReminders': false,
+            'offerReminders': false,
+          },
+        }),
+        isTrue,
+      );
+    });
+
+    test('nothing without push, and a failing call changes nothing', () async {
+      final (inactive, inactivePlatform, _) =
+          await _started(setUp: (p) => p.available = false);
+      inactive.attach(userId: 'a', languageCode: 'en');
+      inactive.showUnreadCount(2);
+      expect(inactivePlatform.badges, isEmpty);
+
+      final (service, platform, _) =
+          await _started(setUp: (p) => p.badgeError = StateError('no badge'));
+      service.attach(userId: 'a', languageCode: 'en');
+      service.showUnreadCount(2);
+      await _settle();
+      expect(platform.badges, isEmpty);
+    });
   });
 }

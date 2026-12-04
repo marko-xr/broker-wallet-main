@@ -7,11 +7,16 @@ import 'package:flutter/foundation.dart';
 
 class NotificationViewModel extends ChangeNotifier {
   /// [isOnline] is a test seam; the app always reads [AppAccessPolicy].
+  /// [refreshHints] (the app passes `ListRefreshSignals.instance.hints`) are
+  /// moments to read the unread count again, such as the app coming back to
+  /// the foreground after pushes arrived.
   NotificationViewModel({
     required NotificationRepository repository,
     bool Function()? isOnline,
+    Stream<void>? refreshHints,
   })  : _repository = repository,
-        _isOnline = isOnline ?? (() => AppAccessPolicy.isOnline);
+        _isOnline = isOnline ?? (() => AppAccessPolicy.isOnline),
+        _refreshHints = refreshHints;
 
   /// Rows the live Realtime feed keeps (the newest ones).
   static const int liveFeedSize = 20;
@@ -26,9 +31,16 @@ class NotificationViewModel extends ChangeNotifier {
 
   final NotificationRepository _repository;
   final bool Function() _isOnline;
+  final Stream<void>? _refreshHints;
+
+  /// Called with every unread count the server confirmed for the signed-in
+  /// account (the iOS app icon badge follows it). Never called with a count
+  /// guessed on the device, nor for a previous account.
+  void Function(int count)? onUnreadCount;
 
   StreamSubscription<List<NotificationModel>>? _notificationSubscription;
   StreamSubscription<int>? _unreadSubscription;
+  StreamSubscription<void>? _hintSubscription;
 
   /// Rows from the live feed (the newest page, replaced on every event).
   List<NotificationModel> _live = const [];
@@ -118,8 +130,10 @@ class NotificationViewModel extends ChangeNotifier {
   void _cancelSubscriptions() {
     _notificationSubscription?.cancel();
     _unreadSubscription?.cancel();
+    _hintSubscription?.cancel();
     _notificationSubscription = null;
     _unreadSubscription = null;
+    _hintSubscription = null;
   }
 
   /// Opens the live feed and the unread count for [userId] in the current
@@ -160,8 +174,17 @@ class NotificationViewModel extends ChangeNotifier {
         if (!_isCurrent(userId, generation)) return;
         _unreadCount = count;
         _notify();
+        onUnreadCount?.call(count);
       },
       onError: (Object error) => _handleFeedError(userId, generation, error),
+    );
+
+    // Realtime may have missed changes while the app was in the background.
+    _hintSubscription = _refreshHints?.listen(
+      (_) {
+        if (_isCurrent(userId, generation)) unawaited(refreshUnreadCount());
+      },
+      onError: (Object _) {},
     );
   }
 
@@ -418,6 +441,7 @@ class NotificationViewModel extends ChangeNotifier {
       if (!_isCurrent(userId, generation)) return;
       _unreadCount = count;
       _notify();
+      onUnreadCount?.call(count);
     } catch (_) {
       // The live count stays as it is; a later event or refresh reads it again.
     }

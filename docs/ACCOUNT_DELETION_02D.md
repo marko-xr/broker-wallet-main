@@ -863,8 +863,9 @@ staging acceptance against the shared Supabase project and the staging Worker an
 
 ## 8c. Production handoff (prepared; NOT deployed)
 
-The H5 preflight of 2026-12-04 (section 8f) re-read production and replaces the order below with `versions upload`,
-preview probes, then `versions deploy`, and the rollback target with the last H5a version. The rest still applies.
+The H5 preflight of 2026-12-04 (section 8f) re-read production and replaces the order below with H5-S (Version URLs
+off), the secrets, `versions upload`, a 0 % deployment probed with a version override, then `versions deploy`, and the
+rollback target with the last H5a version. The rest still applies.
 
 - **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`
   (the H4 recipe). The Worker sources are unchanged since `5d1a386` (later commits change the app, tools and docs), so
@@ -995,28 +996,104 @@ Supabase secret.
 #6 `6387e2c0` (2026-09-28, before Single Active Device) still answers from the Worker (401 on `/profile-image-url`,
 credential-free), with the production bindings and secrets. After H5 an older version reached that way would skip 02D's
 rules (for example delete an Apple-linked email account with its password, without Apple revocation). Version ids are
-not published, but this is a separate owner decision: turn preview URLs off for production after H5c's preview probes.
+not published. Cloudflare now calls these Version URLs ("previously called preview URLs"): public once enabled, they
+run one uploaded version against the Worker's production resources. They are turned off first, as step H5-S below.
 
 **Deployment method.** Neither `wrangler deploy` nor `versions upload` / `versions deploy` touches the dashboard custom
 domain (wrangler 4.151.3 writes routes and custom domains only when the configuration lists them). `wrangler deploy`
-would also re-send the cron (unchanged) and the subdomain settings. Recommended, as for every earlier production
-release: `versions upload` (one write, 0 % traffic) → probes on its preview URL → `versions deploy` (one write).
+and `wrangler triggers deploy` also write the Version URL setting from `preview_urls`, which is `true` in
+`daee86d`'s `wrangler.toml`: with that file they would turn Version URLs back on, so neither is used for production
+until `wrangler.toml` says `false` (FU-02D-PREVIEW-URLS). `versions upload` only reads the setting (to print a URL) and
+`versions deploy` does not touch it. Recommended: `versions upload` (one write, no traffic) → a deployment that gives
+the new version 0 % → probes that reach it with a version override → `versions deploy` at 100 %.
+
+**Version overrides (Cloudflare documentation, read 2026-12-04).** Header
+`Cloudflare-Workers-Version-Overrides: r2-profile-upload="<version id>"` (a Dictionary Structured Header: Worker
+name = version id). It applies only if that version is in the current deployment, "even those set to serve 0% of
+traffic"; the documented smoke test is the new version at 0 % beside the old one at 100 %. A malformed or inapplicable
+override is ignored and the request quietly takes the normal split, so every probe must prove which code answered:
+`POST /account/delete/challenge` is 404 on the old code and 401 `session_expired` on the new. Anyone may send the
+header, but it can reach only the two versions of the current deployment (the live one and the one about to go live),
+never an older version.
 
 **H5 plan, each step only with the owner's approval of that exact step:**
+0. **H5-S, Version URLs off for production (before H5a; DONE 2026-12-04, result at the end of this item).** The setting is the Worker's
+   script-level subdomain flag `previews_enabled` (`POST /accounts/<acct>/workers/scripts/r2-profile-upload/subdomain`
+   with `{"enabled": false, "previews_enabled": false}`; `enabled` is the workers.dev route, already off). It is not
+   part of a version: wrangler writes it in a call of its own, apart from uploads and deployments.
+   - **Operation (agent-run through the guard, after approval):** in an empty scratch folder outside the repository, a
+     three-line `wrangler.toml` (`name = "r2-profile-upload"`, `workers_dev = false`, `preview_urls = false`; no
+     `[triggers]`, routes, bindings or code), then `wrangler@4.151.3 triggers deploy --config <that file>` with
+     `CLOUDFLARE_ACCOUNT_ID` set and the debug log in the scratch folder. Read in wrangler 4.151.3: with no
+     `[triggers]` the cron is not sent (crons stay `undefined`, so no `PUT …/schedules`); with no routes or domains
+     nothing is published for them; no queues or workflows; the only write is `POST …/subdomain`. The guard fixes the
+     argv, strips token variables and afterwards requires exactly one non-GET request, that POST, on
+     `r2-profile-upload` only. wrangler labels `triggers deploy` experimental; its `--dry-run` with the same file and an
+     invalid token passed on 2026-12-04 (config parsed, zero API requests). Fallback with the same effect (owner-run):
+     Cloudflare dashboard, Workers & Pages → `r2-profile-upload` → Settings → Domains & Routes → Version URLs →
+     Disable; afterwards check that last deployed from is still `wrangler` (a `dash` value would make a later
+     `versions upload --strict` stop on the configuration difference, safely).
+   - **Unchanged:** the custom domain `media-api.brokerwallet.ae` (its own `previews_enabled` is already false), the
+     cron `*/5 * * * *`, deployment `ca5b6a68` with version `64a9589b` at 100 %, the 10 versions, the three secrets,
+     every binding, and the app (it calls only `media-api.brokerwallet.ae`; nothing in the app or the repository's
+     scripts calls a production Version URL).
+   - **Effect:** expected at once for every version, with no new version or deployment; Cloudflare's documentation
+     says only that disabling "disables routing to Version URLs and aliased Version URLs", so the verification below
+     is the proof.
+   - **Verification (read-only):** `init --from-dash r2-profile-upload --no-delegate-c3` in a new empty folder shows
+     `preview_urls` false, `workers_dev` false, the custom domain and the cron; `deployments status` still `ca5b6a68` /
+     `64a9589b` 100 %; `versions list` still 10; `versions view 64a9589b` etag `fe4284fd…` and last deployed from
+     `wrangler`; secret names unchanged; credential-free GET `/profile-image-url` on the Version URLs of `64a9589b` and
+     `6387e2c0` no longer answers from the Worker (it was 401 JSON); the custom-domain baseline table unchanged; the
+     debug log shows the one POST.
+   - **Rollback:** the same command with `preview_urls = true` (or the dashboard's Enable): one write, no version or
+     deployment.
+   - **H5-S result (2026-12-04, owner-approved "Approve H5-S"): DONE, Version URLs off.**
+     - Before (01:47:20Z, read-only, 12 GET requests): deployment `ca5b6a68` with `64a9589b` at 100 %, 10 versions
+       (latest #11 `64a9589b`), etag `fe4284fd…`, last deployed from `wrangler`, 13 bindings, secret names
+       `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SUPABASE_SECRET_KEY`, `workers_dev` false, `preview_urls` true,
+       custom domain `media-api.brokerwallet.ae` (enabled, its previews off), cron `*/5 * * * *`.
+     - Run once (01:48:15Z–01:48:23Z): `wrangler@4.151.3 triggers deploy --config <scratch three-line file>` through the
+       guard, exit 0, "No targets deployed for r2-profile-upload". Requests: `GET …/workers/workers/r2-profile-upload`
+       and `POST …/workers/scripts/r2-profile-upload/subdomain`, nothing else. GUARD PASS.
+     - After (01:48:34Z, same read-only snapshot): only `preview_urls` changed, true → false. Deployment, version count
+       and latest version, etag, last deployed from `wrangler`, bindings, secret names, `workers_dev`, the custom domain
+       and the cron are identical. No new version and no new deployment, so the setting took effect without one.
+     - Probes (01:49Z, credential-free): the Version URLs of `64a9589b` and `6387e2c0` now answer 404 `error code:
+       1042` from Cloudflare's edge (text/plain) instead of the Worker's 401 JSON; every row of the custom-domain
+       baseline table is unchanged (production still serves `64a9589b`).
+     - Not touched: code, secrets, routes, cron, R2, Supabase, accounts, Git. The repository's `wrangler.toml` still says
+       `preview_urls = true` (FU-02D-PREVIEW-URLS, repository part).
 1. **H5a, production Apple secrets (owner-run; the script asks for the Worker name):** from
    `cloudflare/workers/r2-profile-upload`,
    `pwsh -File staging-bootstrap/set_apple_revocation_secrets.ps1 -KeyPath "<path>\AuthKey_AL36ARTQ52.p8" -Environment production -ConfirmProduction`.
-   Creates two production versions of the CURRENT code (it ignores the secrets). Check: five secret names, script etag
-   still `fe4284fd…`, baseline probes unchanged. Record the last new version id: it is the rollback target for H5d.
+   Each `wrangler secret put` is one `PUT …/scripts/r2-profile-upload/secrets`; Cloudflare then creates and deploys a
+   version of the CURRENT (`75b3894`) code with the secret, so two versions, no new code. It touches no route, cron or
+   Version URL setting. If a newer version were uploaded but not deployed, wrangler 4.151.3 refuses ("the latest
+   version of your Worker isn't currently deployed") instead of deploying it, so H5a must run before H5c. Check: five
+   secret names, script etag still `fe4284fd…`, baseline probes unchanged. Record the last new version id: it is the
+   rollback target for H5c and H5d.
 2. **H5b, artifact and gate (local):** `git -c core.autocrlf=false archive daee86d` of the Worker folder into a scratch
    folder, blobs checked against `4067b36`, the local `node_modules` (`aws4fetch` 1.0.20, the lock file's version)
    copied in; `account_deletion` + `apple_key_check` tests (87/87); `wrangler@4.151.3 versions upload --dry-run
    --outfile` with an invalid token (zero API requests); compare the module with staging's served module (bytes, or
    bytes without the esbuild path comments, as in C3.4).
-3. **H5c, upload:** `versions upload --strict --tag 02d-h5-daee86d --message "Task 02D Delete Account H5 from daee86d
-   (staging 24af491a)"` through the guard (exactly one `POST …/versions` on `r2-profile-upload`); read back the
-   version (bucket `broker-wallet-media`, the 12 vars, five secrets); credential-free probes of its preview URL
-   (`/account/delete/challenge` 401 instead of 404).
+3. **H5c, upload and version-specific test (no Version URL):**
+   - H5c-1: `versions upload --strict --tag 02d-h5-daee86d --message "Task 02D Delete Account H5 from daee86d
+     (staging 24af491a)"` through the guard (exactly one `POST …/versions` on `r2-profile-upload`). No traffic; with
+     Version URLs off it has no public address. Read back the version: bucket `broker-wallet-media`, the 12 vars, five
+     secrets.
+   - H5c-2: `versions deploy <last H5a version>@100% <H5c version>@0% --name r2-profile-upload --message "…" --yes`
+     through the guard (exactly one `POST …/deployments`). All traffic, cron included, stays on the old code; the new
+     version only becomes selectable by an override.
+   - H5c-3, credential-free probes on `https://media-api.brokerwallet.ae`: without the header
+     `POST /account/delete/challenge` is still 404 (old code serves); with
+     `-H 'Cloudflare-Workers-Version-Overrides: r2-profile-upload="<H5c version id>"'` it is 401 `session_expired`
+     (the override reached the new code). Then every other row of the baseline table with the header, each matching
+     the "Expected after H5" column. Any 404 on the challenge route with the header means the override was ignored:
+     stop, nothing has changed for users.
+   - Stop condition at any point: `versions deploy <last H5a version>@100%` (one write) removes the new version from
+     the deployment.
 4. **H5d, deploy:** `versions deploy <H5c version>@100% --name r2-profile-upload --message "…" --yes` through the guard
    (exactly one `POST …/deployments`).
 5. **H5e, smoke (non-destructive):** the baseline table above on `media-api.brokerwallet.ae`; `deployments status` and
@@ -1026,8 +1103,8 @@ release: `versions upload` (one write, 0 % traffic) → probes on its preview UR
    or `64a9589b-718b-4419-8594-cb6fef01c021`. Deletions and Apple revocations already done cannot be undone; the
    migration stays (inert for the old code); the old code refuses Google, Apple and phone deletions again.
 
-Separate approvals after H5: production acceptance (section 8e item 2), FU-02D-PREVIEW-URLS, the staging clean-up and
-`STAGING_TEST_KEY` rotation (8e item 3), the legacy R2 clean-up (8e item 4).
+Separate approvals after H5: production acceptance (section 8e item 2), the `wrangler.toml` part of FU-02D-PREVIEW-URLS,
+the staging clean-up and `STAGING_TEST_KEY` rotation (8e item 3), the legacy R2 clean-up (8e item 4).
 
 ## 9. Follow-ups
 
@@ -1047,8 +1124,11 @@ Separate approvals after H5: production acceptance (section 8e item 2), FU-02D-P
   does not allow (see FU-02A-NONCE-PER-PROCESS); recency binding is used instead.
 - **FU-02D-PREVIEW-URLS (2026-12-04, section 8f):** production has `preview_urls = true`, so older production versions
   (for example #6 `6387e2c0`, before Single Active Device) still answer at their preview URLs with the production
-  bindings. After H5 such a version would skip 02D's rules. Owner decision: set `preview_urls = false` for production
-  after H5c's preview probes (a Worker settings change, its own approval).
+  bindings. After H5 such a version would skip 02D's rules. Hosted part: **DONE 2026-12-04** (H5-S, section 8f:
+  Version URLs off, old versions answer Cloudflare's 404 `error code: 1042`). Repository part: production `preview_urls` in `wrangler.toml` is still `true` (also in `daee86d`); set it to
+  `false` in a later commit, and until then never run `wrangler deploy` or `wrangler triggers deploy` for production
+  with the repository's `wrangler.toml` (either would turn Version URLs back on). `versions upload` and `versions deploy`
+  leave the setting alone.
 - **FU-02D-MIXED-BUCKETS (2026-12-04, section 8f):** the owner's account `…c2d6e7` has media rows in both the
   production and the staging bucket, and `…e2e5ff` in the staging bucket only, so the production Worker refuses to
   delete them (`media_cleanup_failed`, nothing deleted). Resolve before either account is ever deleted.

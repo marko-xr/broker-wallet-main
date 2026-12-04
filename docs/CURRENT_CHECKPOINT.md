@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-04 (task 02D staging acceptance COMPLETE on `feature/auth-account-security`: Delete Account with server-verified recent reauthentication PASS on real devices through the staging Worker for email, Google (Android and iOS), email + Google, Apple-linked and Apple-only (Apple revocation owner-verified) and phone-only accounts, each with Supabase, R2 and finalizer clean-up; the phone sign-up name fixes `a8e8113` and `a1299ef` PASS on the Samsung and in the hosted logs; UI tasks 03A–03C integrated into the 02D branch; hosted so far: H1 validation, H2 migration `20261202120000`, the staging Worker (H3b, H4); production Worker NOT deployed, H5 and the rest of `docs/ACCOUNT_DELETION_02D.md` section 8e need approval; the read-only H5 preflight (2026-12-04, section 8f) found production unchanged on the 2026-10-21 code (`75b3894`) and nothing that blocks H5; task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up PASS on Android in task 02D (T6b), merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-04 (task 02D staging acceptance COMPLETE on `feature/auth-account-security`: Delete Account with server-verified recent reauthentication PASS on real devices through the staging Worker for email, Google (Android and iOS), email + Google, Apple-linked and Apple-only (Apple revocation owner-verified) and phone-only accounts, each with Supabase, R2 and finalizer clean-up; the phone sign-up name fixes `a8e8113` and `a1299ef` PASS on the Samsung and in the hosted logs; UI tasks 03A–03C integrated into the 02D branch; hosted so far: H1 validation, H2 migration `20261202120000`, the staging Worker (H3b, H4); production Worker NOT deployed, H5 and the rest of `docs/ACCOUNT_DELETION_02D.md` section 8e need approval; the read-only H5 preflight (2026-12-04, section 8f) found production unchanged on the 2026-10-21 code (`75b3894`) and nothing that blocks H5; H5-S turned production Version URLs off (2026-12-04, owner-approved, nothing else changed); task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up PASS on Android in task 02D (T6b), merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
@@ -23,15 +23,15 @@ Never promote a status without the evidence named in this page or in a linked do
 ## Git map (read 2026-12-02; remote tips read with `git ls-remote`, no fetch)
 
 - **Task 02D, account security and Delete Account for every sign-in method (staging acceptance COMPLETE; origin has
-  the branch at `e8d11af`, the closeout commit, read with `git ls-remote` 2026-12-04).
+  the branch at `974e4fe`, the H5 preflight record, read with `git ls-remote` 2026-12-04).
   `development/broker-wallet-unified` (`daee86d`, local = origin) holds all of 02D through the merge `daee86d` of
   `e8d11af` into `59609a4`, only collects approved progress and is not changed from here:**
   `feature/auth-account-security`, cut from the development baseline `9307f7b` (origin's integration branch is at
   `b3aa057`, a fast-forward to the 02C closeout with the same tree; see `docs/ACCOUNT_DELETION_02D.md` section 1).
   Server commit (migration `20261202120000`, Worker), app commits and this documentation, including the acceptance
   records `89e9f2e`, `164db25`, `da1552b`, `89c7ab9`, the phone sign-up name fixes `a8e8113` and `a1299ef`, and the
-  closeout commit `e8d11af`, all in Unified through `daee86d`. The H5 preflight record (2026-12-04) is on this branch
-  only (local commit, not pushed, not in Unified).
+  closeout commit `e8d11af`, all in Unified through `daee86d`. The H5 preflight record `974e4fe` (on origin) and the
+  H5-S record after it (local) are on this branch only, not in Unified.
 
 - **Task 02C, phone codes through Meta WhatsApp (origin has the branch at `d609f71`; the closeout commit is local):**
   `feature/auth-phone-otp`, cut from the development baseline `c8573cd`: `6df55c8` (the `send-whatsapp-otp` Edge
@@ -224,7 +224,7 @@ them).
   dump: R2 media, Vault secret, function/Worker secrets, auth settings, Firestore. `docs/PRODUCTION_DATABASE_BACKUP_RUNBOOK.md`.
 - **Cloudflare Worker** `r2-profile-upload`: production deployment `64a9589b` (2026-10-21, Toolkit cloud documents),
   re-read 2026-12-04 (`docs/ACCOUNT_DELETION_02D.md` section 8f): unchanged, its served sources equal commit `75b3894`;
-  custom domain `media-api.brokerwallet.ae`, cron `*/5`, preview URLs on (FU-02D-PREVIEW-URLS). Staging Worker
+  custom domain `media-api.brokerwallet.ae`, cron `*/5`; Version URLs (preview URLs) turned off 2026-12-04 (H5-S). Staging Worker
   `r2-profile-upload-staging` runs the 02D code (#34 `24af491a`, sources equal `daee86d`). No phone or subscription
   Worker code is deployed to production.
 - **Android:** application id `com.nmodigital.brokerwallet`. Base branch is `targetSdk` 35; Play requires 36
@@ -574,11 +574,14 @@ app, never from the Dashboard.
 production still runs `64a9589b` (code `75b3894`) and lacks only the two Apple secrets and the three 02D vars; staging
 runs exactly `daee86d`'s Worker sources; the new code is inert on production except for 02D; installed older app builds
 keep the password path; 0 deletion jobs, 0 Storage objects, 0 Apple accounts; the phone configuration of the shared
-project is complete. Findings: FU-02D-PREVIEW-URLS and FU-02D-MIXED-BUCKETS. **NOW:** the owner decides on H5a
-(production Apple secrets, owner-run script).
+project is complete. Findings: FU-02D-PREVIEW-URLS and FU-02D-MIXED-BUCKETS. **H5-S DONE (2026-12-04 01:48Z,
+owner-approved):** production Version URLs are off (one guarded `POST …/subdomain`; old versions now answer
+Cloudflare's 404 `error code: 1042`); deployment `ca5b6a68` / `64a9589b`, versions, secrets, bindings, the custom domain
+and the cron read back unchanged. **NOW:** the owner decides on H5a (production Apple secrets, owner-run script).
 **NEXT: production work, each step only with the owner's approval of that exact step** (`docs/ACCOUNT_DELETION_02D.md`
-sections 8e and 8f): H5a production Apple secrets, H5b artifact and gate, H5c `versions upload` with preview probes,
-H5d `versions deploy`, H5e smoke; production acceptance; FU-02D-PREVIEW-URLS; staging clean-up (the staging APK on the
+sections 8e and 8f): H5a production Apple secrets, H5b artifact and gate, H5c `versions upload`
+and a 0 % deployment probed with a version override, H5d `versions deploy`, H5e smoke; production acceptance; the
+`wrangler.toml` part of FU-02D-PREVIEW-URLS; staging clean-up (the staging APK on the
 Samsung, `flutter clean`, the Mac clone) and `STAGING_TEST_KEY` rotation; legacy clean-up (the orphaned production R2
 prefix of `…ef0b91`, the preserved test accounts). The Google-only, Apple-only and phone-only deletion release blockers
 close only after H5 and production acceptance.

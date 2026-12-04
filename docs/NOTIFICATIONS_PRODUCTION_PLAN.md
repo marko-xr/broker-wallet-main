@@ -757,16 +757,39 @@ provider message id values.
   - That is well under the 60 s lease, and the badge reads are capped at
     3 s.
 
-Not tested, still PENDING:
+Pending at the time of that read, then owner-confirmed PASS (2026-12-05):
 
-- **Android regression on version 8.** No Android job exists since the
-  deploy. The only Android device row was last seen on 2026-12-03, and its
-  account has no `user_active_sessions` row, so it cannot receive a push
-  until the Samsung signs in again. It needs one owner Samsung push, then a
-  read of its job.
-- **I8 Single Active Device.** The owner has not run the switch test. The
-  records show only that the current state is consistent: one device bound
-  to the active session.
+- **Android regression on version 8: PASS (owner-confirmed).** At the
+  02:20 read no Android job existed yet. The only Android device row was last
+  seen on 2026-12-03, and its account had no `user_active_sessions` row. The
+  owner then ran the Samsung test and reports PASS. The agent did not read
+  that job.
+- **I8 Single Active Device: PASS (owner-confirmed).** The owner ran the
+  account switch between the Samsung and the iPhone. Before it, the records
+  showed one device bound to the active session.
+
+**TASK 03 closeout (2026-12-05). Notifications on iOS: DONE for the
+development APNs environment.**
+
+- iPhone: push delivery, the background icon badge with the correct unread
+  count, permissions, navigation, language, preferences, and I2 to I10 all
+  pass.
+- Android regression on version 8: PASS.
+- `push-dispatch` version 8 (`d7f3821`) is deployed and verified.
+- Retained outside the repository, because the temporary worktree that held
+  them was removed (see the README there):
+  `~/Documents/BrokerWallet-Backups/2026-12-05-task03-ios-push/`
+  - the `push-dispatch` version 7 rollback source (`1a240bd`)
+  - the accepted iPhone Profile build with its dSYMs
+  - the earlier `d635cac` build
+  - a copy of the worktree's generated-file changes
+- The rollback commands above that point to
+  `build/rollback-push-dispatch-1a240bd` now use that folder's
+  `push-dispatch-rollback-1a240bd`. `git archive` can also recreate it from
+  `1a240bd`.
+
+Moved to **TASK 07 (release gate)**, not tested:
+
 - **Release APNs (TestFlight / App Store).** Everything so far used the
   Development (sandbox) APNs environment. Still to do:
   - a Release archive whose signed entitlements say
@@ -778,18 +801,25 @@ Not tested, still PENDING:
   - after moving from the development build to TestFlight: the new token
     replaces the old one, leaving one device row for the account.
 
-**Integration (plan only; nothing merged or pushed).**
+**Integration (owner-approved 2026-12-05).**
 
-- `origin/development/broker-wallet-unified` is at `5a2d32f`, the base of
-  this branch, so a fast-forward needs no conflict resolution.
+Three branches are fast-forwarded to the commit that carries this closeout:
+
+- the Mac's `development/broker-wallet-unified-iOS`
+- `origin/development/broker-wallet-unified`
+- `origin/feature/auth-account-security`
+
+How:
+
+- Fast-forwards only, no force, no rebase.
+- Before: Unified was at `5a2d32f`, the base of this branch, and
+  `feature/auth-account-security` was at `607a0d4`, an ancestor of
+  `5a2d32f`. So every H5 record is kept.
 - The range touches no generated or Xcode project files.
-- Before merging:
-  - Confirm that the paused Windows H5 checkout has no unpushed commits on
-    `development/broker-wallet-unified`.
-  - Fetch, and check the remote is still at `5a2d32f`.
-- Until this branch is merged, deploy `push-dispatch` only from a tree that
-  contains `d7f3821`. A deploy from `5a2d32f` would remove the APNs parity
-  and the badge.
+- The Windows checkout must `git pull --ff-only` before it resumes H5.
+
+From here, deploy `push-dispatch` only from a tree that contains `d7f3821`.
+An older tree would remove the APNs parity and the badge.
 
 **Backlog (not changed):**
 

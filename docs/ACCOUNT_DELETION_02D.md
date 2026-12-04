@@ -1101,16 +1101,84 @@ never an older version.
        until H5d.
      - **`<last H5a version>` = `b6389479-c397-4ead-bb44-8721be7eeefd`** (#13): the rollback target for H5c and H5d.
      - Not touched: code, vars, routes, cron, Version URL setting, R2, Supabase, accounts, Git.
-2. **H5b, artifact and gate (local):** `git -c core.autocrlf=false archive daee86d` of the Worker folder into a scratch
+2. **H5b, artifact and gate (local; DONE 2026-12-04, result at the end of this item):**
+   `git -c core.autocrlf=false archive daee86d` of the Worker folder into a scratch
    folder, blobs checked against `4067b36`, the local `node_modules` (`aws4fetch` 1.0.20, the lock file's version)
    copied in; `account_deletion` + `apple_key_check` tests (87/87); `wrangler@4.151.3 versions upload --dry-run
    --outfile` with an invalid token (zero API requests); compare the module with staging's served module (bytes, or
    bytes without the esbuild path comments, as in C3.4).
+   - **H5b result (2026-12-04 ~10:25Z, owner-approved "H5b — Production Worker Package Verification"): READY. Nothing
+     uploaded, deployed or set; Git untouched (HEAD `fa92864`, clean, five stashes).**
+     - Source: origin `development/broker-wallet-unified` = `daee86d` (`git ls-remote`). The Worker folder's tree at
+       `daee86d` is `1d10f6c` (same as `e8d11af` and HEAD); against `4067b36` (staging's build) it differs only by two
+       acceptance helpers outside the bundle (`build_android_staging_acceptance_apk.ps1`, `delete_account_smoke.ps1`).
+       Export: `git -c core.autocrlf=false archive --format=tar daee86d cloudflare/workers/r2-profile-upload`, tar
+       sha256 `2b6039f182b6ebe2ac70516cde3edf5b3a71f8f86795eab2f38545f3af88904d` (1,515,520 B); all 66 files equal
+       their blobs (`git hash-object --no-filters`); text files LF only.
+     - Staging re-read (GET only, 10 requests): deployment `febd17c0` with `24af491a` at 100 %, etag `f48a251c…`,
+       handlers `fetch` + `scheduled`, compatibility `2024-11-01` + `nodejs_compat`; its served source map's eight own
+       modules are byte-equal to the artifact's.
+     - `node_modules`: the local `aws4fetch` 1.0.20 (lock file version and integrity) copied in; its
+       `dist/aws4fetch.esm.mjs` (`3049cd99…`) equals the copy staging serves.
+     - Tests, once, in the artifact (Node 24.19.0): `node --test test/account_deletion.test.mjs
+       test/apple_key_check.test.mjs` **87 pass, 0 fail** (the Apple key test makes its own throwaway key and stubs the
+       network). The other test files were not run (not in the plan).
+     - Config: the artifact's `wrangler.toml` line 6 changed from `preview_urls = true` to `preview_urls = false`
+       (sha256 `9e5b3b38…` → `05bc7e28…`), the only difference from `daee86d`; the repository is unchanged
+       (FU-02D-PREVIEW-URLS, repository part, still open).
+     - Dry-run: `wrangler@4.151.3 versions upload --env= --dry-run --strict --outdir <scratch> --tag 02d-h5-daee86d
+       --message "Task 02D Delete Account H5 from daee86d (staging 24af491a)"` from the artifact, with an invalid API
+       token, the proxy pointed at a closed local port and `CI=true`: exit 0, **0 Cloudflare API requests**, Total Upload
+       273.69 KiB / gzip 54.98 KiB. Bundle `worker.js` 280,259 B, sha256
+       `31bce849d30b94aab27eecfc3da11dc50460991bb177128067f2fa90a7d74d85`: **byte-identical to the module staging serves**.
+       Its source map (`683dee82…`) differs from staging's only in the `sources` path strings, `sourceRoot` and `file`;
+       `sourcesContent`, `mappings` and `names` are equal. Bindings printed: `MEDIA_BUCKET` → `broker-wallet-media` and
+       12 vars.
+     - Production config (GET only, 2 requests) against version `b6389479`: the nine existing vars equal by digest
+       (`ALLOWED_ORIGIN`, `OFFER_MEDIA_SWEEP_MODE`, `OWNER_MEDIA_SWEEP_MODE`, `R2_BUCKET_NAME`, `R2_S3_ENDPOINT`,
+       `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `TOOLKIT_DOCUMENTS_ENABLED`, `TOOLKIT_DOCUMENT_SWEEP_MODE`); new:
+       `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS`, `APPLE_TEAM_ID`; none removed. Secrets (version and script):
+       `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SUPABASE_SECRET_KEY`; the three
+       `[secrets] required` names are present; no var shares a name with a secret. Every `env.NAME` the code reads is a
+       var, a secret or the bucket, except two optional flags that stay off when unset: `TOOLKIT_DOC_VERIFY_SHA256`
+       (also read by today's production code, set nowhere) and `SUBSCRIPTION_ENFORCEMENT` (new, set nowhere, staging
+       included).
+     - Version URLs (wrangler 4.151.3 source, `wrangler-dist/cli.js`): the subdomain setting is written only by
+       `subdomainDeploy`, called only from `triggersDeploy`, which only `wrangler deploy` and `wrangler triggers deploy`
+       reach. `versions upload` (`uploadWorkerVersion`) sends one `POST …/versions` with `keepSecrets: true` (the Apple
+       secrets carry over) and `keep_vars` off (vars come from the file); `versions deploy` only creates a deployment.
+       `--strict` stops before writing when the Worker was last changed from the dashboard or the API, or when a var
+       would shadow a secret; `--dry-run` skips those checks and asks for no account.
+     - Existing endpoints (`git diff 75b3894 daee86d`, modules only): the 23 profile, offer/owner media, quotation and
+       offer/owner plan routes and the Toolkit routes are unchanged in path and order; profile image, active session and
+       staging gate code are unchanged. The six media/plan authorize/remove handlers gained
+       `assertSubscriptionAllowsMediaChange`, which returns at once while `SUBSCRIPTION_ENFORCEMENT` is not `on`.
+       Toolkit gained a refusal path for database codes `PBQ01`/`PBQ03`/`PBQ06`; the hosted database has no function that
+       raises them and no `subscription_authorize_media_change` (read-only SQL; latest migration `20261202120000`), so
+       Toolkit behaves as today. New, separate paths: `POST /account/delete/challenge` and
+       `/account/contact-phone/start|confirm`, `/account/phone-identity/start|confirm` (503 until an SMS provider is set,
+       after authentication). `POST /account/delete` takes the 02D reauthentication. No subscription endpoint exists in
+       the Worker.
+     - Artifact identity: scratch folder `h5b/artifact/cloudflare/workers/r2-profile-upload` of this session, 77 files
+       (66 from `daee86d` with the one-line config change, 11 of `node_modules/aws4fetch`), all read-only; manifest
+       `ARTIFACT_MANIFEST.sha256` (sha256 `114639dc1b31328d26104bf8304e8a4d097c27847389ff66070c6d2c748c527b`, `sha256sum
+       -c` PASS). Key files: `worker.js` `1e76d44e…`, `account_deletion.js` `448d6951…`, `provider_reauth.js`
+       `aaf5879b…`, `phone_verification.js` `7b469ee3…`, `toolkit_documents.js` `911aa520…`, `toolkit_content.js`
+       `26a8ebce…`, `active_session.js` `af8b1d46…`, `staging_gate.js` `e1082426…`, `wrangler.toml` `05bc7e28…`. The
+       scratch folder may not survive a reboot; it is rebuilt exactly from the tar above, `aws4fetch` 1.0.20 and the
+       one-line change, and the bundle must again be `31bce849…`.
+     - H5c prerequisites: the owner's approval of H5c; a fresh read-only snapshot showing deployment `fcd1645a` with
+       `b6389479` at 100 %, etag `fe4284fd…`, last deployed from `wrangler`, five secrets, `preview_urls` false;
+       `sha256sum -c ARTIFACT_MANIFEST.sha256` PASS; the same wrangler (4.151.3, the npx cache used here) and the
+       owner's wrangler login with `CLOUDFLARE_ACCOUNT_ID` set to the Nmo Digital account; a guard that allows GET
+       requests and exactly one `POST /accounts/<acct>/workers/scripts/r2-profile-upload/versions` and fails on any
+       other write. Never `wrangler deploy` or `wrangler triggers deploy` for production.
 3. **H5c, upload and version-specific test (no Version URL):**
-   - H5c-1: `versions upload --strict --tag 02d-h5-daee86d --message "Task 02D Delete Account H5 from daee86d
-     (staging 24af491a)"` through the guard (exactly one `POST …/versions` on `r2-profile-upload`). No traffic; with
-     Version URLs off it has no public address. Read back the version: bucket `broker-wallet-media`, the 12 vars, five
-     secrets.
+   - H5c-1: from the H5b artifact, `versions upload --env= --strict --outdir <new scratch folder> --tag 02d-h5-daee86d
+     --message "Task 02D Delete Account H5 from daee86d (staging 24af491a)"` through the guard (exactly one `POST
+     …/versions` on `r2-profile-upload`). The `--outdir` bundle is the uploaded one: its `worker.js` must be `31bce849…`.
+     No traffic; with Version URLs off it has no public address. Read back the version: bucket `broker-wallet-media`,
+     the 12 vars, five secrets.
    - H5c-2: `versions deploy <last H5a version>@100% <H5c version>@0% --name r2-profile-upload --message "…" --yes`
      through the guard (exactly one `POST …/deployments`). All traffic, cron included, stays on the old code; the new
      version only becomes selectable by an override.

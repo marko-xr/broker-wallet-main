@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-04 (task 02D staging acceptance COMPLETE on `feature/auth-account-security`: Delete Account with server-verified recent reauthentication PASS on real devices through the staging Worker for email, Google (Android and iOS), email + Google, Apple-linked and Apple-only (Apple revocation owner-verified) and phone-only accounts, each with Supabase, R2 and finalizer clean-up; the phone sign-up name fixes `a8e8113` and `a1299ef` PASS on the Samsung and in the hosted logs; UI tasks 03A–03C integrated into the 02D branch; hosted so far: H1 validation, H2 migration `20261202120000`, the staging Worker (H3b, H4); production Worker NOT deployed, H5 and the rest of `docs/ACCOUNT_DELETION_02D.md` section 8e need approval; the read-only H5 preflight (2026-12-04, section 8f) found production unchanged on the 2026-10-21 code (`75b3894`) and nothing that blocks H5; H5-S turned production Version URLs off (2026-12-04, owner-approved, nothing else changed); H5a set the two production Apple secrets (2026-12-04, owner-approved; same `75b3894` code, now version `b6389479`); task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up PASS on Android in task 02D (T6b), merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-04 (task 02D staging acceptance COMPLETE on `feature/auth-account-security`: Delete Account with server-verified recent reauthentication PASS on real devices through the staging Worker for email, Google (Android and iOS), email + Google, Apple-linked and Apple-only (Apple revocation owner-verified) and phone-only accounts, each with Supabase, R2 and finalizer clean-up; the phone sign-up name fixes `a8e8113` and `a1299ef` PASS on the Samsung and in the hosted logs; UI tasks 03A–03C integrated into the 02D branch; hosted so far: H1 validation, H2 migration `20261202120000`, the staging Worker (H3b, H4); production Worker NOT deployed, H5 and the rest of `docs/ACCOUNT_DELETION_02D.md` section 8e need approval; the read-only H5 preflight (2026-12-04, section 8f) found production unchanged on the 2026-10-21 code (`75b3894`) and nothing that blocks H5; H5-S turned production Version URLs off (2026-12-04, owner-approved, nothing else changed); H5a set the two production Apple secrets (2026-12-04, owner-approved; same `75b3894` code, now version `b6389479`); H5b verified the `daee86d` deployment artifact locally (bundle byte-identical to staging's, 87/87 tests, nothing uploaded); task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up PASS on Android in task 02D (T6b), merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 **Active development branch (2026-12-03):** `development/broker-wallet-unified`, created pointing exactly at
@@ -38,7 +38,8 @@ Never promote a status without the evidence named in this page or in a linked do
   Server commit (migration `20261202120000`, Worker), app commits and this documentation, including the acceptance
   records `89e9f2e`, `164db25`, `da1552b`, `89c7ab9`, the phone sign-up name fixes `a8e8113` and `a1299ef`, and the
   closeout commit `e8d11af`, all in Unified through `daee86d`. The H5 preflight record `974e4fe` and the H5-S record
-  `ef38bd7` (both on origin) and the H5a record after them (local) are on this branch only, not in Unified.
+  `ef38bd7` and the H5a record `fa92864` (all on origin) and the H5b record after them (local) are on this branch only,
+  not in Unified.
 
 - **Task 02C, phone codes through Meta WhatsApp (origin has the branch at `d609f71`; the closeout commit is local):**
   `feature/auth-phone-otp`, cut from the development baseline `c8573cd`: `6df55c8` (the `send-whatsapp-otp` Edge
@@ -589,10 +590,15 @@ and the cron read back unchanged. **H5a DONE (2026-12-04 10:11Z, owner-approved,
 `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (key check 9/9 PASS offline, key never printed); two versions of the same
 `75b3894` code (etag `fe4284fd…`), #12 `56119649` and #13 `b6389479`, each deployed at 100 %, now deployment `fcd1645a`
 / `b6389479`; the custom domain, the cron, the Version URL setting and every baseline probe unchanged; the running code
-reads no Apple binding. **Rollback target for H5c and H5d: `b6389479-c397-4ead-bb44-8721be7eeefd`.** **NOW:** the
-owner decides on H5b (local artifact and gate, nothing hosted).
+reads no Apple binding. **Rollback target for H5c and H5d: `b6389479-c397-4ead-bb44-8721be7eeefd`.** **H5b DONE
+(2026-12-04, local only, READY):** artifact exported from `daee86d` (tar `2b6039f1…`, 66 files equal to their blobs) plus
+`aws4fetch` 1.0.20, with `preview_urls = false` in its copy of `wrangler.toml` only; focused tests 87/87 PASS; dry-run
+with 0 Cloudflare requests produced `worker.js` `31bce849…`, byte-identical to the module staging serves; the nine
+existing production vars equal, three new 02D vars, five secrets present; existing media, plan, quotation, profile and
+Toolkit routes unchanged (subscription checks inert while `SUBSCRIPTION_ENFORCEMENT` is unset); manifest `114639dc…`.
+**NOW:** the owner decides on H5c (upload and a 0 % deployment probed with a version override).
 **NEXT: production work, each step only with the owner's approval of that exact step** (`docs/ACCOUNT_DELETION_02D.md`
-sections 8e and 8f): H5b artifact and gate, H5c `versions upload`
+sections 8e and 8f): H5c `versions upload`
 and a 0 % deployment probed with a version override, H5d `versions deploy`, H5e smoke; production acceptance; the
 `wrangler.toml` part of FU-02D-PREVIEW-URLS; staging clean-up (the staging APK on the
 Samsung, `flutter clean`, the Mac clone) and `STAGING_TEST_KEY` rotation; legacy clean-up (the orphaned production R2

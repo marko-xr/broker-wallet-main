@@ -13,6 +13,7 @@ import {
   probeApiState,
   sameSecret,
   signedAssertion,
+  unreadTotal,
   validateOnlyProbe,
   type ClaimedJob,
 } from './fcm.ts';
@@ -95,6 +96,37 @@ test('the Android part of the message is unchanged', () => {
     notification: { channel_id: 'follow_up_reminders', tag: job.notification_id },
   });
   assert.deepEqual(Object.keys(m).sort(), ['android', 'apns', 'data', 'notification', 'token']);
+});
+
+// Task 03 (2026-12-05): the iOS app icon badge. A push that arrives while the
+// app is in the background or not running is drawn by iOS alone, so the badge
+// travels in the push as the recipient's unread inbox count (absolute).
+test('iOS carries the unread count as the badge: 0, 1 and many', () => {
+  for (const count of [0, 1, 42]) {
+    const m = buildMessage({ ...job, unread_count: count }, NOW).message as Record<string, any>;
+    assert.deepEqual(m.apns.payload, { aps: { sound: 'default', badge: count } }, String(count));
+    // Nothing else changes: same alert headers, text, data and Android part.
+    const plain = buildMessage(job, NOW).message as Record<string, any>;
+    assert.deepEqual(m.apns.headers, plain.apns.headers);
+    assert.deepEqual([m.token, m.notification, m.data, m.android], [plain.token, plain.notification, plain.data, plain.android]);
+    assert.deepEqual(Object.keys(m).sort(), ['android', 'apns', 'data', 'notification', 'token']);
+  }
+});
+
+test('an unknown or invalid count sends no badge, never a wrong one', () => {
+  for (const bad of [undefined, null, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '3' as unknown as number]) {
+    const m = buildMessage({ ...job, unread_count: bad }, NOW).message as Record<string, any>;
+    assert.deepEqual(m.apns.payload, { aps: { sound: 'default' } }, String(bad));
+  }
+});
+
+test('the exact count is read from PostgREST Content-Range', () => {
+  assert.equal(unreadTotal('*/0'), 0);
+  assert.equal(unreadTotal('0-0/1'), 1);
+  assert.equal(unreadTotal('0-41/42'), 42);
+  for (const bad of [null, '', '*/*', '0-2/', '0-2/x', '0-2/-1', '0-2/1.5', '3']) {
+    assert.equal(unreadTotal(bad), null, String(bad));
+  }
 });
 
 test('THIRD_PARTY_AUTH_ERROR is an APNs key problem: retried, no OAuth refresh, device kept', () => {

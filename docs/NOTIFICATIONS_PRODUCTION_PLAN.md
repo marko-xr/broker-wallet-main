@@ -422,10 +422,11 @@ deployed:**
   installed on the Mac; `fcm.test.ts` runs under Deno's `node:test` support.
 - Flutter 3.47.6: `test/notifications` 90/90, scoped analyze clean.
 
-**Deployed function.** Production runs the `1a240bd` source (version 5). Its
+**Deployed function.** Production runs the `1a240bd` source (platform
+version 7, not 5: see "Deploy preflight" below). Its
 iOS pushes carry only `apns-priority: 10` and the sound. That is enough to start
 the iPhone acceptance, because FCM forwards notification messages to APNs. The
-parity changes need their own approved deploy (rollback: version 5). Deploy them
+parity changes need their own approved deploy (rollback: the `1a240bd` source). Deploy them
 first if a test push is `sent` but never shows on the iPhone, or a job ends with
 `http_401`.
 
@@ -450,6 +451,246 @@ create none. The Samsung is signed in to the same account for I8.
 Not repeated: the sign-in, sign-out and Delete Account acceptance of tasks
 02A–02D. After the updated function is deployed, repeat I4, I5 and one Android
 push.
+
+**iPhone results (owner-reported, 2026-12-05; Profile build of `d635cac`,
+deployed function: platform version 7, the `1a240bd` source).**
+
+- PASS:
+  - real push delivery
+  - I3 foreground: the bell count rises, no banner
+  - I5 terminated-state delivery
+  - I6 language
+  - I7 preferences
+  - I9 sign-out
+- FAIL: the red badge on the iOS app icon never appears, with the iOS
+  notification settings checked.
+- Pending: I4 and I8 (owner, on the device).
+
+**I2 and I10, read-only (agent, 2026-12-04 about 20:45 UTC, owner-approved).**
+Method: the dashboard Table Editor and Logs pages in the built-in browser.
+In-page JavaScript returned only the listed columns. Ids came back as
+truncated salted hashes, compared with each other and never printed. The
+token columns, the device name and the provider message id values were never
+read out. The device tests ran on 2026-12-04, 11:44–12:37 UTC.
+
+- **I2 PASS.** `push_devices` has three rows, one per account. The iPhone
+  account has exactly one row:
+  - `platform = 'ios'`, `provider = 'fcm'`, `locale = 'ar'`
+  - created 11:44 UTC, last seen 12:37 UTC
+  - its `session_id` equals the account's `user_active_sessions.active_session_id`
+    (claimed at 12:11 UTC, after the I9 sign-in again)
+- **I10 PASS for errors; per-job proof gone for the iPhone's sends.**
+  - Function logs, 2026-12-04 00:00–21:00 UTC (the plan keeps one day). Only
+    four runs claimed jobs: 11:46 (1), 11:47 (1), 11:50 (2) and 11:55 (2).
+    Each sent every job it claimed, with `retry`, `invalid_token`, `failed`
+    and `complete_failed` all 0, and there is no `push_dispatch_error` line.
+    So there was no `apns_auth_error` and no `http_401`, and the Development
+    APNs key works.
+  - `notification_delivery_jobs` has 11 rows. Ten are `sent`, each with an FCM
+    message id (`projects/…/messages/…`), and none is `failed` or carries an
+    error code. The eleventh is the iPhone account's 12:36 job, `skipped` with
+    `push_disabled` (I7, confirmed server-side).
+  - Not provable row by row: a job is deleted with its inbox row
+    (`notification_id … on delete cascade`). The iPhone account's
+    `follow_up_reminders` show four firings (12:11, 12:28, 12:31, 12:36). The
+    first three no longer have an inbox row, and none of them was claimed
+    (skipped in the claim, consistent with I9 and I7). The iPhone's
+    deliveries are therefore among the 11:46–11:50 sends. Their jobs went with
+    the deleted inbox rows, and reminder rows are re-armed in place, so they
+    cannot be tied to the iPhone from what remains. The 11:55 pair belongs to
+    another account's Android device.
+  - To close I10 per job: during I4, keep the inbox row until its job has
+    been read.
+
+**App icon badge (2026-12-05). CODE + LOCAL_TESTED + ON THE iPHONE (badge
+after opening PASS), committed locally on `feature/ios-push-apns`.**
+
+Root cause: nothing ever set the iOS badge.
+
+- The server never sends one. The deployed function and the local parity version
+  both send `aps: { sound }` only, with no `aps.badge`. iOS never changes an
+  app's badge by itself.
+- The app never set one. `firebase_messaging` has no badge setter.
+  `flutter_local_notifications` sets a badge only while showing a
+  notification, and is not used on iOS.
+- Permission is not the cause: `requestPermission()` asks for alert, badge and
+  sound by default (`firebase_messaging` 16.5.0).
+- The in-app bell is a separate number: the exact server count of the
+  account's unread rows (`countUnread`), refreshed by Realtime, the user's own
+  changes and a foreground push.
+
+App-side fix (no package, no migration, no server change):
+
+- `AppDelegate.swift`: channel `com.example.broker_wallet/app_badge`, method
+  `setBadgeCount`. iOS 16 and later use
+  `UNUserNotificationCenter.setBadgeCount`; iOS 15 (the deployment target)
+  uses `applicationIconBadgeNumber`. iOS draws the number only while the
+  app's Badges setting is on. Android is unchanged: `FirebasePushPlatform`
+  calls the channel on iOS only.
+- `NotificationViewModel.onUnreadCount` reports every server-confirmed count,
+  and only those: the Realtime count, and the re-count after a read, a delete
+  or a foreground push. It never reports a count guessed on the device or one
+  for a previous account.
+- Resume: the view model re-reads the count on `ListRefreshSignals` hints, so
+  changes Realtime missed while the app was suspended are picked up.
+- `PushMessagingService.showUnreadCount` sets the badge while an account is
+  signed in.
+  - A sign-out or another account sets it to 0.
+  - The account's master or push switch off (`badgeAllowedBy`, read like the
+    server's `notification_push_allowed`) keeps it at 0. The switches are read
+    from the signed-in profile, so a change on the settings screen reaches the
+    badge at the next profile load (next sign-in or app start).
+- Unchanged: the foreground no-banner behaviour, the inbox rows, the
+  registration and Single Active Device rules, and Android.
+
+The app-side fix alone does not cover a push that arrives while the app is in
+the background or terminated: iOS draws that push by itself and changes the
+badge only from `aps.badge`. The owner's iPhone test confirmed this (badge
+synced after opening the app: PASS; badge on a background push before opening:
+FAIL).
+
+**Server-side badge (2026-12-05). CODE + LOCAL_TESTED, committed locally on
+`feature/ios-push-apns`, NOT deployed. No migration.**
+
+`push-dispatch` sends the recipient's unread inbox count as `aps.badge`
+(option B of the earlier list).
+
+- Count source: `public.notifications`, `recipient_id = <owner>` and
+  `is_read = false`. These are the rows the app's `countUnread` counts, and
+  the partial index `notifications_unread_idx` covers them. Nothing new is
+  stored, and no RPC, grant or RLS change is needed. `service_role` already
+  has all privileges on `notifications` (baseline grant) and bypasses RLS.
+- `index.ts` `unreadCount(job)` makes two service-role PostgREST reads before
+  each send:
+  - `GET notifications?select=recipient_id&id=eq.<notification_id>` gives the
+    owner of the inbox row the push is about. The account is never taken from
+    the device or the token.
+  - `HEAD notifications?select=id&recipient_id=eq.<owner>&is_read=eq.false`
+    with `Prefer: count=exact` gives the total from `Content-Range`.
+  - Both ids must be UUIDs. The two reads share one 3-second budget.
+  - Any failure (an HTTP error, a network error, a timeout, a missing row or
+    a bad header) returns null. The push still goes, without a badge, and the
+    job's outcome never depends on the count.
+- `fcm.ts`:
+  - `ClaimedJob.unread_count` is optional.
+  - `buildMessage` adds `aps.badge` only for a whole number of 0 or more.
+  - `unreadTotal` parses `Content-Range`.
+  - The alert headers, the text, `data` and the Android part are unchanged.
+- The badge is only sent with a push the claim has just allowed (row unread,
+  push allowed by the preferences, the account's current device). So
+  push-disabled accounts, other accounts and old devices get nothing, as
+  before.
+- Race conditions:
+  - The value is absolute and is re-read on every send, including a resend
+    after a lease.
+  - A read or delete between the count and the arrival can leave the number
+    one high until the next push or app open; the app's own sync then sets
+    the exact count.
+  - Two pushes delivered out of order can show the older count briefly.
+  - A resend keeps the same `apns-collapse-id`, so it replaces the alert and
+    the badge rather than adding to them.
+  - The count is not taken in the claim's transaction. Option A (a migration
+    that adds `unread_count` to `claim_push_delivery_jobs`) would make it
+    atomic. `fcm.ts` already accepts that field, so A can replace B later
+    without touching `buildMessage`.
+- Cost: two indexed reads per push, at most 50 pushes a run, with
+  concurrency 8.
+
+Local checks (agent, Mac, Deno 2.9.8, 2026-12-05):
+
+- `fcm.test.ts`: 15/15 pass, 3 new tests:
+  - badge 0, 1 and 42, with everything else unchanged
+  - no badge for an invalid count
+  - `Content-Range` parsing
+- `handler_test.ts`: 17/17 steps pass, 5 new, against a fake PostgREST
+  `notifications` table:
+  - badges 1 and 5, then 0 once read; the request shape and the service-role
+    headers; no token in the reads; Android unchanged
+  - two accounts in one run get 3 and 7
+  - a resend counts again under the same collapse id
+  - a failed lookup, count, network or a missing row sends without a badge and
+    completes as `sent`
+  - nothing claimed means no inbox read
+- `deno check index.ts`: clean.
+- `deno lint`: the one finding (`require-await` on the test's fake `fetch`)
+  is already at `HEAD`.
+
+**Deploy preflight (agent, 2026-12-05, read-only). NOT deployed; the deploy
+needs the owner's separate approval.**
+
+Production baseline, from the CLI `functions list` (a management API read)
+and the dashboard:
+
+- `push-dispatch` is at platform **version 7**: ACTIVE, `verify_jwt=false`,
+  no import map, `ezbr_sha256` starting `daf40039d310`.
+- Its entrypoint path is still the one uploaded with version 5, so versions 6
+  and 7 most likely changed settings only. No repository record explains
+  them; "version 5" in this file was the last recorded deploy (2026-11-21).
+- The two deployed files are byte-identical to `1a240bd`. The dashboard Code
+  view, hashed with SHA-256 after removing CR, gives `index.ts`
+  `9693d4f43ccc` and `fcm.ts` `ab22efa41500`, the same as `git show 1a240bd`.
+- The scheduler calls it every minute and gets 200.
+- The project also runs `send-whatsapp-otp` (version 3). The local
+  `subscription-*` functions are not deployed.
+
+What the deploy changes:
+
+- Only `push-dispatch`. The upload is its import graph: `index.ts` and
+  `fcm.ts`, not the tests.
+- It also ships the APNs parity changes committed earlier on this branch.
+- No migration, no secret, no Vault, no pg_cron and no other function.
+- Always name the function. A bare `supabase functions deploy` would deploy
+  every local function, and `--prune` would delete hosted ones. Use neither.
+
+Deploy, from this worktree at the Task 03 commit (Docker is not running, so
+`--use-api`, as on 2026-11-21):
+
+```bash
+supabase functions deploy push-dispatch --project-ref rbvcnvqpdqrhywcgxkne --no-verify-jwt --use-api
+```
+
+Rollback restores the code of version 7, as a new version:
+
+- The rollback source is prepared at
+  `build/rollback-push-dispatch-1a240bd` (gitignored). It is a `git archive`
+  of `1a240bd` (`supabase/config.toml`, `index.ts`, `fcm.ts`), with hashes
+  checked against the deployed files.
+- Command:
+
+```bash
+supabase functions deploy push-dispatch --project-ref rbvcnvqpdqrhywcgxkne --no-verify-jwt --use-api --workdir build/rollback-push-dispatch-1a240bd
+```
+
+Post-deploy acceptance (owner, iPhone, nothing deleted):
+
+1. `functions list` shows version 8, ACTIVE, `verify_jwt=false`, and the
+   scheduler's next calls return 200.
+2. With the app in the background or closed, create one due reminder. Before
+   opening the app, the icon badge shows the account's unread count,
+   including the new row.
+3. Open the app: the inbox's unread number equals the badge.
+4. Read-only: the reminder's job is `sent` with a provider message id. Keep
+   the inbox row; deleting it deletes the job (cascade).
+5. Android: one reminder on the Samsung still arrives as before.
+6. Any failure: run the rollback above, then check 1 again (version 9, the
+   `1a240bd` code).
+
+Until step 2 passes, the badge is not verified on the device.
+
+App-side local checks (agent, Mac, 2026-12-05):
+
+- `flutter test` on `test/notifications` and the three other suites that
+  build `NotificationViewModel` (responsive R3, password-recovery quarantine,
+  account-deletion quarantine): 150/150 pass, 10 of them new.
+- Scoped `flutter analyze`: clean.
+- The Swift handler body type-checks against the iOS SDK for iOS 15.0
+  (`swiftc -typecheck`), with no deprecation warning. The app itself was not
+  built.
+
+Device check (owner-reported, 2026-12-05): the Profile build with the
+app-side fix was installed in place. The badge syncs after the app is opened:
+PASS. A background push before opening does not raise it: FAIL, which the
+server-side badge above addresses.
 
 **Backlog (not changed):**
 

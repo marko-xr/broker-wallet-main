@@ -5,9 +5,41 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
 const realFetch = globalThis.fetch;
-const calls: { url: string; body: unknown }[] = [];
+const calls: { url: string; body: unknown; method: string; headers: Headers }[] = [];
 let fcmAnswer: { status: number; body: unknown } = { status: 200, body: { name: 'projects/broker-wallet/messages/1' } };
 let claimed: unknown[] = [];
+
+// A tiny public.notifications behind a fake PostgREST: eq filters, `select`,
+// and HEAD with `Prefer: count=exact` answering in Content-Range, as the real
+// one does. `inboxDown` makes it answer with an error.
+type InboxRow = { id: string; recipient_id: string; is_read: boolean };
+let inbox: InboxRow[] = [];
+let inboxDown: 'none' | 'lookup' | 'count' | 'network' = 'none';
+const ACCOUNT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const ACCOUNT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+function inboxReply(url: URL, method: string): Response {
+  const head = method === 'HEAD';
+  if (inboxDown === 'network') throw new TypeError('connection reset');
+  if (inboxDown === (head ? 'count' : 'lookup')) return new Response(null, { status: 503 });
+  let rows = inbox;
+  for (const [column, filter] of url.searchParams) {
+    if (column === 'select') continue;
+    const value = filter.replace(/^eq\./, '');
+    rows = rows.filter((r) => String(r[column as keyof InboxRow]) === value);
+  }
+  if (head) {
+    const range = rows.length === 0 ? '*/0' : `0-${rows.length - 1}/${rows.length}`;
+    return new Response(null, { status: 200, headers: { 'Content-Range': range } });
+  }
+  const columns = (url.searchParams.get('select') ?? '').split(',');
+  const body = rows.map((r) => Object.fromEntries(columns.map((c) => [c, r[c as keyof InboxRow]])));
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+}
+function unread(recipient: string, count: number, prefix: string): InboxRow[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `${prefix}${String(i).padStart(3, '0')}-0000-4000-8000-000000000000`, recipient_id: recipient, is_read: false,
+  }));
+}
 const VALID_NONCE = '0123456789abcdef'.repeat(4);
 const issuedNonces = new Set<string>([VALID_NONCE]);
 
@@ -32,8 +64,10 @@ globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) =>
   if (url.startsWith('http://127.0.0.1')) return realFetch(input, init);
   const body = init?.body instanceof URLSearchParams ? Object.fromEntries(init.body) :
     typeof init?.body === 'string' ? JSON.parse(init.body) : null;
-  calls.push({ url, body });
+  const method = init?.method ?? 'GET';
+  calls.push({ url, body, method, headers: new Headers(init?.headers) });
   const reply = (status: number, b: unknown) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
+  if (url.startsWith('https://fake.supabase.test/rest/v1/notifications?')) return inboxReply(new URL(url), method);
   if (url.endsWith('/rpc/fire_due_follow_up_reminders')) return reply(200, 1);
   if (url.endsWith('/rpc/claim_push_delivery_jobs')) return reply(200, claimed);
   if (url.endsWith('/rpc/complete_push_delivery_job')) return reply(200, true);
@@ -215,6 +249,107 @@ Deno.test({ name: 'push-dispatch handler', sanitizeOps: false, sanitizeResources
     await (await post({}, 'test-secret-value')).json();
     const done = calls.find((c) => c.url.endsWith('/rpc/complete_push_delivery_job'))!.body as Record<string, unknown>;
     assertEquals(done.p_outcome, 'retry');
+  });
+
+  // Task 03 (2026-12-05): the iOS app icon badge is the recipient's unread
+  // inbox count, read at send time from the same rows the app counts.
+  // deno-lint-ignore no-explicit-any
+  const sentMessages = () => calls.filter((c) => c.url.includes('fcm.googleapis.com')).map((c) => (c.body as any).message);
+  const inboxCalls = () => calls.filter((c) => c.url.includes('/rest/v1/notifications?'));
+  const jobFor = (notificationId: string, extra: Record<string, unknown> = {}) =>
+    ({ ...job, job_id: `job-${notificationId.slice(0, 5)}`, notification_id: notificationId, ...extra });
+  const sentOk = { status: 200, body: { name: 'projects/broker-wallet/messages/3' } };
+
+  await t.step('the badge is the unread inbox count: 1 and many, then 0 once read', async () => {
+    fcmAnswer = sentOk;
+    for (const count of [1, 5]) {
+      inbox = unread(ACCOUNT_A, count, 'a0000');
+      calls.length = 0;
+      claimed = [jobFor(inbox[0].id)];
+      const out = await (await post({}, 'test-secret-value')).json();
+      assertEquals(out.sent, 1);
+      const message = sentMessages()[0];
+      assertEquals(message.apns.payload, { aps: { sound: 'default', badge: count } });
+      assertEquals(message.android, {
+        priority: 'HIGH', ttl: '86400s',
+        notification: { channel_id: 'follow_up_reminders', tag: inbox[0].id },
+      }, 'the Android part is unchanged');
+    }
+    // Read in the app after the claim, before the send: the count says 0
+    // rather than leaving a stale number on the icon.
+    inbox = unread(ACCOUNT_A, 1, 'a0000').map((r) => ({ ...r, is_read: true }));
+    calls.length = 0;
+    claimed = [jobFor(inbox[0].id)];
+    await (await post({}, 'test-secret-value')).json();
+    assertEquals(sentMessages()[0].apns.payload, { aps: { sound: 'default', badge: 0 } });
+
+    // Server-side reads only: service role, the inbox row's recipient, an
+    // exact HEAD count of unread rows; never the device token.
+    const [lookup, count] = inboxCalls();
+    assertEquals(lookup.method, 'GET');
+    assertEquals(new URL(lookup.url).searchParams.get('id'), `eq.${inbox[0].id}`);
+    assertEquals(count.method, 'HEAD');
+    assertEquals(count.headers.get('Prefer'), 'count=exact');
+    assertEquals(count.headers.get('apikey'), 'service-role-test');
+    const filters = new URL(count.url).searchParams;
+    assertEquals([filters.get('recipient_id'), filters.get('is_read')], [`eq.${ACCOUNT_A}`, 'eq.false']);
+    assertEquals(inboxCalls().some((c) => c.url.includes('device-token')), false);
+  });
+
+  await t.step('each account gets its own count, never another account\'s', async () => {
+    fcmAnswer = sentOk;
+    const a = unread(ACCOUNT_A, 3, 'a0000');
+    const b = unread(ACCOUNT_B, 7, 'b0000');
+    inbox = [...a, ...b];
+    calls.length = 0;
+    claimed = [jobFor(a[0].id, { token: 'token-a', device_id: 'da' }), jobFor(b[0].id, { token: 'token-b', device_id: 'db' })];
+    const out = await (await post({}, 'test-secret-value')).json();
+    assertEquals(out.sent, 2);
+    const badges = Object.fromEntries(sentMessages().map((m) => [m.token, m.apns.payload.aps.badge]));
+    assertEquals(badges, { 'token-a': 3, 'token-b': 7 });
+  });
+
+  await t.step('a resend counts again and still collapses into the same alert', async () => {
+    fcmAnswer = sentOk;
+    inbox = unread(ACCOUNT_A, 3, 'a0000');
+    calls.length = 0;
+    claimed = [jobFor(inbox[0].id)];
+    await (await post({}, 'test-secret-value')).json();
+    const first = sentMessages()[0];
+    inbox[2] = { ...inbox[2], is_read: true };
+    calls.length = 0;
+    claimed = [jobFor(inbox[0].id, { attempt: 2 })];
+    await (await post({}, 'test-secret-value')).json();
+    const resend = sentMessages()[0];
+    assertEquals([first.apns.payload.aps.badge, resend.apns.payload.aps.badge], [3, 2]);
+    assertEquals(resend.apns.headers['apns-collapse-id'], first.apns.headers['apns-collapse-id']);
+  });
+
+  await t.step('a failed count still sends the push, without a badge', async () => {
+    fcmAnswer = sentOk;
+    for (const down of ['lookup', 'count', 'network', 'gone'] as const) {
+      inbox = unread(ACCOUNT_A, 2, 'a0000');
+      inboxDown = down === 'gone' ? 'none' : down;
+      calls.length = 0;
+      claimed = [jobFor(down === 'gone' ? 'c0000000-0000-4000-8000-000000000000' : inbox[0].id)];
+      const out = await (await post({}, 'test-secret-value')).json();
+      assertEquals([out.sent, out.retry, out.failed], [1, 0, 0], down);
+      assertEquals(sentMessages()[0].apns.payload, { aps: { sound: 'default' } }, down);
+      const done = calls.find((c) => c.url.endsWith('/rpc/complete_push_delivery_job'))!.body as Record<string, unknown>;
+      assertEquals(done.p_outcome, 'sent', down);
+    }
+    inboxDown = 'none';
+  });
+
+  await t.step('nothing claimed (push off, already read, no active device): no inbox read', async () => {
+    inbox = unread(ACCOUNT_A, 4, 'a0000');
+    calls.length = 0;
+    claimed = [];
+    const out = await (await post({}, 'test-secret-value')).json();
+    assertEquals([out.claimed, out.sent], [0, 0]);
+    assertEquals(inboxCalls().length, 0);
+    assertEquals(sentMessages().length, 0);
+    inbox = [];
   });
 
   await server!.shutdown();

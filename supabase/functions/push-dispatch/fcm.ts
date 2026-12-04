@@ -12,6 +12,12 @@ export interface ClaimedJob {
   locale: string | null;
   target: Target;
   attempt: number;
+  /**
+   * Not from the claim: the recipient's unread inbox count, read by the
+   * dispatcher just before the send. Shown as the iOS app icon badge; absent
+   * or invalid means the push goes without a badge.
+   */
+  unread_count?: number | null;
 }
 
 export type Outcome =
@@ -68,6 +74,31 @@ function apnsHeaders(notificationId: string, nowSeconds: number): Record<string,
   return headers;
 }
 
+/**
+ * The total of a PostgREST `Prefer: count=exact` answer, from its
+ * Content-Range (`0-2/3`, or `*\/0` when nothing matches). Null when absent
+ * or not a whole number.
+ */
+export function unreadTotal(contentRange: string | null): number | null {
+  const match = /^(?:\*|\d+-\d+)\/(\d+)$/.exec(contentRange ?? '');
+  if (!match) return null;
+  const total = Number(match[1]);
+  return Number.isSafeInteger(total) ? total : null;
+}
+
+/**
+ * The iOS `aps`. The badge is the recipient's unread inbox count, an absolute
+ * value: iOS draws it even when the app is in the background or not running,
+ * and the newest push always carries the newest count. No valid count, no
+ * badge key: the icon keeps what it showed, and the app sets it when opened.
+ */
+function aps(unreadCount: number | null | undefined): Record<string, unknown> {
+  const badge = typeof unreadCount === 'number' && Number.isSafeInteger(unreadCount) && unreadCount >= 0
+    ? unreadCount
+    : null;
+  return badge === null ? { sound: 'default' } : { sound: 'default', badge };
+}
+
 /** [nowSeconds] is the send time (UNIX seconds); the expiry counts from it. */
 export function buildMessage(
   job: ClaimedJob,
@@ -99,7 +130,7 @@ export function buildMessage(
       },
       apns: {
         headers: apnsHeaders(job.notification_id, nowSeconds),
-        payload: { aps: { sound: 'default' } },
+        payload: { aps: aps(job.unread_count) },
       },
     },
   };

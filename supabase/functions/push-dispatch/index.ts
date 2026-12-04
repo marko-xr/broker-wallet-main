@@ -31,6 +31,7 @@ import {
   sameSecret,
   type ServiceAccount,
   signedAssertion,
+  unreadTotal,
   validateOnlyProbe,
 } from './fcm.ts';
 
@@ -40,7 +41,10 @@ const DISPATCH_SECRET = Deno.env.get('PUSH_DISPATCH_SECRET');
 const BATCH = 50;
 const CONCURRENCY = 8;
 const TIMEOUT_MS = 10_000;
+// Both badge reads together; a slow database costs the badge, not the push.
+const BADGE_TIMEOUT_MS = 3_000;
 const NONCE_SHAPE = /^[0-9a-f]{64}$/;
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 let account: ServiceAccount | null = null;
@@ -74,6 +78,43 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
     throw new Error(`rpc_${name}_http_${response.status}`);
   }
   return await response.json() as T;
+}
+
+/**
+ * The iOS app icon badge: the recipient's unread inbox count, counted on the
+ * same rows the app counts (public.notifications, recipient_id, is_read =
+ * false; partial index notifications_unread_idx). The recipient is the owner
+ * of the inbox row this push is about, read from the database, never taken
+ * from the device. Called only for a job the claim has just checked (row
+ * unread, push allowed, current device), and again on every resend, so the
+ * number is fresh each time. Any failure returns null: the push still goes,
+ * without a badge, and the job's outcome never depends on it.
+ */
+async function unreadCount(job: ClaimedJob): Promise<number | null> {
+  if (!UUID_SHAPE.test(job.notification_id)) return null;
+  const headers = { apikey: SERVICE_ROLE_KEY, Authorization: `Bearer ${SERVICE_ROLE_KEY}` };
+  const signal = AbortSignal.timeout(BADGE_TIMEOUT_MS);
+  try {
+    const owner = await fetch(
+      `${SUPABASE_URL}/rest/v1/notifications?select=recipient_id&id=eq.${job.notification_id}`,
+      { headers, signal },
+    );
+    if (!owner.ok) {
+      await owner.body?.cancel();
+      return null;
+    }
+    const rows = await owner.json() as { recipient_id?: unknown }[];
+    const recipient = Array.isArray(rows) && rows.length === 1 ? rows[0].recipient_id : null;
+    if (typeof recipient !== 'string' || !UUID_SHAPE.test(recipient)) return null;
+    const count = await fetch(
+      `${SUPABASE_URL}/rest/v1/notifications?select=id&recipient_id=eq.${recipient}&is_read=eq.false`,
+      { method: 'HEAD', headers: { ...headers, Prefer: 'count=exact' }, signal },
+    );
+    await count.body?.cancel();
+    return count.ok ? unreadTotal(count.headers.get('content-range')) : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 /** Loads the service account and refuses one from another Firebase project. */
@@ -231,7 +272,7 @@ Deno.serve(async (request) => {
     counts.claimed = jobs.length;
     for (let i = 0; i < jobs.length; i += CONCURRENCY) {
       await Promise.all(jobs.slice(i, i + CONCURRENCY).map(async (job) => {
-        const outcome = await send(job);
+        const outcome = await send({ ...job, unread_count: await unreadCount(job) });
         const key = outcome.kind === 'auth' ? 'retry' : outcome.kind;
         counts[key] += 1;
         try {

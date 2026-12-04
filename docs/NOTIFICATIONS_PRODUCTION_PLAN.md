@@ -615,8 +615,8 @@ Local checks (agent, Mac, Deno 2.9.8, 2026-12-05):
 - `deno lint`: the one finding (`require-await` on the test's fake `fetch`)
   is already at `HEAD`.
 
-**Deploy preflight (agent, 2026-12-05, read-only). NOT deployed; the deploy
-needs the owner's separate approval.**
+**Deploy preflight (agent, 2026-12-05, read-only), followed by the deploy
+below.**
 
 Production baseline, from the CLI `functions list` (a management API read)
 and the dashboard:
@@ -677,6 +677,31 @@ Post-deploy acceptance (owner, iPhone, nothing deleted):
 
 Until step 2 passes, the badge is not verified on the device.
 
+**DEPLOYED to production, 2026-12-05 02:03 local (2026-12-04 22:03:39 UTC),
+owner-approved. Device acceptance NOT run yet.**
+
+- Just before the deploy, a read-only recheck showed no drift: version 7,
+  the same `ezbr_sha256` and `updated_at`, and `verify_jwt=false`.
+- Source: `d7f3821` on `feature/ios-push-apns`. `supabase/` was clean and the
+  only import is `./fcm.ts`.
+- The command above ran once, with exit 0. It uploaded only `index.ts` and
+  `fcm.ts`, for `push-dispatch` only.
+- After the deploy:
+  - **version 8**, ACTIVE, `verify_jwt=false`, no import map,
+    `ezbr_sha256` starting `a7101623265b`.
+  - The dashboard Code view hashes match `d7f3821`: `index.ts`
+    `3e6373057f63`, `fcm.ts` `1a9706df9f87`.
+  - `send-whatsapp-otp` is unchanged (version 3, same hash and date).
+- Scheduler (`pg_net`) calls after the deploy run version 8 (log
+  `deployment_id` ends `_8`) and return 200 with
+  `{"event":"push_dispatch",...}` counts. No reminder was due, so nothing has
+  been sent with a badge yet.
+- Nothing else changed: no migration, no secret, no Vault, no pg_cron, no
+  other function, no `--prune`.
+- Rollback is unchanged and ready (the `1a240bd` source in
+  `build/rollback-push-dispatch-1a240bd`). It would create version 9, and
+  needs the owner's approval.
+
 App-side local checks (agent, Mac, 2026-12-05):
 
 - `flutter test` on `test/notifications` and the three other suites that
@@ -691,6 +716,80 @@ Device check (owner-reported, 2026-12-05): the Profile build with the
 app-side fix was installed in place. The badge syncs after the app is opened:
 PASS. A background push before opening does not raise it: FAIL, which the
 server-side badge above addresses.
+
+**Acceptance on `push-dispatch` version 8 (2026-12-05).**
+
+Build: the installed Profile build with the app-side badge fix. Its client
+code was committed afterwards as `d72df78`, with no further client change.
+Development APNs environment.
+
+Owner-reported PASS:
+
+- real push delivery
+- the icon badge updates immediately on a background push, before the app is
+  opened
+- the badge equals the app's unread count
+- permissions, navigation (I4: the tap opens the inbox), language (I6) and
+  preferences (I7)
+- I2 and I9
+
+Read-only (agent, about 22:20 UTC on 2026-12-04, i.e. 02:20 local on
+2026-12-05). Method as for I2/I10 above: Table Editor and Logs pages, in-page
+JavaScript, ids as salted hashes. Never read out: tokens, device names,
+provider message id values.
+
+- **I10 PASS for the iPhone, per job.**
+  - Since the deploy there are two jobs: created 22:12:00 and 22:13:00 UTC.
+    Both belong to the iPhone account, whose only device row is `ios`, `fcm`,
+    `ar`, last seen 22:14 UTC.
+  - Both are `sent` on attempt 1, with an FCM message id and no error code.
+  - Their function runs (02:12:09 and 02:13:02 local, version 8) logged
+    `claimed 1, sent 1`, with `retry`, `invalid_token`, `failed` and
+    `complete_failed` all 0. So there was no `apns_auth_error` and no
+    `http_401`.
+  - The jobs and their inbox rows are kept.
+- **I2 still holds.** The iPhone device row's `session_id` equals the
+  account's `active_session_id`, claimed at 21:27:45 UTC.
+- **Version 8 health.** From the deploy to 02:19 local there were 16
+  scheduler runs, all 200, with no error line.
+  - The first sending run took 9.1 s: a cold instance plus the OAuth token
+    and FCM. Version 7 had shown a 10.0 s peak.
+  - That is well under the 60 s lease, and the badge reads are capped at
+    3 s.
+
+Not tested, still PENDING:
+
+- **Android regression on version 8.** No Android job exists since the
+  deploy. The only Android device row was last seen on 2026-12-03, and its
+  account has no `user_active_sessions` row, so it cannot receive a push
+  until the Samsung signs in again. It needs one owner Samsung push, then a
+  read of its job.
+- **I8 Single Active Device.** The owner has not run the switch test. The
+  records show only that the current state is consistent: one device bound
+  to the active session.
+- **Release APNs (TestFlight / App Store).** Everything so far used the
+  Development (sandbox) APNs environment. Still to do:
+  - a Release archive whose signed entitlements say
+    `aps-environment = production`
+  - on TestFlight: registration (I2), background and terminated delivery
+    with the badge (I4, I5), a tap opening the inbox, and I10 with no
+    `apns_auth_error`. This proves the Production APNs key in Firebase,
+    which is owner-reported but not yet exercised.
+  - after moving from the development build to TestFlight: the new token
+    replaces the old one, leaving one device row for the account.
+
+**Integration (plan only; nothing merged or pushed).**
+
+- `origin/development/broker-wallet-unified` is at `5a2d32f`, the base of
+  this branch, so a fast-forward needs no conflict resolution.
+- The range touches no generated or Xcode project files.
+- Before merging:
+  - Confirm that the paused Windows H5 checkout has no unpushed commits on
+    `development/broker-wallet-unified`.
+  - Fetch, and check the remote is still at `5a2d32f`.
+- Until this branch is merged, deploy `push-dispatch` only from a tree that
+  contains `d7f3821`. A deploy from `5a2d32f` would remove the APNs parity
+  and the badge.
 
 **Backlog (not changed):**
 

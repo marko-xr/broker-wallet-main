@@ -40,7 +40,39 @@ const TEXT = {
 
 export const ANDROID_CHANNEL_ID = 'follow_up_reminders';
 
-export function buildMessage(job: ClaimedJob): Record<string, unknown> {
+/**
+ * How long a reminder push stays deliverable after it is sent, on both
+ * platforms: Android `ttl` and APNs `apns-expiration`. A phone that stays
+ * offline longer gets no push; the inbox row remains the record.
+ */
+export const REMINDER_TTL_SECONDS = 86_400;
+
+/** APNs accepts an `apns-collapse-id` of at most 64 bytes. */
+const APNS_COLLAPSE_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+/**
+ * APNs headers of a follow-up reminder. The collapse id is the inbox row's id,
+ * like Android's `tag`: a resend of the same reminder (a job reclaimed after
+ * its lease) replaces the alert already shown, and two different reminders
+ * never replace each other.
+ */
+function apnsHeaders(notificationId: string, nowSeconds: number): Record<string, string> {
+  const headers: Record<string, string> = {
+    // A visible alert; Apple requires the push type to match the payload.
+    'apns-push-type': 'alert',
+    'apns-priority': '10',
+    // Absolute UNIX time in seconds, mirroring Android's `ttl`.
+    'apns-expiration': String(Math.floor(nowSeconds) + REMINDER_TTL_SECONDS),
+  };
+  if (APNS_COLLAPSE_ID.test(notificationId)) headers['apns-collapse-id'] = notificationId;
+  return headers;
+}
+
+/** [nowSeconds] is the send time (UNIX seconds); the expiry counts from it. */
+export function buildMessage(
+  job: ClaimedJob,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): Record<string, unknown> {
   const lang = job.locale === 'ar' ? 'ar' : 'en';
   const text = TEXT[lang];
   return {
@@ -59,14 +91,14 @@ export function buildMessage(job: ClaimedJob): Record<string, unknown> {
       },
       android: {
         priority: 'HIGH',
-        ttl: '86400s',
+        ttl: `${REMINDER_TTL_SECONDS}s`,
         notification: {
           channel_id: ANDROID_CHANNEL_ID,
           tag: job.notification_id,
         },
       },
       apns: {
-        headers: { 'apns-priority': '10' },
+        headers: apnsHeaders(job.notification_id, nowSeconds),
         payload: { aps: { sound: 'default' } },
       },
     },
@@ -143,6 +175,16 @@ export function classify(status: number, body: unknown, retryAfterHeader: string
   // would silently cut a valid phone off.
   if (code === 'SENDER_ID_MISMATCH') {
     return { kind: 'failed', error: 'sender_id_mismatch' };
+  }
+  // FCM (HTTP 401) could not authenticate to APNs with the key uploaded to
+  // Firebase: missing, revoked, wrong environment, topic or Team ID. Our own
+  // OAuth token is fine, so this must not trigger a token refresh, and the
+  // device token is valid, so the device is kept. It goes through the
+  // queue's bounded backoff (5 attempts): a key uploaded moments ago or a
+  // short APNs fault still delivers, a lasting misconfiguration ends as
+  // failed with this code.
+  if (code === 'THIRD_PARTY_AUTH_ERROR') {
+    return { kind: 'retry', error: 'apns_auth_error', retryAfterSeconds: null };
   }
   if (status === 404 || code === 'UNREGISTERED') {
     return { kind: 'invalid_token', error: errorCode(code, 'unregistered') };

@@ -114,6 +114,52 @@ Deno.test({ name: 'push-dispatch handler', sanitizeOps: false, sanitizeResources
     assertEquals((done.body as Record<string, unknown>).p_outcome, 'sent');
   });
 
+  await t.step('the sent message carries the APNs headers and the unchanged Android part', async () => {
+    calls.length = 0;
+    claimed = [job];
+    fcmAnswer = { status: 200, body: { name: 'projects/broker-wallet/messages/2' } };
+    const before = Math.floor(Date.now() / 1000);
+    await (await post({}, 'test-secret-value')).json();
+    const after = Math.floor(Date.now() / 1000);
+    // deno-lint-ignore no-explicit-any
+    const message = (calls.find((c) => c.url.includes('fcm.googleapis.com'))!.body as any).message;
+    const headers = message.apns.headers as Record<string, string>;
+    assertEquals([headers['apns-push-type'], headers['apns-priority'], headers['apns-collapse-id']],
+      ['alert', '10', job.notification_id]);
+    const expiry = Number(headers['apns-expiration']);
+    assertEquals(expiry >= before + 86_400 && expiry <= after + 86_400, true, 'one day from the send');
+    assertEquals(message.android, {
+      priority: 'HIGH', ttl: '86400s',
+      notification: { channel_id: 'follow_up_reminders', tag: job.notification_id },
+    });
+  });
+
+  await t.step('THIRD_PARTY_AUTH_ERROR is retried as apns_auth_error, without an OAuth refresh', async () => {
+    calls.length = 0;
+    claimed = [job];
+    fcmAnswer = {
+      status: 401,
+      body: { error: { code: 401, status: 'UNAUTHENTICATED', details: [{ errorCode: 'THIRD_PARTY_AUTH_ERROR' }] } },
+    };
+    const out = await (await post({}, 'test-secret-value')).json();
+    assertEquals(calls.filter((c) => c.url.startsWith('https://oauth2.googleapis.com/')).length, 0, 'no token refresh');
+    assertEquals(calls.filter((c) => c.url.includes('fcm.googleapis.com')).length, 1, 'sent once');
+    const done = calls.find((c) => c.url.endsWith('/rpc/complete_push_delivery_job'))!.body as Record<string, unknown>;
+    assertEquals([done.p_outcome, done.p_error, done.p_device_id], ['retry', 'apns_auth_error', undefined]);
+    assertEquals([out.retry, out.invalid_token, out.failed], [1, 0, 0]);
+  });
+
+  await t.step('a plain 401 still refreshes the OAuth token once, then retries the job', async () => {
+    calls.length = 0;
+    claimed = [job];
+    fcmAnswer = { status: 401, body: { error: { code: 401, status: 'UNAUTHENTICATED' } } };
+    await (await post({}, 'test-secret-value')).json();
+    assertEquals(calls.filter((c) => c.url.startsWith('https://oauth2.googleapis.com/')).length, 1, 'one refresh');
+    assertEquals(calls.filter((c) => c.url.includes('fcm.googleapis.com')).length, 2, 'sent, refreshed, sent again');
+    const done = calls.find((c) => c.url.endsWith('/rpc/complete_push_delivery_job'))!.body as Record<string, unknown>;
+    assertEquals([done.p_outcome, done.p_error, done.p_device_id], ['retry', 'http_401', undefined]);
+  });
+
   await t.step('SENDER_ID_MISMATCH fails the job and keeps the device', async () => {
     calls.length = 0;
     claimed = [job];

@@ -1,9 +1,11 @@
 // node --test supabase/functions/push-dispatch/fcm.test.ts   (Node >= 23.6)
+// or, without Node: deno test --no-config --allow-read supabase/functions/push-dispatch/fcm.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import {
   EXPECTED_FIREBASE_PROJECT,
+  REMINDER_TTL_SECONDS,
   buildMessage,
   classify,
   errorCode,
@@ -36,6 +38,75 @@ test('message carries generic localized text and identifiers only', () => {
   const en = buildMessage({ ...job, locale: null, target: 'request' }).message as Record<string, any>;
   assert.equal(en.notification.title, 'Follow-up reminder');
   assert.equal(en.notification.body, 'A request is due for follow-up.');
+});
+
+const NOW = 1_800_000_000;
+
+test('iOS gets an alert push type, priority 10, a one-day expiry and its own collapse id', () => {
+  const m = buildMessage(job, NOW).message as Record<string, any>;
+  assert.deepEqual(m.apns, {
+    headers: {
+      'apns-push-type': 'alert',
+      'apns-priority': '10',
+      'apns-expiration': String(NOW + 86_400),
+      'apns-collapse-id': job.notification_id,
+    },
+    payload: { aps: { sound: 'default' } },
+  });
+  assert.equal(REMINDER_TTL_SECONDS, 86_400);
+  for (const value of Object.values(m.apns.headers)) assert.equal(typeof value, 'string');
+  // Nothing private reaches Apple's payload either: sound only.
+  assert.deepEqual(Object.keys(m.apns.payload.aps), ['sound']);
+});
+
+test('the APNs expiry counts from the send time, in whole seconds', () => {
+  const later = buildMessage(job, NOW + 600.9).message as Record<string, any>;
+  assert.equal(later.apns.headers['apns-expiration'], String(NOW + 600 + 86_400));
+  const before = Math.floor(Date.now() / 1000);
+  const live = buildMessage(job).message as Record<string, any>;
+  const after = Math.floor(Date.now() / 1000);
+  const expiry = Number(live.apns.headers['apns-expiration']);
+  assert.ok(expiry >= before + 86_400 && expiry <= after + 86_400, 'default is the current time');
+});
+
+test('a resend of one reminder collapses, two reminders never do', () => {
+  const first = buildMessage(job, NOW).message as Record<string, any>;
+  const resend = buildMessage({ ...job, attempt: 2 }, NOW + 90).message as Record<string, any>;
+  const other = buildMessage({ ...job, job_id: 'j2', notification_id: '22222222-2222-4222-8222-222222222222' }, NOW)
+    .message as Record<string, any>;
+  assert.equal(first.apns.headers['apns-collapse-id'], resend.apns.headers['apns-collapse-id']);
+  assert.notEqual(first.apns.headers['apns-collapse-id'], other.apns.headers['apns-collapse-id']);
+  // Same key on both platforms: Android's tag is the same inbox row id.
+  assert.equal(first.apns.headers['apns-collapse-id'], first.android.notification.tag);
+  // An id APNs would refuse (over 64 bytes, or other characters) is left out
+  // rather than sent: the push still goes, it just cannot collapse.
+  for (const bad of ['x'.repeat(65), 'a b', 'é', '']) {
+    const m = buildMessage({ ...job, notification_id: bad }, NOW).message as Record<string, any>;
+    assert.equal('apns-collapse-id' in m.apns.headers, false, JSON.stringify(bad));
+    assert.equal(m.apns.headers['apns-push-type'], 'alert');
+  }
+});
+
+test('the Android part of the message is unchanged', () => {
+  const m = buildMessage(job, NOW).message as Record<string, any>;
+  assert.deepEqual(m.android, {
+    priority: 'HIGH',
+    ttl: '86400s',
+    notification: { channel_id: 'follow_up_reminders', tag: job.notification_id },
+  });
+  assert.deepEqual(Object.keys(m).sort(), ['android', 'apns', 'data', 'notification', 'token']);
+});
+
+test('THIRD_PARTY_AUTH_ERROR is an APNs key problem: retried, no OAuth refresh, device kept', () => {
+  const apns = { error: { code: 401, status: 'UNAUTHENTICATED', details: [{ '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError', errorCode: 'THIRD_PARTY_AUTH_ERROR' }] } };
+  assert.deepEqual(classify(401, apns, null), { kind: 'retry', error: 'apns_auth_error', retryAfterSeconds: null });
+  // The code decides, not the HTTP status.
+  assert.equal(classify(403, apns, null).kind, 'retry');
+  // A plain 401 is still our expired OAuth token: refreshed once by the handler.
+  assert.equal(classify(401, { error: { status: 'UNAUTHENTICATED' } }, null).kind, 'auth');
+  assert.equal(classify(401, null, null).kind, 'auth');
+  // The stored code fits the queue's last_error constraint.
+  assert.match('apns_auth_error', /^[a-z0-9_]{1,64}$/);
 });
 
 test('FCM responses map to queue outcomes', () => {

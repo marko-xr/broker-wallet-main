@@ -1064,7 +1064,8 @@ never an older version.
        baseline table is unchanged (production still serves `64a9589b`).
      - Not touched: code, secrets, routes, cron, R2, Supabase, accounts, Git. The repository's `wrangler.toml` still says
        `preview_urls = true` (FU-02D-PREVIEW-URLS, repository part).
-1. **H5a, production Apple secrets (owner-run; the script asks for the Worker name):** from
+1. **H5a, production Apple secrets (owner-run; the script asks for the Worker name; DONE 2026-12-04, result at the end
+   of this item):** from
    `cloudflare/workers/r2-profile-upload`,
    `pwsh -File staging-bootstrap/set_apple_revocation_secrets.ps1 -KeyPath "<path>\AuthKey_AL36ARTQ52.p8" -Environment production -ConfirmProduction`.
    Each `wrangler secret put` is one `PUT …/scripts/r2-profile-upload/secrets`; Cloudflare then creates and deploys a
@@ -1073,6 +1074,33 @@ never an older version.
    version of your Worker isn't currently deployed") instead of deploying it, so H5a must run before H5c. Check: five
    secret names, script etag still `fe4284fd…`, baseline probes unchanged. Record the last new version id: it is the
    rollback target for H5c and H5d.
+   - **H5a result (2026-12-04, owner-approved "Approve H5a"): DONE, production has the two Apple secrets.**
+     - Before (read-only snapshot, 12 GET requests): deployment `ca5b6a68` with `64a9589b` at 100 %, latest version #11
+       `64a9589b`, etag `fe4284fd…`, last deployed from `wrangler`, 13 bindings, secret names `R2_ACCESS_KEY_ID`,
+       `R2_SECRET_ACCESS_KEY`, `SUPABASE_SECRET_KEY`, `workers_dev` false, `preview_urls` false, custom domain
+       `media-api.brokerwallet.ae` (enabled, its previews off), cron `*/5 * * * *`; the baseline table as recorded above;
+       the Version URLs of `64a9589b` and `6387e2c0` answer 404 `error code: 1042`.
+     - Run: the owner started the script in a Terminal tab (pwsh 7.7.0, `CLOUDFLARE_ACCOUNT_ID` set to the Nmo Digital
+       account so wrangler could not prompt for or pick another account) and typed `r2-profile-upload` at its prompt.
+       Key check offline 9/9 PASS (key ID `AL36ARTQ52`, team `XCQ42DUUP5`, client `com.nmodigital.brokerwallet`; the
+       key was never printed or copied); "Success! Uploaded secret APPLE_KEY_ID" and "Success! Uploaded secret
+       APPLE_PRIVATE_KEY" on `r2-profile-upload` (wrangler 4.151.3 warned that no `--env` was given: expected, the
+       script targets the top-level production environment on purpose); the script's own read-back listed the five
+       names.
+     - New versions and deployments (both `source=wrangler`, no message, no tag): #12
+       `56119649-82e9-47ab-8fd2-188aafb14f12` (10:11:48Z, deployment `c7a82091` at 100 %, 14 bindings: `APPLE_KEY_ID`
+       added) and #13 `b6389479-c397-4ead-bb44-8721be7eeefd` (10:11:55Z, deployment `fcd1645a` at 100 %, 15 bindings:
+       `APPLE_PRIVATE_KEY` added). Both carry etag `fe4284fd…`: the same `75b3894` code, no new code.
+     - After (same read-only snapshot, 12 GET requests, 0 writes): deployment `fcd1645a` with `b6389479` at 100 %; secret
+       names `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SUPABASE_SECRET_KEY`; the
+       other 13 bindings (bucket `broker-wallet-media`), etag, last deployed from `wrangler`, `workers_dev` false,
+       `preview_urls` false, the custom domain and the cron identical. Every row of the custom-domain baseline table is
+       byte-identical to before (`POST /account/delete/challenge` still 404: the old code serves). The Version URLs of
+       `56119649` and `b6389479` answer 404 `error code: 1042`, like the older ones.
+     - The running code (`75b3894`) reads no `APPLE_*` binding (`git grep` of its Worker folder), so the secrets are inert
+       until H5d.
+     - **`<last H5a version>` = `b6389479-c397-4ead-bb44-8721be7eeefd`** (#13): the rollback target for H5c and H5d.
+     - Not touched: code, vars, routes, cron, Version URL setting, R2, Supabase, accounts, Git.
 2. **H5b, artifact and gate (local):** `git -c core.autocrlf=false archive daee86d` of the Worker folder into a scratch
    folder, blobs checked against `4067b36`, the local `node_modules` (`aws4fetch` 1.0.20, the lock file's version)
    copied in; `account_deletion` + `apple_key_check` tests (87/87); `wrangler@4.151.3 versions upload --dry-run
@@ -1099,8 +1127,8 @@ never an older version.
 5. **H5e, smoke (non-destructive):** the baseline table above on `media-api.brokerwallet.ae`; `deployments status` and
    `versions view`; `wrangler tail` (read-only) across one cron run (0 jobs to finalize); the owner opens the app once
    (profile image, listings and Toolkit documents load).
-6. **Rollback:** `versions deploy <last H5a version>@100% --name r2-profile-upload` (old code with the Apple secrets),
-   or `64a9589b-718b-4419-8594-cb6fef01c021`. Deletions and Apple revocations already done cannot be undone; the
+6. **Rollback:** `versions deploy <last H5a version>@100% --name r2-profile-upload` (old code with the Apple secrets;
+   `b6389479-c397-4ead-bb44-8721be7eeefd`, H5a result above), or `64a9589b-718b-4419-8594-cb6fef01c021`. Deletions and Apple revocations already done cannot be undone; the
    migration stays (inert for the old code); the old code refuses Google, Apple and phone deletions again.
 
 Separate approvals after H5: production acceptance (section 8e item 2), the `wrangler.toml` part of FU-02D-PREVIEW-URLS,

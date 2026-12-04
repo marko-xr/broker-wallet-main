@@ -370,6 +370,87 @@ blocks the list. The push steps below are not recorded as done yet:
    background and closed states, a tap opening the inbox, Arabic and English
    text, sign-out / other-device silence, and Android unchanged.
 
+### Task 03, iOS push completion (2026-12-04)
+
+Branch `feature/ios-push-apns`, cut from the Mac branch
+`development/broker-wallet-unified-iOS` at `5a2d32f` (Unified; documents only
+ahead of `daee86d`), in its own Git worktree. Not pushed, not merged.
+
+**Owner steps 1–3: done (owner-reported, 2026-12-04; not read by an agent).**
+
+- App ID push capability: also proven locally. The Xcode-managed and the
+  manual development profiles of `com.nmodigital.brokerwallet` (team
+  `XCQ42DUUP5`) carry `aps-environment = development`.
+- Two topic-specific APNs keys for `com.nmodigital.brokerwallet`: one
+  Development (sandbox), one Production. Each is uploaded to its Firebase Cloud
+  Messaging slot with the matching Team ID. The Sign in with Apple key stays
+  separate. No key material is in the repository.
+- Builds signed from Xcode with a development profile use the sandbox APNs
+  environment, so they need the Development slot. TestFlight and App Store
+  builds use the Production slot.
+
+**APNs parity in `push-dispatch` (`fcm.ts`). CODE + LOCAL_TESTED, NOT
+deployed:**
+
+- `apns-push-type: alert` is explicit. Apple requires the type to match the
+  payload.
+- `apns-collapse-id` is the inbox row id, like Android's `tag`. A resend of one
+  reminder (a job reclaimed after its lease) replaces the alert already shown;
+  two reminders never collapse. An id APNs would refuse (over 64 bytes, or
+  other characters) is left out, and the push still goes.
+- `apns-expiration` is the send time plus 86,400 s (`REMINDER_TTL_SECONDS`),
+  the same day as Android's `ttl`. Before, iOS had no expiry set.
+- `THIRD_PARTY_AUTH_ERROR` (FCM HTTP 401: APNs refused the key in Firebase)
+  becomes `retry` with the code `apns_auth_error`:
+  - no OAuth token refresh and no device deletion
+  - the queue's bounded backoff (5 attempts, 30 s to 240 s), then `failed`
+    with that code
+  - before, it looked like an expired OAuth token (`http_401`). A plain 401
+    still refreshes the token once.
+- Dart and native iOS are unchanged. Reviewed for blockers, none found:
+  - FCM owns the notification-centre delegate, set before launch ends.
+  - `flutter_local_notifications` is never initialized on iOS and does not
+    take the delegate.
+  - A tap opens only `/notifications`, once a protected screen is showing
+    (`openInboxFromPush` waits up to about 5 s).
+
+**Local tests (agent, Mac, 2026-12-04):**
+
+- Deno 2.9.8: `fcm.test.ts` 12/12 (5 new), `handler_test.ts` 12/12 steps (3
+  new: headers on the wire, `THIRD_PARTY_AUTH_ERROR` without an OAuth
+  refresh, the plain-401 refresh kept), `deno check` clean. Node is not
+  installed on the Mac; `fcm.test.ts` runs under Deno's `node:test` support.
+- Flutter 3.47.6: `test/notifications` 90/90, scoped analyze clean.
+
+**Deployed function.** Production runs the `1a240bd` source (version 5). Its
+iOS pushes carry only `apns-priority: 10` and the sound. That is enough to start
+the iPhone acceptance, because FCM forwards notification messages to APNs. The
+parity changes need their own approved deploy (rollback: version 5). Deploy them
+first if a test push is `sent` but never shows on the iPhone, or a job ends with
+`http_401`.
+
+**Real-iPhone acceptance (not run).** iPhone XS Max, iOS 18.7.9, a signed
+Profile build installed with the owner's approval. A debug build cannot be
+started from a push without the debugger. Use the owner's existing accounts;
+create none. The Samsung is signed in to the same account for I8.
+
+| # | Check | Pass when |
+|---|---|---|
+| I1 | Permission | Setting the first reminder shows the system prompt once. Don't Allow: the inbox and reminders still work. Allowing later in iOS Settings registers the phone at the next launch |
+| I2 | Registration | After Allow, `push_devices` holds one row for the account: `platform = 'ios'`, `session_id` = the active session, the app language as locale (owner-approved SELECT; never print the token) |
+| I3 | Foreground | The reminder fires with the app open: no banner (by design, as on Android), the bell count rises |
+| I4 | Background | Banner with the generic text; a tap opens the inbox, then the record |
+| I5 | Terminated | App swiped away: the banner arrives; a tap starts the app and opens the inbox within about 5 s |
+| I6 | Arabic / English | After switching the app language, the next push is in that language |
+| I7 | Preferences | Push off, the master switch off, or the matching reminder switch off: the inbox row appears, no push (job `skipped`, `push_disabled`) |
+| I8 | Single Active Device | Same account signed in on the Samsung: the iPhone gets nothing and the Samsung gets the next push (Android regression). Signed in again on the iPhone: the reverse |
+| I9 | Sign-out | Signed out on the iPhone: no push reaches it |
+| I10 | Delivery record | Each delivered push has its job `sent` with a provider message id; no `apns_auth_error` or `http_401` (owner-approved SELECT) |
+
+Not repeated: the sign-in, sign-out and Delete Account acceptance of tasks
+02A–02D. After the updated function is deployed, repeat I4, I5 and one Android
+push.
+
 **Backlog (not changed):**
 
 - `firebase.json`'s `flutter` section still names `broker-wallet-app`. No

@@ -498,6 +498,10 @@ class AuthViewModel extends ChangeNotifier implements AccountDeletionSession {
       return _resolvedDisplayName;
     }
 
+    // A phone number is never a name. It identifies the account and stays on
+    // the Profile identity line; with no name the greeting is a generic one
+    // (task 02D T6: a phone sign-up whose name was not saved showed the full
+    // number on Home).
     final candidates = <String?>[
       if (_hasProfileBackedName) user?.name,
       _lastKnownGood?.name,
@@ -505,8 +509,6 @@ class AuthViewModel extends ChangeNotifier implements AccountDeletionSession {
       _authRepository.currentUser?.name,
       _extractNameFromEmail(user?.email),
       _extractNameFromEmail(_authRepository.currentUser?.email),
-      user?.phoneNumber,
-      _authRepository.currentUser?.phoneNumber,
     ];
 
     for (final candidate in candidates) {

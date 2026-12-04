@@ -1,7 +1,9 @@
 # Task 02D: account security and Delete Account for every sign-in method
 
-Branch `feature/auth-account-security`, cut from the development baseline `9307f7b` (2026-12-02). Status: **CODE +
-LOCAL_TESTED**. Nothing was applied, deployed, sent or deleted on any hosted system; no hosted account was touched.
+Branch `feature/auth-account-security`, cut from the development baseline `9307f7b` (2026-12-02). Status
+(2026-12-04): **staging acceptance COMPLETE**: Delete Account passed on real devices through the staging Worker for
+every sign-in method (section 8d, summary table at its end). **Production is NOT deployed**: H5 and the rest of section
+8e each need the owner's approval. Hosted so far: H1 validation, H2 migration, H3b and H4 on the staging Worker only.
 
 ## 1. Baseline check (2026-12-02)
 
@@ -443,7 +445,7 @@ passes the gate and the request reaches the authentication checks; `/account/del
 `/account/delete/challenge` answer 401 `session_expired` with no session and with a made-up one (4/4). Production
 re-read afterwards: identical to the H4 snapshot.
 
-## 8b. Staging acceptance on real devices (prepared 2026-12-02; nothing deleted yet)
+## 8b. Staging acceptance on real devices (prepared 2026-12-02; COMPLETE 2026-12-04, results in 8d)
 
 **Routing (app, DEBUG builds only).** `R2Config.workerStagingKey` + `PolicyGuardedClient`: with
 `--dart-define=R2_UPLOAD_WORKER_URL=<staging workers.dev>` and `WORKER_STAGING_KEY` (from a define file), a debug build
@@ -712,6 +714,153 @@ disposable identity until the owner says so.
   `deleteAccountErrorUnavailable` and the staging gate (403 `Forbidden`) does not (25/25 pass, analyzer clean).
 - Retest on the real iPhone: a debug build started by `flutter run` with the staging Worker and the gate key (below).
 
+**T5-type — Apple + email + Google linked, Apple proof, real iPhone (staging): deletion PASS, cleanup PASS, Apple
+revocation server-evidenced but NOT VERIFIED on Apple's side (checked 2026-12-03 20:49–20:55Z; SELECT, edge and auth
+logs, R2 gets).** The owner designated and deleted `a4530f5f-f0f1-4830-858e-f215fb768ce4` (the account above) from
+the iPhone build run with the staging defines.
+- Chain (staging Worker, every call with the Worker's empty user agent): profile photo uploaded 20:40:15–19Z (media
+  `…84b05b42`); challenge issued 20:40:29.7 (Apple, nonce); attempt 20:40:36.0, consumed 20:40:37.0; job 201
+  20:40:37.4; Storage inventory 20:40:38.8; media quarantined; job `auth_delete_pending`; Auth DELETE 200 20:40:40.0;
+  GET 404; job `auth_deleted`; app logout 403; stamped 20:40:55.7; finalized 20:50:55Z (the Worker proved the R2
+  prefix empty, then removed the job). Auth log: `user_deleted` 20:40:40Z by the service role, not the Dashboard.
+- Supabase: user, identities, sessions, refresh tokens and Storage objects 0; no row in any of the 84 uuid columns of
+  the public tables. R2: the photo key is absent from `broker-wallet-media-staging` under every allowed extension.
+- Apple revocation: the Worker revokes between the job claim and the Storage inventory (`account_deletion.js` step
+  4): token exchange with the one-time code, subject check, then `/auth/revoke`; any failure cancels the job and
+  nothing is deleted. Staging #34 runs `4067b36`, identical to this branch for `provider_reauth.js`,
+  `account_deletion.js` and `worker.js`. The inventory and the Auth delete did happen, and the job-to-inventory gap was
+  1.36 s against 0.42 s for T3's password deletion, room for the two Apple calls. So the server code only continued
+  after Apple answered both with success. Apple's own answer is not logged (Worker observability is off), and the
+  owner has not yet looked at the Apple ID, so the case stays NOT VERIFIED until Settings > [name] > Sign-In &
+  Security > Sign in with Apple no longer lists Broker Wallet, or the next Sign in with Apple shows the first-time
+  consent sheet again. The same Apple ID was behind the Apple sign-up deleted from the Dashboard at 17:28:30Z (same
+  hashed email), so one revocation covers both.
+- New account: `768f5bc0-f8ef-4bf6-b650-91ade7f87ba2`, Google sign-up 20:41:16Z, same email as the deleted account,
+  Google identity only, a profile and nothing else (no photo, listing, request, media, job or challenge). Preserved
+  then; deleted later (next entry).
+- Apple revocation: OWNER-VERIFIED PASS afterwards (the owner's check on the iPhone, reported 2026-12-03).
+
+**Second Apple-linked deletion, not the Google-only case (2026-12-03 21:08Z, real iPhone, staging).** `768f5bc0-…
+91ade7f87ba2` got an Apple identity at 21:02:30Z: a Sign in with Apple with the same email linked automatically. An
+account with an Apple identity can only be deleted with the Apple proof (`apple_reauthentication_required` otherwise),
+so the deletion at 21:08:37Z (challenge 21:08:25, attempt and consume 21:08:33–34, job, inventory, Auth DELETE 200,
+GET 404) used Apple and revoked the new Apple authorization again. Finalized 21:20:55Z; no row left. PASS as an
+Apple-linked deletion; it does not count as Google-only.
+
+**Google-only deletion on iOS (iOS audience), real iPhone, staging: PASS (checked 2026-12-03 21:40–21:42Z; SELECT,
+edge and auth logs).**
+- Approved account `67d86fd8-f4cf-42e9-b490-6b9b5e225585` (owner's written approval): Google sign-up 21:09:06Z; the
+  auth log shows Google events only until the deletion (logout 21:20:38, Google sign-in 21:21:20), so its only
+  identity was Google. Challenge 21:21:32.6; attempt 21:21:43.6, consumed 21:21:43.8 (first proof accepted); job 201;
+  Storage inventory; media read (none); Auth DELETE 200 21:21:45.2; GET 404; job `auth_deleted`; app logout 403;
+  stamped 21:25:55; finalized 21:35:55Z (204). Read-back: user, identities, sessions, refresh tokens, Storage 0 and no
+  row in the 84 uuid columns. It never had media, so R2 holds nothing to check by key; the finalizer proved the prefix
+  empty.
+- The proof passed every server check the Worker makes for Google: signature against Google's keys, audience in
+  `GOOGLE_CLIENT_IDS` (the iPhone's `GIDClientID` is the iOS client `…gm518…`, listed there), issuer, issue time
+  after the challenge, and subject equal to the account's own Google identity. The Worker consumes a challenge only
+  after the proof is accepted. Its challenge came 12 s after the sign-in, inside the 60 s skew, so it does not show the
+  cached-token case.
+- **Not covered by the approval:** a second Google-only account, `7824eff8-6c48-412e-a8e2-fcee23a620da`, was created
+  at 21:25:58Z with the Google email used before in the Apple-linked tests (the account in the owner's screenshots),
+  then deleted from the iPhone at 21:27:52Z by the same chain (challenge 21:27:25.2, attempt and consume
+  21:27:50.8–51.0, Auth DELETE 200, GET 404), finalized 21:40:55Z; no row left. Its challenge came 87 s after its Google
+  sign-in with no sign-in in between, and the first proof was accepted: the iOS run of the case that failed on Android
+  before `6174694`.
+
+**T4 — Apple-only, real iPhone, staging: deletion PASS, cleanup PASS, Apple revocation OWNER-VERIFIED PASS (checked
+2026-12-03 21:55–22:07Z; SELECT, edge and auth logs, R2 gets; revocation reported by the owner afterwards).**
+- Account `ef570e98-bf46-4302-b2e0-3b4c6ecd2d80`: Apple sign-up 21:51:52Z (Apple shared the real email, not a relay);
+  the auth log has no other event for it until the deletion, and no account held that email then, so its only
+  identity was Apple (no email, Google or phone).
+- Chain (staging Worker): profile photo uploaded 21:52:44–50 (media `…7b00d2`); challenge 21:52:57.7 (Apple, nonce);
+  attempt 21:53:04.1, consumed 21:53:04.9 (first proof accepted: Apple's signature, audience, issuer, issue time,
+  challenge nonce and the account's own Apple subject); job 201 21:53:05.1; Storage inventory 21:53:06.5; media
+  quarantined; Auth DELETE 200 21:53:07.5; GET 404; job `auth_deleted`; app release and logout 403; stamped 21:55:55;
+  finalized 22:05:55Z (204).
+- Read-back: user, identities, sessions, refresh tokens and Storage objects 0; no row in the 84 uuid columns. R2: the
+  photo key is absent under every allowed extension; the finalizer proved the prefix empty.
+- Apple revocation: same server evidence as the Apple-linked case (revocation sits between the job claim and the
+  inventory, and any failure stops the deletion). Its sign-in at 21:51 created a new authorization for that Apple ID,
+  so the owner's earlier check did not cover it. The owner then checked the iPhone: the Apple ID's Sign in with Apple
+  list no longer shows Broker Wallet (reported 2026-12-03). OWNER-VERIFIED PASS (owner-reported; no Apple-side log).
+- Unrelated activity in the same minutes, not part of the deletion: an existing account (`…ea51ef33`) asked for a
+  password reset (21:50:44Z), opened the link in an Android browser and signed in with its password from an Android
+  app at 21:53:05Z (app user agent; the Worker's calls carry none).
+
+**T6 — phone-only sign-up, Samsung (staging APK `1ee71a08…`, Dart byte-identical to `89c7ab9`): sign-up PASS, but the
+name typed at sign-up was NOT saved; fixed in the app (checked 2026-12-03 ~23:00Z; SELECT, edge and auth logs, R2 gets).**
+- Preflight (read-only): the installed APK was the local `app-debug.apk`, compiled with `PHONE_AUTH_ENABLED=true`, the
+  staging Worker URL and the gate key. The number was the allowlisted `…42` (free since the Dashboard deletion of
+  `…598b52`), not a second number, so no allowlist or hosted change was needed.
+- Account `5c41d91f-5e90-4bd2-9395-56cdebf09ab0`: created 22:49:15Z, WhatsApp code verified 22:49:26Z, phone identity
+  only (no email), one session and one app session; profile photo uploaded through the staging Worker (row in
+  `broker-wallet-media-staging`, `ready`; the R2 object present with the recorded size).
+- Defect 1, the sign-up name was never saved: the profile trigger creates the row with an empty name; publishing the
+  session moves the router to Home and closes the code screen while `verifyCode` is still running, and the view model
+  returned at `if (_disposed)` before saving the name. Edge logs: no name write after the verify; the name was saved
+  later from Edit Profile (22:50:16Z). This is FU-02C-SIGNUP-ACCEPTANCE, now seen on a device.
+- Defect 2, Home showed the full phone number as the name: the display-name fallbacks of `AuthViewModel` and
+  `ProfileViewModel` ended with the phone number.
+- Fixes (app only; no server, Worker or hosted change):
+  - `a8e8113`: a phone number is never a display name (it stays on the Profile identity line). With no name the header
+    shows a localized generic greeting (`greetingNoName`: "Hi there" / «أهلاً بك»); e-mail accounts keep their e-mail
+    fallback. `test/profile/display_name_never_phone_test.dart` (9 tests).
+  - `a1299ef`: when the code screen has closed after a successful verify of a NEW account, the name is still saved in
+    the background with the same guards (only after access is granted, only for the same account, never over an
+    existing name; a failure is silent and the session is unaffected); a login sends no name. Tests B10a–B10e in
+    `test/auth/phone_sign_in_test.dart`; B10a fails on the old code exactly as on the device.
+  - LOCAL_TESTED (agent-run): 11 focused test files, 198 tests PASS; analyzer clean on the changed files.
+
+**T6 — phone-only deletion, Samsung (staging, owner-approved for `5c41d91f-…56cdebf09ab0`): PASS (checked 2026-12-03
+after the finalizer; SELECT, edge logs, R2 gets).** The deletion code was unchanged, so the installed APK was used.
+- Chain (staging Worker): challenge 23:16:37.9; Worker `POST /auth/v1/otp` 23:16:38.3, a fresh code (the WhatsApp hook
+  accepted it 23:16:40.3); Worker `/auth/v1/verify` 200 23:16:49.5; challenge consumed 23:16:49.9; job 201; Storage
+  inventory; photo quarantined; Auth DELETE 200 23:16:51.8; GET 404; job `auth_deleted`; stamped 23:20:55.8; finalized
+  23:30:55Z (204). Every call came from the Worker, none from the Dashboard.
+- Read-back: user, phone identity, sessions, refresh tokens and Storage objects 0; no row in the 84 uuid columns; no
+  deletion job; 0 phone users. R2: the photo key `…bed12e07` is absent from `broker-wallet-media-staging` under every
+  allowed extension.
+
+**T6b — phone sign-up with the fixes, Samsung (2026-12-03 23:51–23:55Z): PASS (device: owner; hosted: SELECT and edge
+logs).**
+- APK built by the owner with the unchanged script from `a1299ef`: `app-debug.apk` sha256 `24c20b30a87bf194…`. Checked
+  read-only before the install: the 545 embedded app libraries are byte-identical to `a1299ef` (against `89c7ab9`
+  exactly the four fixed files differ); both ARB files equal `a1299ef` and carry `greetingNoName`;
+  `PHONE_AUTH_ENABLED` true, staging Worker URL, gate key present (not printed); same package, version, manifest and
+  debug certificate `6dcf852d…` as the installed `1ee71a08…`; only the kernel and the two ARB files differ.
+- Install (owner-approved): hash-gated `adb -s R5CY10YYLSM install -r --user 0` → Success at 23:51:51Z. The phone's
+  `base.apk` is `24c20b30…`; the user 0 data inodes, the Dual App copy's data (user 95) and the first-install time are
+  unchanged (in-place update, no data lost).
+- Sign-up: account `50ec7697-28cc-4fba-b103-a46b8f4c52a1` (created 23:54:42Z, phone identity only, no email, one session
+  and one app session). The owner saw the typed name in the Home greeting at once. Edge logs, all from the app:
+  `/auth/v1/otp` 23:54:41.9 → WhatsApp hook claim and finish 23:54:43.2 / 45.2 → `/auth/v1/verify` 200 23:54:52.5 →
+  app-session claim 23:54:53.0 → `PATCH profiles?id=eq.<id>&select=name` 200 at 23:54:54.4 (the sign-up name save, 2.0 s
+  after the verify) → profile reads. The profile's last update equals that PATCH (name of 4 characters, no digits); no
+  Edit Profile write.
+- `50ec7697-…a46b8f4c52a1` is **preserved** (owner decision); it is deleted only through the app, with approval.
+- FU-02C-SIGNUP-ACCEPTANCE (a new phone account on a real device): PASS on Android. Phone sign-up on iOS was not run
+  (the iPhone acceptance build has no phone define).
+
+**Staging acceptance: COMPLETE (2026-12-04).**
+
+| Case | Device | Account (deleted unless noted) | Proof | Result |
+|---|---|---|---|---|
+| Email-only (T2) | Samsung | `…7553781612c4` | password; a wrong one refused, nothing deleted | PASS |
+| Google-only, Android | Samsung | `…ae31ab`, `…978d29`, `…dd371a`, `…927812` | Google ID token, fresh nonce (`6174694`) | PASS |
+| Google-only, iOS | real iPhone | `…6b9b5e225585`; also `…fcee23a620da` | Google ID token, iOS audience | PASS |
+| Email + Google (T3) | Samsung | `…1695abce35ab` | password | PASS |
+| Apple-linked | real iPhone | `…f215fb768ce4`, `…91ade7f87ba2` | Apple ID token and challenge nonce | PASS; revocation OWNER-VERIFIED |
+| Apple-only (T4) | real iPhone | `…3b4c6ecd2d80` | Apple ID token and challenge nonce | PASS; revocation OWNER-VERIFIED |
+| Phone-only (T6) | Samsung | `…56cdebf09ab0` | fresh WhatsApp code | PASS |
+| Phone sign-up and name (T6b) | Samsung | `…a46b8f4c52a1` (kept) | — | PASS (device and edge logs) |
+
+Every deletion ran the Worker-only chain (challenge, proof, job, Storage inventory, media quarantine, Auth DELETE, GET
+404), and each read back as Supabase 0, its R2 keys absent or prefix proven empty, and the job removed by the finalizer.
+Not covered, by design: partial-failure paths on hosted systems (tests and mutations only), Supabase Storage objects
+(none exist), an independent per-key R2 check for T2, phone sign-up on iOS, deletion from the web (FU-02D-WEB). This is
+staging acceptance against the shared Supabase project and the staging Worker and bucket; production is section 8e.
+
 ## 8c. Production handoff (prepared; NOT deployed)
 
 - **Release artifact:** the Worker folder of the release commit, exported with `git -c core.autocrlf=false archive`
@@ -734,9 +883,30 @@ disposable identity until the owner says so.
   and Apple revocations already done cannot be undone; the old code refuses Google, Apple and phone deletions again;
   the migration and the Apple secrets stay (inert for the old code; delete the secrets separately if wanted); deletion
   jobs are compatible with the old finalizer.
-- **Remaining release blockers:** the staging acceptance of section 8b; H5 approval; app builds that contain the 02D
-  client (installed older builds show the password step and are refused safely); the store gates of
-  `docs/CURRENT_CHECKPOINT.md`.
+- **Remaining release blockers:** the staging acceptance of section 8b is COMPLETE (section 8d); what remains is
+  section 8e.
+
+## 8e. Remaining production work (2026-12-04; each step only with the owner's approval of that exact step)
+
+1. **H5, production Worker:** the production Apple secrets, then the export, gate, dry run, deployment and
+   non-destructive smoke of section 8c. Until then the production Worker `64a9589b` answers 404 for the challenge route
+   and the app shows "unavailable"; nothing is deleted.
+2. **Production acceptance:** after H5, with a build that does not carry the staging defines (so it uses the production
+   Worker and `broker-wallet-media`): designated disposable accounts deleted through the app, with the same read-back,
+   R2 and finalizer checks. Which sign-in methods to repeat is the owner's decision.
+3. **Staging clean-up and key rotation:** the staging APK holds the gate key in its kernel. Replace it on the Samsung
+   with a normal build (in place: `adb install -r --user 0`, data kept; the Dual App copy, user 95, shares the code) or
+   uninstall it (that wipes the app's data); `flutter clean` (removes `build/` and `.dart_tool/`, both hold the key);
+   delete the Mac's `~/bw-02d-acceptance` clone and any define file left there; delete scratch copies of staging APKs;
+   then rotate `STAGING_TEST_KEY` on `r2-profile-upload-staging` (staging secret update).
+4. **Legacy clean-up:** the probably orphaned production R2 prefix `profiles/79790252-18cf-47b5-a098-d7ec83ef0b91/` in
+   `broker-wallet-media` (the Dashboard-deleted `…ef0b91`, section 8d), deleted only after the checks used for T1's
+   staging leftovers; the test accounts kept on the shared project (`50ec7697-…a46b8f4c52a1` and any other marked
+   preserved in section 8d), deleted only through the app; FU-02D-STORAGE-KEY (section 9).
+5. **Release path:** app builds that contain the 02D client (installed older builds show the password step and are
+   refused safely); bringing the 02D commits after `77d9683` into `development/broker-wallet-unified` (the owner's
+   step); the store gates of `docs/CURRENT_CHECKPOINT.md`. Phone authentication's own release blockers stay with task
+   02C (`docs/PHONE_AUTH_WHATSAPP.md` section 8).
 
 ## 9. Follow-ups
 
@@ -745,6 +915,8 @@ disposable identity until the owner says so.
   (`storage_cleanup_failed`), which today is none.
 - **FU-02D-T1-R2-ORPHANS: CLOSED 2026-12-02.** The 4 staging objects left by T1's Dashboard deletion were deleted with
   the owner's approval and read back as absent (section 8d).
+- **FU-02C-SIGNUP-ACCEPTANCE (from task 02C): PASS on Android 2026-12-04** (section 8d, T6b), after the app fixes
+  `a8e8113` and `a1299ef`; phone sign-up on iOS not run.
 - **FU-02D-SUBSCRIPTION:** before subscriptions go live, Delete Account must cancel or refuse an active paid
   agreement on the provider side (Tap agreement, Play subscription) and keep the tax records; the review sheet's
   existing note covers App Store / Play purchases only.

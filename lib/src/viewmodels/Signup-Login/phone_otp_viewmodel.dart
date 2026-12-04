@@ -143,7 +143,20 @@ class PhoneOtpViewModel extends ChangeNotifier {
           phoneE164: _args.phoneNumber,
           code: code,
         );
-        if (_disposed) return PhoneOtpOutcome.none;
+        if (_disposed) {
+          // Publishing the session already moved the router to Home and
+          // closed this screen. A new account's name must not be lost with it
+          // (task 02D T6: the name typed at sign-up was never saved).
+          if (_args.isSignup && !result.accountExisted) {
+            unawaited(_saveSignUpNameAfterClose(
+              auth,
+              gateway,
+              result.user.uid,
+              _args.displayName,
+            ));
+          }
+          return PhoneOtpOutcome.none;
+        }
         uid = result.user.uid;
         existed = result.accountExisted;
         if (!await _accessGranted(auth, uid)) {
@@ -228,6 +241,29 @@ class PhoneOtpViewModel extends ChangeNotifier {
     } finally {
       _isResending = false;
       _notify();
+    }
+  }
+
+  /// The sign-up name when this screen is already closed. The same rules as on
+  /// screen: only once the app has granted [uid] access, and only to a profile
+  /// that has no name yet (`completePhoneSignUpName` re-checks both the
+  /// signed-in account and the existing name). Nothing is shown: if it fails,
+  /// the profile keeps no name, Home greets generically and Edit Profile can
+  /// set it.
+  Future<void> _saveSignUpNameAfterClose(
+    AuthViewModel auth,
+    PhoneSignInCapability gateway,
+    String uid,
+    String? displayName,
+  ) async {
+    final name = displayName?.trim() ?? '';
+    if (name.isEmpty) return;
+    try {
+      if (!await _accessGranted(auth, uid)) return;
+      await gateway.completePhoneSignUpName(expectedUid: uid, name: name);
+      await auth.syncUserFromRepository();
+    } catch (_) {
+      // Best effort only; see above.
     }
   }
 

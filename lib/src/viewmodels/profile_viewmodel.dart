@@ -71,14 +71,8 @@ class ProfileViewModel extends ChangeNotifier {
       }
     }
 
-    final phone = authVM.currentUser?.phoneNumber;
-    if (phone != null) {
-      final trimmedPhone = phone.trim();
-      if (trimmedPhone.isNotEmpty) {
-        return trimmedPhone;
-      }
-    }
-
+    // Never the phone number: it is the account's identifier (shown on the
+    // identity line), not its name.
     return '';
   }
 

@@ -1,4 +1,3 @@
-import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,8 @@ import 'package:broker_wallet/src/common/localization/localization_delegate.dart
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
+import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
+import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/apple_logo_icon.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
@@ -512,7 +513,9 @@ class _Label extends StatelessWidget {
   }
 }
 
-class _TextFieldIcon extends StatefulWidget {
+/// Login and Signup's field: the shared field in its auth style. The view model
+/// owns the text; `value` is only followed when it changes from outside.
+class _TextFieldIcon extends StatelessWidget {
   final String? iconAsset;
   final String hint;
   final String value;
@@ -541,138 +544,27 @@ class _TextFieldIcon extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<_TextFieldIcon> createState() => _TextFieldIconState();
-}
-
-class _TextFieldIconState extends State<_TextFieldIcon> {
-  late final TextEditingController _controller;
-  final FocusNode _focusNode = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-    _focusNode.addListener(_onFocusChanged);
-  }
-
-  // Repaints the field outline, and tells the parent when the user leaves.
-  void _onFocusChanged() {
-    setState(() {});
-    if (!_focusNode.hasFocus) widget.onFocusLost?.call();
-  }
-
-  @override
-  void didUpdateWidget(covariant _TextFieldIcon old) {
-    super.didUpdateWidget(old);
-    if (old.value != widget.value) {
-      // Preserve caret when parent updates value (validation, trims, etc.)
-      final oldSel = _controller.selection;
-      final newText = widget.value;
-      _controller.value = TextEditingValue(
-        text: newText,
-        selection: TextSelection.collapsed(
-          offset: oldSel.baseOffset.clamp(0, newText.length),
-        ),
-        composing: TextRange.empty,
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    // Email, phone, URL and password content reads left to right; the text is
+    // kept on the screen's start side so the hint sits near the icon.
+    final contentIsLtr = forceLTR ||
+        obscureText ||
+        keyboardType == TextInputType.phone ||
+        keyboardType == TextInputType.emailAddress ||
+        keyboardType == TextInputType.url;
 
-    // Force LTR for email/phone/url (content flows left-to-right),
-    // but align visually with the UI direction so the hint sits near the icon.
-    final shouldForceLTR = widget.forceLTR ||
-        widget.keyboardType == TextInputType.phone ||
-        widget.keyboardType == TextInputType.emailAddress ||
-        widget.keyboardType == TextInputType.url;
-
-    final isRTL = Directionality.of(context) == TextDirection.rtl;
-
-    final focused = _focusNode.hasFocus;
-
-    final textField = TextField(
-      controller: _controller,
-      focusNode: _focusNode,
-      keyboardType: widget.keyboardType,
-      obscureText: widget.obscureText,
-      textAlign: shouldForceLTR
-          ? (isRTL ? TextAlign.end : TextAlign.start) // hint/caret placement
-          : TextAlign.start,
-      textAlignVertical: TextAlignVertical.center,
-      decoration: InputDecoration(
-        border: InputBorder.none,
-        hintText: widget.hint,
-        hintStyle: AppTextStyles.hintText.copyWith(
-          color: AuthInputStyle.hint(colors),
-          height: 1.3,
-        ),
-        isCollapsed: true, // prevents odd vertical shifts
-        contentPadding: EdgeInsets.zero, // keeps hint snug near icon
-      ),
-      style: AppTextStyles.bodyText.copyWith(height: 1.3),
-      strutStyle: const StrutStyle(height: 1.3, forceStrutHeight: true),
-      onChanged: widget.onChanged,
-    );
-
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      // Painted over the existing box, so it is the single field boundary and
-      // adds no layout size or padding.
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AuthInputStyle.border(
-            colors,
-            focused: focused,
-            hasError: widget.hasError,
-          ),
-          width: AuthInputStyle.borderWidth,
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        children: [
-          if (widget.iconAsset != null)
-            SvgPicture.asset(
-              widget.iconAsset!,
-              width: 24,
-              height: 24,
-              colorFilter: ColorFilter.mode(
-                AuthInputStyle.icon(
-                  colors,
-                  focused: focused,
-                  hasError: widget.hasError,
-                ),
-                BlendMode.srcIn,
-              ),
-            ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: shouldForceLTR
-                ? ForceDirectionality(
-                    direction:
-                        TextDirection.ltr, // content is LTR (email/phone)
-                    child: textField,
-                  )
-                : textField,
-          ),
-          if (widget.suffixIcon != null) widget.suffixIcon!,
-        ],
-      ),
+    return AppValueTextField(
+      style: AppFieldStyle.auth,
+      iconAsset: iconAsset,
+      hint: hint,
+      value: value,
+      onChanged: onChanged,
+      obscureText: obscureText,
+      suffix: suffixIcon,
+      keyboardType: keyboardType,
+      direction: contentIsLtr ? AppTextDirection.ltr : AppTextDirection.auto,
+      hasError: hasError,
+      onFocusLost: onFocusLost,
     );
   }
 }

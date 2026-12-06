@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
 import 'package:broker_wallet/src/views/Widgets/pickup_location_widget.dart';
 import 'package:broker_wallet/src/views/Widgets/save_cancel_buttons.dart';
 import 'package:provider/provider.dart';
-import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/viewmodels/AddScreens/add_watchmen_viewmodel.dart';
@@ -129,7 +128,7 @@ class AddWatchmenView extends StatelessWidget {
                                 ),
                               ),
                             _Label(localization.translate('name')),
-                            _TextFieldIcon(
+                            AppValueTextField(
                               iconAsset: 'assets/icons/profile-person.svg',
                               hint: localization.translate('enterWatchmenName'),
                               value: vm.name,
@@ -148,7 +147,7 @@ class AddWatchmenView extends StatelessWidget {
                             ),
                             const SizedBox(height: 18),
                             _Label(localization.translate('buildingName')),
-                            _TextFieldIcon(
+                            AppValueTextField(
                               icon: Icons.business_rounded,
                               hint: localization.translate('enterBuildingName'),
                               value: vm.buildingName,
@@ -156,7 +155,9 @@ class AddWatchmenView extends StatelessWidget {
                             ),
                             const SizedBox(height: 18),
                             _Label(localization.translate('notes')),
-                            _NotesBox(
+                            AppValueTextField(
+                              minLines: 3,
+                              maxLines: 7,
                               value: vm.notes,
                               onChanged: vm.setNotes,
                               hint: localization.translate('notesHint'),
@@ -214,172 +215,6 @@ class _Label extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: 7, start: 2),
       child: Text(text, style: AppTextStyles.sectionLabel),
-    );
-  }
-}
-
-class _TextFieldIcon extends StatefulWidget {
-  final IconData? icon;
-  final String? iconAsset;
-  final String hint;
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  const _TextFieldIcon({
-    this.icon,
-    this.iconAsset,
-    required this.hint,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  State<_TextFieldIcon> createState() => _TextFieldIconState();
-}
-
-class _TextFieldIconState extends State<_TextFieldIcon>
-    with InputFocusOutlineMixin {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_TextFieldIcon oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      foregroundDecoration: AppInputStyle.outline(
-        Theme.of(context).colorScheme,
-        focused: inputFocused,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        children: [
-          if (widget.icon != null)
-            Icon(
-              widget.icon,
-              color: AppInputStyle.icon(colors, focused: inputFocused),
-              size: 24,
-            )
-          else if (widget.iconAsset != null)
-            SvgPicture.asset(
-              widget.iconAsset!,
-              width: 24,
-              height: 24,
-              colorFilter: ColorFilter.mode(
-                AppInputStyle.icon(colors, focused: inputFocused),
-                BlendMode.srcIn,
-              ),
-            ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: inputFocusNode,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: widget.hint,
-                hintStyle: AppTextStyles.hintText.copyWith(
-                  color: AppInputStyle.hint(Theme.of(context).colorScheme),
-                ),
-              ),
-              style: AppTextStyles.bodyText,
-              onChanged: widget.onChanged,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NotesBox extends StatefulWidget {
-  final String value;
-  final ValueChanged<String> onChanged;
-  final String hint;
-
-  const _NotesBox({
-    required this.value,
-    required this.onChanged,
-    required this.hint,
-  });
-
-  @override
-  State<_NotesBox> createState() => _NotesBoxState();
-}
-
-class _NotesBoxState extends State<_NotesBox> with InputFocusOutlineMixin {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_NotesBox oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 84),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      foregroundDecoration: AppInputStyle.outline(
-        Theme.of(context).colorScheme,
-        focused: inputFocused,
-      ),
-      child: TextField(
-        controller: _controller,
-        focusNode: inputFocusNode,
-        minLines: 3,
-        maxLines: 7,
-        decoration: InputDecoration.collapsed(
-          hintText: widget.hint,
-          hintStyle: AppTextStyles.hintText.copyWith(
-            color: AppInputStyle.hint(Theme.of(context).colorScheme),
-          ),
-        ),
-        style: AppTextStyles.bodyText,
-        onChanged: widget.onChanged,
-      ),
     );
   }
 }

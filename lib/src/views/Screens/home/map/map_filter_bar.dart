@@ -1,5 +1,6 @@
 import 'package:broker_wallet/src/views/Screens/home/map/map_viewmodel.dart';
 import 'package:broker_wallet/src/common/data/uae_area_catalog.dart';
+import 'package:broker_wallet/src/common/input/input_formatters.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/location_colors.dart';
 import 'package:broker_wallet/src/services/map_filter.dart';
@@ -550,6 +551,8 @@ class _PriceRangeSheetState extends State<_PriceRangeSheet> {
                     controller: _min,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
+                    // Arabic digits become the Latin ones the price parser reads.
+                    inputFormatters: const [DigitNormalizingFormatter()],
                     textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
                       labelText: loc.translate('mapPriceMinimum'),
@@ -564,6 +567,7 @@ class _PriceRangeSheetState extends State<_PriceRangeSheet> {
                     controller: _max,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: const [DigitNormalizingFormatter()],
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _apply(),
                     decoration: InputDecoration(

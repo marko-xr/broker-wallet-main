@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/common/input/input_formatters.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/services/signature/signature_models.dart';
@@ -714,6 +715,8 @@ class _GoToPageDialogState extends State<_GoToPageDialog> {
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.number,
+        // Arabic digits become Latin ones before int.tryParse.
+        inputFormatters: const [DigitNormalizingFormatter()],
         decoration: InputDecoration(
           labelText:
               '${localization.translate('sigPage')} (1-${widget.pageCount})',

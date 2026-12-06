@@ -1,13 +1,13 @@
 import 'package:broker_wallet/src/views/Widgets/save_cancel_buttons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:broker_wallet/src/common/input/input_formatters.dart';
+import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/expandable_area_chips.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
 import 'package:broker_wallet/src/views/Widgets/selectable_chip.dart';
 import 'package:provider/provider.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
-import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/common/utils/images.dart';
 import 'package:broker_wallet/src/viewmodels/AddScreens/add_requested_viewmodel.dart';
@@ -428,7 +428,7 @@ String _cityLocalizationKey(String city) {
   }
 }
 
-class _LocationInput extends StatefulWidget {
+class _LocationInput extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final String hint;
@@ -440,80 +440,18 @@ class _LocationInput extends StatefulWidget {
   });
 
   @override
-  State<_LocationInput> createState() => _LocationInputState();
-}
-
-class _LocationInputState extends State<_LocationInput>
-    with InputFocusOutlineMixin {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_LocationInput oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && _controller.text != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        // color: AppColors.boxDecoration,
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      foregroundDecoration: AppInputStyle.outline(
-        Theme.of(context).colorScheme,
-        focused: inputFocused,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        children: [
-          Icon(
-            Icons.location_on_outlined,
-            color: AppInputStyle.icon(
-              Theme.of(context).colorScheme,
-              focused: inputFocused,
-            ),
-            size: 25,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: inputFocusNode,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: widget.hint,
-                hintStyle: AppTextStyles.hintText.copyWith(
-                  color: AppInputStyle.hint(Theme.of(context).colorScheme),
-                ),
-              ),
-              style: AppTextStyles.bodyText,
-              onChanged: widget.onChanged,
-            ),
-          ),
-        ],
-      ),
+    return AppValueTextField(
+      leadingBuilder: (color) =>
+          Icon(Icons.location_on_outlined, color: color, size: 25),
+      hint: hint,
+      value: value,
+      onChanged: onChanged,
     );
   }
 }
 
-class _PriceBox extends StatefulWidget {
+class _PriceBox extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final String hint;
@@ -525,10 +463,28 @@ class _PriceBox extends StatefulWidget {
   });
 
   @override
-  State<_PriceBox> createState() => _PriceBoxState();
+  Widget build(BuildContext context) {
+    return AppValueTextField(
+      horizontalPadding: 16,
+      leadingGap: 10,
+      leadingBuilder: (color) => Image.asset(
+        AppImages.uaeDirham,
+        width: 18,
+        height: 18,
+        color: color,
+      ),
+      keyboardType: TextInputType.number,
+      // Arabic digits typed on an Arabic keyboard become the Latin digits the
+      // app stores.
+      inputFormatters: const [DigitNormalizingFormatter()],
+      hint: hint,
+      value: value,
+      onChanged: onChanged,
+    );
+  }
 }
 
-class _SquareFootageBox extends StatefulWidget {
+class _SquareFootageBox extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final String hint;
@@ -540,160 +496,28 @@ class _SquareFootageBox extends StatefulWidget {
   });
 
   @override
-  State<_SquareFootageBox> createState() => _SquareFootageBoxState();
-}
-
-class _SquareFootageBoxState extends State<_SquareFootageBox>
-    with InputFocusOutlineMixin {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_SquareFootageBox oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && _controller.text != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
+    return AppValueTextField(
+      horizontalPadding: 16,
+      leadingGap: 10,
+      leadingBuilder: (color) =>
+          Icon(Icons.square_foot, size: 22, color: color),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: AppInputFormatters.decimal(),
+      suffix: Text(
+        AppLocalizations.of(context).translate('squareFootageUnit'),
+        style: AppTextStyles.hintText.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
-      foregroundDecoration: AppInputStyle.outline(
-        Theme.of(context).colorScheme,
-        focused: inputFocused,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Icon(
-            Icons.square_foot,
-            size: 22,
-            color: AppInputStyle.icon(
-              Theme.of(context).colorScheme,
-              focused: inputFocused,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: inputFocusNode,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-              ],
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: widget.hint,
-                hintStyle: AppTextStyles.hintText.copyWith(
-                  color: AppInputStyle.hint(Theme.of(context).colorScheme),
-                ),
-              ),
-              style: AppTextStyles.bodyText,
-              onChanged: widget.onChanged,
-            ),
-          ),
-          Text(
-            AppLocalizations.of(context).translate('squareFootageUnit'),
-            style: AppTextStyles.hintText.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
+      hint: hint,
+      value: value,
+      onChanged: onChanged,
     );
   }
 }
 
-class _PriceBoxState extends State<_PriceBox> with InputFocusOutlineMixin {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_PriceBox oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && _controller.text != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      foregroundDecoration: AppInputStyle.outline(
-        Theme.of(context).colorScheme,
-        focused: inputFocused,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Image.asset(
-            AppImages.uaeDirham,
-            width: 18,
-            height: 18,
-            color: AppInputStyle.icon(
-              Theme.of(context).colorScheme,
-              focused: inputFocused,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              focusNode: inputFocusNode,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: widget.hint,
-                hintStyle: AppTextStyles.hintText.copyWith(
-                  color: AppInputStyle.hint(Theme.of(context).colorScheme),
-                ),
-              ),
-              style: AppTextStyles.bodyText,
-              onChanged: widget.onChanged,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NotesBox extends StatefulWidget {
+class _NotesBox extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final String hint;
@@ -705,59 +529,13 @@ class _NotesBox extends StatefulWidget {
   });
 
   @override
-  State<_NotesBox> createState() => _NotesBoxState();
-}
-
-class _NotesBoxState extends State<_NotesBox> with InputFocusOutlineMixin {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_NotesBox oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && _controller.text != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 84),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      foregroundDecoration: AppInputStyle.outline(
-        Theme.of(context).colorScheme,
-        focused: inputFocused,
-      ),
-      child: TextField(
-        controller: _controller,
-        focusNode: inputFocusNode,
-        minLines: 3,
-        maxLines: 7,
-        decoration: InputDecoration.collapsed(
-          hintText: widget.hint,
-          hintStyle: AppTextStyles.hintText.copyWith(
-            color: AppInputStyle.hint(Theme.of(context).colorScheme),
-          ),
-        ),
-        style: AppTextStyles.bodyText,
-        onChanged: widget.onChanged,
-      ),
+    return AppValueTextField(
+      minLines: 3,
+      maxLines: 7,
+      hint: hint,
+      value: value,
+      onChanged: onChanged,
     );
   }
 }

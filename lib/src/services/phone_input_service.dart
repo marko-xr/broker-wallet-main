@@ -1,6 +1,4 @@
 // phone_input_service.dart
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 class PhoneInputService {
   static const int UAE_PHONE_LENGTH = 10; // local digits without leading 0
@@ -168,54 +166,5 @@ class PhoneInputService {
       buffer.write(digits.substring(i, end));
     }
     return buffer.toString();
-  }
-}
-
-/// Caret-preserving UAE phone formatter (unchanged logic — kept for textfields)
-class UAEPhoneInputFormatter extends TextInputFormatter {
-  int _digitsBeforeOffset(String text, int offset) {
-    if (offset <= 0) return 0;
-    final left = text.characters.take(offset).toString();
-    return RegExp(r'\d').allMatches(left).length;
-  }
-
-  int _formattedOffsetForDigits(String formatted, int digitsCount) {
-    if (digitsCount <= 0) return 0;
-    int seen = 0;
-    for (int i = 0; i < formatted.length; i++) {
-      final ch = formatted[i];
-      if (RegExp(r'\d').hasMatch(ch)) {
-        seen++;
-        if (seen == digitsCount) {
-          return i + 1;
-        }
-      }
-    }
-    return formatted.length;
-  }
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final newDigits = newValue.text.replaceAll(RegExp(r'[^\d]'), '');
-    final limited = newDigits.length > PhoneInputService.UAE_PHONE_LENGTH
-        ? newDigits.substring(0, PhoneInputService.UAE_PHONE_LENGTH)
-        : newDigits;
-
-    final digitsBeforeCaret =
-        _digitsBeforeOffset(newValue.text, newValue.selection.extentOffset);
-
-    final formatted = PhoneInputService.formatPhoneNumber(limited);
-
-    final targetOffset =
-        _formattedOffsetForDigits(formatted, digitsBeforeCaret);
-
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: targetOffset),
-      composing: TextRange.empty,
-    );
   }
 }

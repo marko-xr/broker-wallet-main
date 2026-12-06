@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:broker_wallet/src/views/Screens/home/quotation/add_quotation_viewmodel.dart';
 import 'package:broker_wallet/src/views/Screens/home/quotation/quotation_model.dart';
+import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
+import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/save_cancel_buttons.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -827,7 +829,8 @@ class _LabelWithCurrency extends StatelessWidget {
   }
 }
 
-class _TextFieldIcon extends StatefulWidget {
+/// The Quotation form's text field: the shared field in its flat style.
+class _TextFieldIcon extends StatelessWidget {
   final String? iconAsset;
   final String hint;
   final String value;
@@ -847,72 +850,16 @@ class _TextFieldIcon extends StatefulWidget {
   });
 
   @override
-  State<_TextFieldIcon> createState() => _TextFieldIconState();
-}
-
-class _TextFieldIconState extends State<_TextFieldIcon> {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_TextFieldIcon oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        children: [
-          if (widget.iconAsset != null)
-            SvgPicture.asset(
-              widget.iconAsset!,
-              width: 24,
-              height: 24,
-              colorFilter: const ColorFilter.mode(
-                Color(0xFF8B959A),
-                BlendMode.srcIn,
-              ),
-            ),
-          if (widget.iconAsset != null) const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              keyboardType: widget.keyboardType,
-              readOnly: widget.readOnly,
-              onTap: widget.onTap,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: widget.hint,
-                hintStyle: AppTextStyles.hintText,
-              ),
-              style: AppTextStyles.bodyText,
-              onChanged: widget.onChanged,
-            ),
-          ),
-        ],
-      ),
+    return AppValueTextField(
+      style: AppFieldStyle.flat,
+      iconAsset: iconAsset,
+      hint: hint,
+      value: value,
+      onChanged: onChanged,
+      keyboardType: keyboardType,
+      readOnly: readOnly,
+      onTap: onTap,
     );
   }
 }
@@ -1352,7 +1299,7 @@ class _AutoCalculatedDateFieldState extends State<_AutoCalculatedDateField> {
   }
 }
 
-class _NotesBox extends StatefulWidget {
+class _NotesBox extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final String hint;
@@ -1364,52 +1311,14 @@ class _NotesBox extends StatefulWidget {
   });
 
   @override
-  State<_NotesBox> createState() => _NotesBoxState();
-}
-
-class _NotesBoxState extends State<_NotesBox> {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_NotesBox oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 84),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: TextField(
-        controller: _controller,
-        minLines: 3,
-        maxLines: 7,
-        decoration: InputDecoration.collapsed(
-          hintText: widget.hint,
-          hintStyle: AppTextStyles.hintText,
-        ),
-        style: AppTextStyles.bodyText,
-        onChanged: widget.onChanged,
-      ),
+    return AppValueTextField(
+      style: AppFieldStyle.flat,
+      minLines: 3,
+      maxLines: 7,
+      hint: hint,
+      value: value,
+      onChanged: onChanged,
     );
   }
 }
@@ -1892,52 +1801,27 @@ class _DownpaymentRow extends StatelessWidget {
   }
 }
 
-// Add readOnly to small text field
-class _SmallTextField extends StatefulWidget {
+// A cell of the Quotation tables. Read-only cells (auto-numbered) are plain text.
+class _SmallTextField extends StatelessWidget {
   final String hint;
   final String value;
   final ValueChanged<String> onChanged;
   final TextInputType? keyboardType;
-  final bool readOnly; // <----
+  final bool readOnly;
 
   const _SmallTextField({
     required this.hint,
     required this.value,
     required this.onChanged,
     this.keyboardType,
-    this.readOnly = false, // <----
+    this.readOnly = false,
   });
-
-  @override
-  State<_SmallTextField> createState() => _SmallTextFieldState();
-}
-
-class _SmallTextFieldState extends State<_SmallTextField> {
-  late final TextEditingController _c;
-
-  @override
-  void initState() {
-    super.initState();
-    _c = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(covariant _SmallTextField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) _c.text = widget.value;
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    if (widget.readOnly) {
+    if (readOnly) {
       // For read-only fields (like auto-numbered fields), use simple text display
       return Container(
         constraints: const BoxConstraints(minHeight: 52),
@@ -1946,12 +1830,12 @@ class _SmallTextFieldState extends State<_SmallTextField> {
           borderRadius: BorderRadius.circular(10),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        alignment: widget.keyboardType == TextInputType.number
+        alignment: keyboardType == TextInputType.number
             ? Alignment.centerRight
             : Alignment.centerLeft,
         child: Text(
-          _c.text.isEmpty ? widget.hint : _c.text,
-          style: _c.text.isEmpty
+          value.isEmpty ? hint : value,
+          style: value.isEmpty
               ? AppTextStyles.hintText.copyWith(fontSize: 14)
               : AppTextStyles.bodyText.copyWith(fontSize: 14),
           overflow: TextOverflow.ellipsis,
@@ -1960,42 +1844,14 @@ class _SmallTextFieldState extends State<_SmallTextField> {
       );
     }
 
-    // For editable fields, use TextField but with better constraints
-    return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      child: TextField(
-        controller: _c,
-        readOnly: widget.readOnly,
-        keyboardType: widget.keyboardType,
-        scrollPadding: EdgeInsets.zero,
-        style: AppTextStyles.bodyText.copyWith(fontSize: 14),
-        textAlign: widget.keyboardType == TextInputType.number
-            ? TextAlign.end
-            : TextAlign.start,
-        maxLines: 1,
-        decoration: InputDecoration(
-          hintText: widget.hint,
-          hintStyle: AppTextStyles.hintText.copyWith(fontSize: 14),
-          filled: true,
-          fillColor: colors.surface,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
-          ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          isDense: true,
-        ),
-        onChanged: widget.onChanged,
-      ),
+    return AppValueTextField(
+      style: AppFieldStyle.compact,
+      hint: hint,
+      value: value,
+      onChanged: onChanged,
+      keyboardType: keyboardType,
+      textAlign:
+          keyboardType == TextInputType.number ? TextAlign.end : TextAlign.start,
     );
   }
 }

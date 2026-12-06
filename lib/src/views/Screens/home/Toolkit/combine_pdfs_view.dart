@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:broker_wallet/src/common/input/input_formatters.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -569,6 +570,8 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                         child: TextField(
                           controller: fromController,
                           keyboardType: TextInputType.number,
+                          // Arabic digits become Latin ones before int.tryParse.
+                          inputFormatters: const [DigitNormalizingFormatter()],
                           decoration: InputDecoration(
                             labelText: loc.translate('combineFromPage'),
                             border: const OutlineInputBorder(),
@@ -580,6 +583,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                         child: TextField(
                           controller: toController,
                           keyboardType: TextInputType.number,
+                          inputFormatters: const [DigitNormalizingFormatter()],
                           decoration: InputDecoration(
                             labelText: loc.translate('combineToPage'),
                             border: const OutlineInputBorder(),

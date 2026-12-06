@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/common/input/text_controller_selection.dart';
 import 'package:broker_wallet/src/common/utils/uae_phone_input.dart';
 import 'package:broker_wallet/src/services/phone_input_service.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
@@ -64,7 +65,8 @@ class _PhoneInputWidgetState extends State<PhoneInputWidget> {
     if (oldWidget.value != widget.value) {
       final formatted = UaePhoneInput.displayFor(widget.value);
       if (_controller.text != formatted) {
-        _controller.text = formatted;
+        // Keeps the caret where the user is typing; `.text =` would drop it.
+        _controller.replaceTextKeepingSelection(formatted);
       }
       if (widget.validateInternally) {
         _validatePhone(widget.value);

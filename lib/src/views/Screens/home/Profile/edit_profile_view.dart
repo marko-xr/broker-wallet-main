@@ -12,6 +12,7 @@ import 'package:broker_wallet/src/views/Widgets/phone_otp_dialog.dart';
 import 'package:broker_wallet/src/views/Widgets/change_phone_codes_dialog.dart';
 import 'package:broker_wallet/src/viewmodels/change_phone_viewmodel.dart';
 import 'package:broker_wallet/src/views/Widgets/current_user_avatar.dart';
+import 'package:broker_wallet/src/common/input/input_formatters.dart';
 import 'package:broker_wallet/src/common/utils/phone_number_normalizer.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
 import 'package:broker_wallet/src/viewmodels/phone_verification_viewmodel.dart';
@@ -1067,6 +1068,8 @@ class _EditProfileViewState extends State<EditProfileView> {
               TextField(
                 controller: otpController,
                 keyboardType: TextInputType.number,
+                // Arabic digits become the Latin ones the code is checked with.
+                inputFormatters: const [DigitNormalizingFormatter()],
                 maxLength: 6,
                 decoration: InputDecoration(
                   labelText: loc.translate('enterOTP'),

@@ -1190,6 +1190,48 @@ never an older version.
      stop, nothing has changed for users.
    - Stop condition at any point: `versions deploy <last H5a version>@100%` (one write) removes the new version from
      the deployment.
+   - **H5c result (2026-12-06, owner-approved "Approve H5c"): DONE. The 02D code is production version #14
+     `f8b7ecb3-9eec-4005-9abf-1d76d8dd10fb`, in the deployment at 0 %; users still get the old code.**
+     - Preflight (same day, read-only): the Windows checkout is on `feature/auth-account-security` =
+       `development/broker-wallet-unified` = origin = `e87c188`, clean, five stashes; the Worker folder is identical in
+       `daee86d` and `e87c188`; the H5b artifact is present (manifest PASS; the tar `2b6039f1…` reproduces from
+       `git archive daee86d`); production as after H5a.
+     - Gates before the writes. Wrangler 4.151.3 source: `versions upload` inherits secrets (`keep_bindings`
+       `secret_text`), takes vars from the file (`keep_vars` unset), and patches the script tags only when they differ;
+       the production tags were already `["cf:service=r2-profile-upload"]` (GET only). `versions deploy` syncs
+       non-versioned settings only when `logpush`, `tail_consumers`, `streaming_tail_consumers` or `observability` is
+       configured; none is. Upload dry-run through the guard (invalid token, closed proxy port): 0 Cloudflare requests,
+       bundle `31bce849…`. Before-snapshot (12 GET): deployment `fcd1645a` with `b6389479` at 100 %, 10 versions listed
+       (latest #13), etag `fe4284fd…`, last deployed from `wrangler`, five secrets, `preview_urls` false.
+     - H5c-1 (01:07:51Z): `versions upload --env= --strict --outdir <scratch> --tag 02d-h5-daee86d --message "Task 02D
+       Delete Account H5 from daee86d (staging 24af491a)"` from the artifact. GUARD PASS: GET services, GET secrets, GET
+       settings, **`POST …/versions`**, GET workers; the `--outdir` `worker.js` is `31bce849…`. Read-back (GET only):
+       version #14, tag `02d-h5-daee86d`, etag `f48a251c…` (the same as staging #34 `24af491a`: the same artifact),
+       handlers `fetch` + `scheduled`, `2024-11-01` + `nodejs_compat`, 18 bindings: `MEDIA_BUCKET` →
+       `broker-wallet-media`, the five secrets (`APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `R2_ACCESS_KEY_ID`,
+       `R2_SECRET_ACCESS_KEY`, `SUPABASE_SECRET_KEY`) and 12 vars, each equal to the artifact's `wrangler.toml` by
+       digest. The deployment was unchanged after the upload; the version's Version URL answers 404 `error code: 1042`.
+     - H5c-2 (01:08:51Z): a deploy dry-run (`--dry-run`, GET only) PASS, then `versions deploy
+       b6389479-c397-4ead-bb44-8721be7eeefd@100% f8b7ecb3-9eec-4005-9abf-1d76d8dd10fb@0% --env= --message "Task 02D
+       H5c: daee86d at 0% beside b6389479 at 100% for version-override probes" --yes` from the artifact folder (the
+       Worker name from its `wrangler.toml`). GUARD PASS: one non-GET, **`POST …/deployments`**; "No non-versioned
+       settings to sync". New deployment **`f300090b-bda2-4161-861b-3985dfc0a464`**: `b6389479` 100 %, `f8b7ecb3` 0 %.
+     - H5c-3 probes (01:09Z, credential-free, `media-api.brokerwallet.ae`): without the header the whole baseline table
+       is unchanged (`/account/delete/challenge` and `/account/contact-phone/start` 404; 20 of 20 challenge requests
+       404). With `Cloudflare-Workers-Version-Overrides: r2-profile-upload="f8b7ecb3-…"` every row equals the "Expected
+       after H5" column (challenge and contact-phone start 401 `session_expired`, 5 of 5 repeated; the other rows as
+       before). With the override naming `b6389479` both routes stay 404. Version URLs of `f8b7ecb3` and `b6389479`:
+       404 `error code: 1042`.
+     - After-snapshot (12 GET): only the deployment and the version list changed (latest #14). The 100 % version's
+       etag `fe4284fd…`, last deployed from `wrangler`, bindings, secret names, `workers_dev` false, `preview_urls`
+       false, the custom domain and the cron are identical. `init --from-dash` now downloads the new module
+       (`worker.js` `31bce849…`: it returns the newest version's content); the probes show that traffic still reaches
+       the old code.
+     - Not observed in this step: which version runs the cron under the 100/0 split (no `wrangler tail`).
+     - Not touched: the live code, secrets, vars of the live version, routes, custom domain, cron, Version URL setting,
+       R2, Supabase, accounts, Git.
+     - Rollback before H5d, if needed: `versions deploy b6389479-c397-4ead-bb44-8721be7eeefd@100%` (one write); #14
+       then stays uploaded with no traffic and no public address.
 4. **H5d, deploy:** `versions deploy <H5c version>@100% --name r2-profile-upload --message "…" --yes` through the guard
    (exactly one `POST …/deployments`).
 5. **H5e, smoke (non-destructive):** the baseline table above on `media-api.brokerwallet.ae`; `deployments status` and

@@ -726,6 +726,8 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
       showControls: true,
       autoPlay: false,
       fallbackSvgPath: 'assets/icons/building-property.svg',
+      // Show each photo and video whole, not cropped to the header's shape.
+      fitWholeMedia: true,
       onRetry: _retryOfferLoad,
       onRetryUpload: _retryOfferMediaUpload,
       onRemoveUpload: _removeOfferMediaUpload,

@@ -392,6 +392,8 @@ class _OwnersDetailsViewState extends State<OwnersDetailsView>
       showControls: true,
       autoPlay: false,
       fallbackSvgPath: 'assets/icons/profile-person.svg',
+      // Show each photo and video whole, not cropped to the header's shape.
+      fitWholeMedia: true,
       onRetry: () => unawaited(loader.retry()),
       onRetryUpload: (mediaObjectId) =>
           unawaited(_ownerService.retryUpload(mediaObjectId)),
@@ -444,6 +446,7 @@ class _OwnersDetailsViewState extends State<OwnersDetailsView>
       showControls: true,
       autoPlay: false,
       fallbackSvgPath: 'assets/icons/profile-person.svg',
+      fitWholeMedia: true,
       onShareMedia: (key) => _shareOwner(initialMediaKey: key),
     );
     return _cachedMediaGallery!;

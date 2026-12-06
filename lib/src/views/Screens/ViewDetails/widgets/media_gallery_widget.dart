@@ -21,6 +21,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 
 // The Offer-media cache identity now lives in the service layer so upload,
 // read and display all agree on one key; re-exported here so existing
@@ -197,6 +198,13 @@ class OptimizedMediaGalleryWidget extends StatefulWidget {
   /// Opens the record's Share Options from the full-screen current item.
   final void Function(String mediaKey)? onShareMedia;
 
+  /// Offer and Owner details: draws each image and each video's still frame
+  /// whole, whatever its shape, instead of cropping it to fill the page. The
+  /// space a portrait or wide item leaves is filled with a blurred copy of the
+  /// same item, and a playing video sits on black at its own proportions. Off
+  /// by default, so every other caller keeps its crop-to-fill look.
+  final bool fitWholeMedia;
+
   const OptimizedMediaGalleryWidget({
     super.key,
     this.mediaRefs,
@@ -215,6 +223,7 @@ class OptimizedMediaGalleryWidget extends StatefulWidget {
     this.onRemoveUpload,
     this.refreshSignedUrl,
     this.onShareMedia,
+    this.fitWholeMedia = false,
   });
 
   @override
@@ -605,12 +614,15 @@ class _OptimizedMediaGalleryWidgetState
           if (mediaItem.isPendingUpload &&
               local != null &&
               File(local).existsSync()) {
-            return Image.file(
-              File(local),
-              fit: BoxFit.cover,
-              cacheWidth: _headerCacheWidth(context),
-              gaplessPlayback: true,
-            );
+            Widget pending(BoxFit fit) => Image.file(
+                  File(local),
+                  fit: fit,
+                  cacheWidth: _headerCacheWidth(context),
+                  gaplessPlayback: true,
+                );
+            return widget.fitWholeMedia
+                ? _WholeMediaBackdrop(builder: pending)
+                : pending(BoxFit.cover);
           }
           return _buildOptimizedImageViewer(
             mediaItem,
@@ -631,6 +643,7 @@ class _OptimizedMediaGalleryWidgetState
             durationMs: mediaItem.durationMs,
             playable: !mediaItem.isPendingUpload || localVideo != null,
             refreshSignedUrl: widget.refreshSignedUrl,
+            showWholeFrame: widget.fitWholeMedia,
           );
         case MediaType.document:
         case MediaType.unknown:
@@ -707,31 +720,54 @@ class _OptimizedMediaGalleryWidgetState
       ),
     );
     final cacheKey = mediaItem.cacheKey;
+    // [fit] is how the picture is laid in its page; [shown] and [failed] are
+    // what draws while it loads and when it cannot be had (the blurred
+    // backdrop of a whole-media item draws neither).
+    Widget image(BoxFit fit, Widget shown, Widget failed) =>
+        widget.mediaRefs != null && cacheKey != null
+            ? PrivateMediaImage(
+                cacheKey: cacheKey,
+                signedUrl: mediaItem.url,
+                fit: fit,
+                cacheWidth: cacheWidth,
+                placeholder: shown,
+                errorWidget: failed,
+              )
+            : OfflineMediaService.instance.buildOfflineAwareImage(
+                imageUrl: mediaItem.url,
+                cacheKey: cacheKey,
+                fit: fit,
+                cacheWidth: cacheWidth,
+                placeholder: shown,
+                errorWidget: failed,
+              );
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
       // Offer/Owner details (M1c): the private cache, by stable identity.
       // Anything without one keeps the earlier path.
-      child: widget.mediaRefs != null && cacheKey != null
-          ? PrivateMediaImage(
-              cacheKey: cacheKey,
-              signedUrl: mediaItem.url,
-              fit: BoxFit.cover,
-              cacheWidth: cacheWidth,
-              placeholder: placeholder,
-              errorWidget: errorWidget,
+      child: widget.fitWholeMedia
+          ? _WholeMediaBackdrop(
+              builder: (fit) => fit == BoxFit.contain
+                  ? image(fit, placeholder, errorWidget)
+                  : image(
+                      fit,
+                      const SizedBox.shrink(),
+                      const SizedBox.shrink(),
+                    ),
             )
-          : OfflineMediaService.instance.buildOfflineAwareImage(
-              imageUrl: mediaItem.url,
-              cacheKey: cacheKey,
-              fit: BoxFit.cover,
-              cacheWidth: cacheWidth,
-              placeholder: placeholder,
-              errorWidget: errorWidget,
-            ),
+          : image(BoxFit.cover, placeholder, errorWidget),
     );
   }
 
   Widget _buildOptimizedVideoViewer(MediaItem mediaItem, BuildContext context) {
+    final player = _buildOptimizedVideoPlayer(mediaItem);
+    // Whole-media pages show a video at its own proportions on black.
+    return widget.fitWholeMedia
+        ? ColoredBox(color: Colors.black, child: player)
+        : player;
+  }
+
+  Widget _buildOptimizedVideoPlayer(MediaItem mediaItem) {
     return FutureBuilder<File?>(
       future: OfflineMediaService.instance.getVideoFile(mediaItem.url),
       builder: (context, localFileSnapshot) {
@@ -1456,7 +1492,12 @@ class OfferVideoTile extends StatefulWidget {
     this.playable = true,
     this.refreshSignedUrl,
     this.fit = BoxFit.cover,
+    this.showWholeFrame = false,
   });
+
+  /// Draws the still frame whole over a blurred copy of itself, and a playing
+  /// video on black at its own proportions, instead of cropping to [fit].
+  final bool showWholeFrame;
 
   final String url;
 
@@ -1589,7 +1630,7 @@ class _OfferVideoTileState extends State<OfferVideoTile> {
   @override
   Widget build(BuildContext context) {
     if (_state == _VideoTilePhase.playing) {
-      return OptimizedVideoPlayerWidget(
+      final player = OptimizedVideoPlayerWidget(
         key: ValueKey(_source),
         videoUrl: _source,
         autoPlay: true,
@@ -1599,6 +1640,11 @@ class _OfferVideoTileState extends State<OfferVideoTile> {
         maxAttempts: 1,
         onInitializationFailed: _onPlayerFailed,
       );
+      // The player keeps the video's own proportions inside whatever space it
+      // is given; on black, a portrait video reads as a video, not as a gap.
+      return widget.showWholeFrame
+          ? ColoredBox(color: Colors.black, child: player)
+          : player;
     }
 
     final loc = AppLocalizations.of(context);
@@ -1673,17 +1719,36 @@ class _OfferVideoTileState extends State<OfferVideoTile> {
           children: [
             // Its own frame, the one kept for its media id, or — for a ready
             // video this device has none of — one made from the video.
-            OfferVideoPoster(
-              cacheKey: widget.controllerKey,
-              signedUrl: _url,
-              posterPath: widget.posterPath,
-              fit: widget.fit,
-              cacheWidth: (MediaQuery.sizeOf(context).width *
-                      MediaQuery.devicePixelRatioOf(context))
-                  .round(),
-              placeholder: const ColoredBox(color: Colors.black87),
-              loading: const MediaLoadingPlaceholder(),
-            ),
+            if (widget.showWholeFrame)
+              _WholeMediaBackdrop(
+                builder: (fit) => OfferVideoPoster(
+                  cacheKey: widget.controllerKey,
+                  signedUrl: _url,
+                  posterPath: widget.posterPath,
+                  fit: fit,
+                  cacheWidth: (MediaQuery.sizeOf(context).width *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+                  placeholder: fit == BoxFit.contain
+                      ? const ColoredBox(color: Colors.black87)
+                      : const SizedBox.shrink(),
+                  loading: fit == BoxFit.contain
+                      ? const MediaLoadingPlaceholder()
+                      : const SizedBox.shrink(),
+                ),
+              )
+            else
+              OfferVideoPoster(
+                cacheKey: widget.controllerKey,
+                signedUrl: _url,
+                posterPath: widget.posterPath,
+                fit: widget.fit,
+                cacheWidth: (MediaQuery.sizeOf(context).width *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .round(),
+                placeholder: const ColoredBox(color: Colors.black87),
+                loading: const MediaLoadingPlaceholder(),
+              ),
             ColoredBox(color: Colors.black.withValues(alpha: 0.25)),
             Center(
               child: Padding(
@@ -1694,6 +1759,34 @@ class _OfferVideoTileState extends State<OfferVideoTile> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Lays one picture in its page whole: [builder] is asked for the picture at
+/// [BoxFit.contain], which is what the viewer sees in full, and once more at
+/// [BoxFit.cover] for a blurred, dimmed backdrop that fills the space a
+/// portrait or wide picture leaves. The backdrop draws no loading or error
+/// state of its own, and is hidden from accessibility.
+class _WholeMediaBackdrop extends StatelessWidget {
+  const _WholeMediaBackdrop({required this.builder});
+
+  final Widget Function(BoxFit fit) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: builder(BoxFit.cover),
+          ),
+        ),
+        ColoredBox(color: Colors.black.withValues(alpha: 0.3)),
+        builder(BoxFit.contain),
+      ],
     );
   }
 }

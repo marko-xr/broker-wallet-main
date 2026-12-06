@@ -3,6 +3,8 @@ import 'package:broker_wallet/src/common/localization/localization_delegate.dart
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:provider/provider.dart';
@@ -214,34 +216,21 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
                   // Resend email button
                   SizedBox(
                     width: double.infinity,
-                    height: 56,
+                    height: AppControlSizes.standardButtonHeight,
                     child: OutlinedButton(
                       onPressed: vm.isResendingEmail
                           ? null
                           : () => vm.resendVerificationEmail(context,
                               onAlreadyVerified: () => _completeIfVerified(
                                   context.read<AuthViewModel>())),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: colors.primary),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(28),
-                        ),
-                      ),
+                      style: AppButtonStyles.primaryOutlined(colors),
                       child: vm.isResendingEmail
-                          ? SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: colors.primary,
-                              ),
-                            )
+                          ? AppButtonSpinner(color: colors.primary)
                           : Text(
                               loc.translate('resendVerificationEmail'),
-                              style: AppTextStyles.buttonText.copyWith(
-                                color: colors.primary,
-                                fontSize: 16,
-                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppButtonStyles.outlinedLabel(colors),
                             ),
                     ),
                   ),

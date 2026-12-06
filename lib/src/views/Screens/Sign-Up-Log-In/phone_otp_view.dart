@@ -4,6 +4,8 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/views/Widgets/otp_code_field.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/data/models/phone_otp_args.dart';
@@ -247,7 +249,7 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                               const SizedBox(height: 32),
                               SizedBox(
                                 width: double.infinity,
-                                height: 56,
+                                height: AppControlSizes.standardButtonHeight,
                                 child: ElevatedButton(
                                   onPressed: vm.isVerifying
                                       ? null
@@ -256,30 +258,14 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                             vm,
                                             _pinController.text,
                                           ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: colors.primary,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(28),
-                                    ),
-                                  ),
+                                  style: AppButtonStyles.primaryElevated(colors),
                                   child: vm.isVerifying
-                                      ? const SizedBox(
-                                          width: 22,
-                                          height: 22,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.8,
-                                            color: Colors.white,
-                                          ),
-                                        )
+                                      ? const AppButtonSpinner()
                                       : Text(
                                           loc.translate('verifyAndContinue'),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium
-                                              ?.copyWith(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w600,
-                                              ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppButtonStyles.filledLabel,
                                         ),
                                 ),
                               ),

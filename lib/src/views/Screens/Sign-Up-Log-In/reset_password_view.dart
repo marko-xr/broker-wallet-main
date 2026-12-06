@@ -1,4 +1,6 @@
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/repositories/repository_provider.dart';
 import 'package:broker_wallet/src/viewmodels/password_recovery_viewmodel.dart';
@@ -130,17 +132,11 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
             PasswordErrorLine(messageKey: vm.errorKey!),
           ],
           const SizedBox(height: 22),
-          FilledButton(
+          _primaryAction(
+            colors: colors,
             onPressed: vm.isSubmitting ? null : () => _submit(vm),
-            child: vm.isSubmitting
-                ? SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: colors.onPrimary,
-                    ),
-                  )
-                : Text(loc.translate('updatePassword')),
+            busy: vm.isSubmitting,
+            label: loc.translate('updatePassword'),
           ),
           const SizedBox(height: 4),
           // The only way out of a recovery without setting a password. It is
@@ -179,9 +175,10 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
           style: texts.bodySmall?.copyWith(color: colors.onSurfaceVariant),
         ),
         const SizedBox(height: 22),
-        FilledButton(
+        _primaryAction(
+          colors: colors,
           onPressed: () => _openResetRequest(context),
-          child: Text(loc.translate('requestNewResetLink')),
+          label: loc.translate('requestNewResetLink'),
         ),
         const SizedBox(height: 4),
         TextButton(
@@ -216,11 +213,37 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
           style: texts.bodySmall?.copyWith(color: colors.onSurfaceVariant),
         ),
         const SizedBox(height: 22),
-        FilledButton(
+        _primaryAction(
+          colors: colors,
           onPressed: vm.dismiss,
-          child: Text(loc.translate('continueLabel')),
+          label: loc.translate('continueLabel'),
         ),
       ],
+    );
+  }
+
+  /// The screen's large primary action, in the same size, corner and label as
+  /// the Login and Sign Up buttons.
+  Widget _primaryAction({
+    required ColorScheme colors,
+    required VoidCallback? onPressed,
+    required String label,
+    bool busy = false,
+  }) {
+    return SizedBox(
+      height: AppControlSizes.standardButtonHeight,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: AppButtonStyles.primaryFilled(colors),
+        child: busy
+            ? const AppButtonSpinner()
+            : Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppButtonStyles.filledLabel,
+              ),
+      ),
     );
   }
 

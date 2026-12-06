@@ -99,7 +99,7 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
         actions: [
           if (!compactHeader && widget.matchScore != null)
             Padding(
-              padding: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsetsDirectional.only(end: 16),
               child: _buildMatchScoreChip(localization, colors),
             ),
         ],

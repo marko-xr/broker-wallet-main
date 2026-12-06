@@ -24,6 +24,7 @@ One topic, one source of truth. When two documents disagree, the one named here 
 | `docs/APPLE_SIGN_IN_IOS.md` | Sign in with Apple on iOS (task 02B): nonce and Supabase design, private relay and linking, owner setup, Mac and iPhone validation, release blockers |
 | `docs/ACCOUNT_DELETION_02D.md` | Delete Account for every sign-in method (task 02D): recent reauthentication, Apple token revocation, Storage/R2/auth cleanup, partial failures, retention, hosted rollout steps |
 | `docs/TEXT_INPUT_RTL.md` | The shared text input (`AppTextField`): why Arabic typing broke, the rule, styles, what was migrated and left, guards |
+| `docs/UI_POLISH_AUDIT.md` | Production UI polish audit: per-screen inventory, sources, the phone-error design, Edit Profile row spec, checkpoint status |
 | `docs/IOS_UISCENE_MIGRATION.md` | iOS UIScene lifecycle for Xcode 27: native changes, lifecycle callback review, Mac verification |
 | `docs/NOTIFICATIONS_PRODUCTION_PLAN.md` | Notifications design, hosted runbook, iOS/APNs checklist |
 | `docs/SUBSCRIPTION_PRODUCTION_RUNBOOK.md` | Subscriptions and payments release procedure, configuration, rollback, store gates, web audit. Its code is on the integration branch, not on `46e931f`: see the Git map in the checkpoint |

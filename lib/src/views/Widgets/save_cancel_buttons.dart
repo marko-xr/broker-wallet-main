@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/common/input/form_submit_signal.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -157,7 +158,14 @@ class SaveCancelButtons extends StatelessWidget {
               child: SizedBox(
                 height: buttonHeight,
                 child: ElevatedButton(
-                  onPressed: isLoading ? null : onSave,
+                  onPressed: isLoading || onSave == null
+                      ? null
+                      : () {
+                          // Fields that validate when they lose focus (the
+                          // phone number) reveal their error on Save.
+                          FormSubmitSignal.fire(context);
+                          onSave!();
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isEnabled
                         ? colors.primary

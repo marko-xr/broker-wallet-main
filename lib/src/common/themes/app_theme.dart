@@ -21,6 +21,10 @@ class AppTheme {
       backgroundColor: AppColors.background,
       iconTheme: IconThemeData(color: AppColors.primary),
       elevation: 0,
+      // One flat bar on every screen: Material 3 would otherwise tint it
+      // while a list scrolls underneath.
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       titleTextStyle: AppTypography.heading,
       centerTitle: false,
     ),
@@ -45,6 +49,8 @@ class AppTheme {
       backgroundColor: AppColors.darkBackground,
       iconTheme: const IconThemeData(color: AppColors.primary),
       elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       titleTextStyle: AppTypography.heading.copyWith(color: Colors.white),
       centerTitle: false,
     ),

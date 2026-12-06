@@ -34,6 +34,12 @@ class AppControlSizes {
   /// The smallest area a person is asked to hit.
   static const double minTouchTarget = 48;
 
+  /// A single-line form field (the Add forms, Login, Signup, the phone field)
+  /// and an account row on Edit Profile: one height, so a field and a row
+  /// that stand side by side are the same size. The Search field keeps its own
+  /// [searchFieldHeight].
+  static const double fieldHeight = 52;
+
   /// A compact filter chip's visible height (the Search filters). Smaller than a
   /// large action on purpose; the area it answers to is still [minTouchTarget].
   static const double compactChipHeight = 36;

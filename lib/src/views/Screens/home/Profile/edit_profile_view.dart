@@ -22,7 +22,11 @@ import 'package:broker_wallet/src/services/fast_profile_upload_service.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
-import 'package:broker_wallet/src/views/Widgets/profile_text_field.dart';
+import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
+import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/viewmodels/edit_profile_viewmodel.dart';
 import 'package:broker_wallet/src/repositories/auth_repository.dart';
@@ -52,6 +56,9 @@ class EditProfileView extends StatefulWidget {
 }
 
 class _EditProfileViewState extends State<EditProfileView> {
+  /// The space between two account sections: the Add forms' field gap.
+  static const double _sectionGap = 18;
+
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -196,7 +203,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                   ? const Center(child: CircularProgressIndicator())
                   : SafeArea(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -204,27 +211,22 @@ class _EditProfileViewState extends State<EditProfileView> {
                             const SizedBox(height: 24),
 
                             _SectionLabel(loc.translate('personalInformation')),
-                            const SizedBox(height: 8),
-                            ProfileTextField(
+                            AppTextField(
                               controller: _nameController,
-                              hintText: loc.translate('enterName'),
+                              hint: loc.translate('enterName'),
                               iconAsset: 'assets/icons/profile.svg',
-                              isSvg: true,
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: _sectionGap),
 
                             _SectionLabel(loc.translate('email')),
-                            const SizedBox(height: 8),
                             _buildEmailSection(context, vm, colors, texts, loc),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: _sectionGap),
 
                             _SectionLabel(loc.translate('phoneNumber')),
-                            const SizedBox(height: 8),
                             _buildPhoneSection(context, vm, colors, texts, loc),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: _sectionGap),
 
                             _SectionLabel(loc.translate('password')),
-                            const SizedBox(height: 8),
                             _buildPasswordSection(context, colors, texts, loc),
                             const SizedBox(height: 28),
 
@@ -233,26 +235,17 @@ class _EditProfileViewState extends State<EditProfileView> {
                             // appear to depend on this button.
                             SizedBox(
                               width: double.infinity,
+                              height: AppControlSizes.standardButtonHeight,
                               child: ElevatedButton(
                                 onPressed: _isSaving
                                     ? null
                                     : () async {
                                         await _saveProfileChanges(vm);
                                       },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: colors.primary,
-                                  foregroundColor: Colors.white,
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 16),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  elevation: 0,
-                                ),
+                                style: AppButtonStyles.primaryElevated(colors),
                                 child: Text(
                                   loc.translate('saveChanges'),
-                                  style: texts.labelLarge
-                                      ?.copyWith(color: Colors.white),
+                                  style: AppButtonStyles.filledLabel,
                                 ),
                               ),
                             ),
@@ -408,7 +401,7 @@ class _EditProfileViewState extends State<EditProfileView> {
             label: Text(loc.translate('changePhoto')),
             style: TextButton.styleFrom(
               foregroundColor: colors.primary,
-              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, AppControlSizes.minTouchTarget),
               textStyle: texts.labelLarge,
             ),
           ),
@@ -507,9 +500,9 @@ class _EditProfileViewState extends State<EditProfileView> {
                           ),
                         ),
                         Icon(
-                          Icons.arrow_forward_ios,
-                          size: 16,
-                          color: Colors.grey[400],
+                          Icons.chevron_right_rounded,
+                          size: _rowActionIconSize,
+                          color: colors.onSurfaceVariant,
                         ),
                       ],
                     ),
@@ -561,9 +554,9 @@ class _EditProfileViewState extends State<EditProfileView> {
                           ),
                         ),
                         Icon(
-                          Icons.arrow_forward_ios,
-                          size: 16,
-                          color: Colors.grey[400],
+                          Icons.chevron_right_rounded,
+                          size: _rowActionIconSize,
+                          color: colors.onSurfaceVariant,
                         ),
                       ],
                     ),
@@ -1132,7 +1125,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     );
   }
 
-  /// Build email section with Add Email button or text field
+  /// Build email section: the confirmed address, or one row to add it.
   Widget _buildEmailSection(
     BuildContext context,
     EditProfileViewModel vm,
@@ -1140,70 +1133,17 @@ class _EditProfileViewState extends State<EditProfileView> {
     TextTheme texts,
     AppLocalizations loc,
   ) {
-    // If user has no email originally, show Add Email button
+    // If user has no email originally, show the Add Email row
     if (_originalEmail.isEmpty) {
-      return Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
-          borderRadius: BorderRadius.circular(12),
-          color: colors.primary.withValues(alpha: 0.05),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () async {
-              await _showEmailAdditionDialog(vm);
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      Icons.email_outlined,
-                      color: colors.primary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          loc.translate('addEmail'),
-                          style: texts.titleSmall?.copyWith(
-                            color: colors.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          loc.translate('tapToAddEmailAccount'),
-                          style: texts.bodySmall?.copyWith(
-                            color: colors.onSurface.withValues(alpha: 0.6),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.arrow_forward_ios,
-                    color: colors.primary,
-                    size: 16,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      return _ProfileRow(
+        icon: Icons.email_outlined,
+        title: loc.translate('addEmail'),
+        subtitle: loc.translate('tapToAddEmailAccount'),
+        isAction: true,
+        trailing: const _RowChevron(),
+        onTap: () async {
+          await _showEmailAdditionDialog(vm);
+        },
       );
     }
 
@@ -1214,76 +1154,25 @@ class _EditProfileViewState extends State<EditProfileView> {
     final canChangeEmail =
         SupabaseConfig.useSupabaseAuth && emailChange?.isAvailable == true;
     final pending = emailChange?.isPending == true;
+    final changeEnabled = emailChange?.isBusy != true;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 8, 12),
-          decoration: _fieldCardDecoration(colors),
-          child: Row(
-            children: [
-              _FieldLeadingIcon(
-                icon: Icons.email_outlined,
-                colors: colors,
-              ),
-              const SizedBox(width: 12),
-              // The confirmed address stays the primary identity on this row
-              // for the whole pending window, so nothing here can imply the
-              // new address is already in force.
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      loc.translate('currentEmail'),
-                      style: texts.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    // A long address must shrink to one tidy line rather than
-                    // wrapping and pushing the row's action out of reach.
-                    ForceDirectionality(
-                      direction: TextDirection.ltr,
-                      child: Text(
-                        confirmedEmail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: texts.bodyMedium?.copyWith(
-                          color: colors.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (canChangeEmail && !pending)
-                TextButton(
-                  onPressed: emailChange?.isBusy == true
-                      ? null
-                      : _showEmailChangeSheet,
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.primary,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                  ),
-                  child: Text(loc.translate('change')),
-                )
-              else if (!canChangeEmail)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: Icon(
-                    Icons.lock_outline,
-                    color: colors.onSurfaceVariant,
-                    size: 16,
-                  ),
-                ),
-            ],
-          ),
+        // The confirmed address stays the primary identity on this row for the
+        // whole pending window, so nothing here can imply the new address is
+        // already in force. A long address shrinks to one line.
+        _ProfileRow(
+          icon: Icons.email_outlined,
+          title: loc.translate('currentEmail'),
+          value: confirmedEmail,
+          trailing: canChangeEmail && !pending
+              ? _RowChangeHint(
+                  label: loc.translate('change'), enabled: changeEnabled)
+              : (!canChangeEmail ? const _RowLock() : null),
+          onTap: canChangeEmail && !pending && changeEnabled
+              ? _showEmailChangeSheet
+              : null,
         ),
         if (pending) ...[
           const SizedBox(height: 8),
@@ -1356,7 +1245,7 @@ class _EditProfileViewState extends State<EditProfileView> {
               ),
               Icon(
                 Icons.chevron_right_rounded,
-                size: 18,
+                size: _rowActionIconSize,
                 color: colors.primary,
               ),
             ],
@@ -1366,7 +1255,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     );
   }
 
-  /// Build phone section with Add Phone button or text field
+  /// Build phone section: the confirmed number, or one row to add it.
   Widget _buildPhoneSection(
     BuildContext context,
     EditProfileViewModel vm,
@@ -1376,58 +1265,15 @@ class _EditProfileViewState extends State<EditProfileView> {
   ) {
     // No phone yet: one actionable row that opens the existing Add Phone flow.
     if (_originalPhone.isEmpty) {
-      return Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () async {
-            await _showPhoneAdditionDialog(vm);
-          },
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
-            decoration: _fieldCardDecoration(colors),
-            child: Row(
-              children: [
-                _FieldLeadingIcon(
-                  icon: Icons.phone_outlined,
-                  colors: colors,
-                  emphasized: true,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        loc.translate('addPhoneNumber'),
-                        style: texts.bodyMedium?.copyWith(
-                          color: colors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        loc.translate('tapToAddPhoneNumber'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: texts.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: colors.primary,
-                  size: 20,
-                ),
-              ],
-            ),
-          ),
-        ),
+      return _ProfileRow(
+        icon: Icons.phone_outlined,
+        title: loc.translate('addPhoneNumber'),
+        subtitle: loc.translate('tapToAddPhoneNumber'),
+        isAction: true,
+        trailing: const _RowChevron(),
+        onTap: () async {
+          await _showPhoneAdditionDialog(vm);
+        },
       );
     }
 
@@ -1437,137 +1283,35 @@ class _EditProfileViewState extends State<EditProfileView> {
     final authVM = context.read<AuthViewModel>();
     final canChange =
         authVM.signInPhoneE164 != null && authVM.phoneNumberChange != null;
-    final row = Container(
-      width: double.infinity,
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
-      decoration: _fieldCardDecoration(colors),
-      child: Row(
-        children: [
-          _FieldLeadingIcon(icon: Icons.phone_outlined, colors: colors),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  loc.translate('phoneNumber'),
-                  style: texts.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                ForceDirectionality(
-                  direction: TextDirection.ltr,
-                  child: Text(
-                    _originalPhone,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: texts.bodyMedium?.copyWith(
-                      color: colors.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (canChange) ...[
-            Text(
-              loc.translate('change'),
-              style: texts.labelLarge?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: colors.primary,
-            ),
-          ] else
-            Icon(
-              Icons.lock_outline,
-              color: colors.onSurfaceVariant,
-              size: 16,
-            ),
-        ],
-      ),
-    );
-    if (!canChange) return row;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _changeSignInPhone(authVM),
-        child: row,
-      ),
+    return _ProfileRow(
+      icon: Icons.phone_outlined,
+      title: loc.translate('phoneNumber'),
+      value: _originalPhone,
+      trailing: canChange
+          ? _RowChangeHint(label: loc.translate('change'))
+          : const _RowLock(),
+      onTap: canChange ? () => _changeSignInPhone(authVM) : null,
     );
   }
 
   /// The account's password row.
   ///
-  /// Deliberately the same actionable card as the "Add phone number" row, with
-  /// the same decoration, leading icon and chevron, so the new section reads as
-  /// part of the existing form rather than as something bolted on. The password
-  /// itself is never shown, and Save does not own it: changing it is its own
-  /// confirmed flow, exactly like email and phone.
+  /// The same actionable row as "Add phone number": one box, one icon, one
+  /// chevron. The password itself is never shown, and Save does not own it:
+  /// changing it is its own confirmed flow, exactly like email and phone.
   Widget _buildPasswordSection(
     BuildContext context,
     ColorScheme colors,
     TextTheme texts,
     AppLocalizations loc,
   ) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: _openChangePasswordSheet,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
-          decoration: _fieldCardDecoration(colors),
-          child: Row(
-            children: [
-              _FieldLeadingIcon(
-                icon: Icons.lock_outline,
-                colors: colors,
-                emphasized: true,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      loc.translate('changePassword'),
-                      style: texts.bodyMedium?.copyWith(
-                        color: colors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      loc.translate('changePasswordRowHint'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: texts.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: colors.primary,
-                size: 20,
-              ),
-            ],
-          ),
-        ),
-      ),
+    return _ProfileRow(
+      icon: Icons.lock_outline,
+      title: loc.translate('changePassword'),
+      subtitle: loc.translate('changePasswordRowHint'),
+      isAction: true,
+      trailing: const _RowChevron(),
+      onTap: _openChangePasswordSheet,
     );
   }
 
@@ -1592,14 +1336,6 @@ class _EditProfileViewState extends State<EditProfileView> {
       textColor: Colors.white,
     );
   }
-
-  /// One card treatment shared by the email and phone rows, so neither reads as
-  /// more important than the other.
-  BoxDecoration _fieldCardDecoration(ColorScheme colors) => BoxDecoration(
-        border: Border.all(color: colors.outline.withValues(alpha: 0.3)),
-        borderRadius: BorderRadius.circular(12),
-        color: colors.surface,
-      );
 
   @override
   void dispose() {
@@ -1704,52 +1440,196 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    // The Add forms' field label, so a heading means the same thing on every
+    // form (no upper-casing or letter spacing, which spoil Arabic joins).
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 4, bottom: 2),
-      child: Text(
-        text.toUpperCase(),
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-        ),
-      ),
+      padding: const EdgeInsetsDirectional.only(bottom: 7, start: 2),
+      child: Text(text, style: AppTextStyles.sectionLabel),
     );
   }
 }
 
-/// The small square icon that opens each account row.
+/// The size of a row's trailing icon (chevron, lock) on this screen.
+const double _rowActionIconSize = 20;
+
+/// One account row: Email, Phone and Password.
 ///
-/// Kept modest on purpose: the value beside it is the content, the icon is
-/// only a marker. [emphasized] tints it for a row that is an invitation to act
-/// rather than a statement of fact.
-class _FieldLeadingIcon extends StatelessWidget {
-  const _FieldLeadingIcon({
+/// It is the Add forms' field box ([AppInputStyle] border and radius,
+/// [AppControlSizes.fieldHeight] tall, a 24 dp leading icon in the field icon
+/// colour), so a row and the Name field above it are the same control. Every
+/// row has the same icon size and colour whether it shows a fact or invites an
+/// action; an action is told apart by its green title and its chevron.
+class _ProfileRow extends StatelessWidget {
+  const _ProfileRow({
     required this.icon,
-    required this.colors,
-    this.emphasized = false,
+    required this.title,
+    this.subtitle,
+    this.value,
+    this.isAction = false,
+    this.trailing,
+    this.onTap,
   });
 
   final IconData icon;
-  final ColorScheme colors;
-  final bool emphasized;
+
+  /// The row's label (or, for an action row, its green title).
+  final String title;
+
+  /// Explanation under an action row's title.
+  final String? subtitle;
+
+  /// A fact such as the address or the number; always read left to right.
+  final String? value;
+
+  /// An invitation to act: the title is drawn in the primary colour.
+  final bool isAction;
+
+  final Widget? trailing;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(7),
-      decoration: BoxDecoration(
-        color: emphasized
-            ? colors.primary.withValues(alpha: 0.10)
-            : colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final texts = theme.textTheme;
+    final radius = BorderRadius.circular(AppInputStyle.fieldRadius);
+
+    final titleStyle = isAction
+        ? texts.bodyMedium?.copyWith(
+            color: colors.primary,
+            fontWeight: FontWeight.w600,
+          )
+        : texts.bodySmall?.copyWith(color: colors.onSurfaceVariant);
+
+    final content = ConstrainedBox(
+      constraints:
+          const BoxConstraints(minHeight: AppControlSizes.fieldHeight),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 24,
+              color: AppInputStyle.icon(colors, focused: false),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
+                    ),
+                    if (value != null)
+                      ForceDirectionality(
+                        direction: TextDirection.ltr,
+                        child: Text(
+                          value!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: texts.bodyMedium?.copyWith(
+                            color: colors.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )
+                    else if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: texts.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 8),
+              trailing!,
+            ],
+          ],
+        ),
       ),
-      child: Icon(
-        icon,
-        color: emphasized ? colors.primary : colors.onSurfaceVariant,
-        size: 18,
+    );
+
+    return Material(
+      color: colors.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(
+          color: AppInputStyle.border(colors, focused: false),
+          width: AppInputStyle.borderWidth,
+        ),
       ),
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+    );
+  }
+}
+
+/// The chevron that says "this row opens something". It mirrors in Arabic.
+class _RowChevron extends StatelessWidget {
+  const _RowChevron();
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      Icons.chevron_right_rounded,
+      size: _rowActionIconSize,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+  }
+}
+
+/// The lock on a row that cannot be changed from this screen.
+class _RowLock extends StatelessWidget {
+  const _RowLock();
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      Icons.lock_outline,
+      size: _rowActionIconSize,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+  }
+}
+
+/// "Change" and a chevron, at the end of a row whose whole area is the button.
+class _RowChangeHint extends StatelessWidget {
+  const _RowChangeHint({required this.label, this.enabled = true});
+
+  final String label;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: enabled
+                ? colors.primary
+                : colors.onSurface.withValues(alpha: 0.38),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const _RowChevron(),
+      ],
     );
   }
 }

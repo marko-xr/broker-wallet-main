@@ -1,5 +1,8 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/common/input/form_submit_signal.dart';
 import 'package:broker_wallet/src/common/input/text_controller_selection.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/common/utils/uae_phone_input.dart';
 import 'package:broker_wallet/src/services/phone_input_service.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
@@ -12,6 +15,14 @@ import 'package:broker_wallet/src/common/localization/localization_delegate.dart
 /// while the surrounding screen keeps its own direction. The field shows only
 /// the 9-digit national number; [value] and [onChanged] keep the established
 /// local trunk form (`05XXXXXXXX`), so callers are unaffected.
+///
+/// **When an error shows (internal validation).** Never while the person is
+/// still typing the number for the first time: the error appears once the field
+/// has lost focus, or when Save was pressed ([FormSubmitSignal]). From then on
+/// it follows the text live, so it disappears the moment the number becomes
+/// valid. An empty field never shows an error (the phone is optional). With
+/// `validateInternally: false` the caller's [phoneError] is shown as given (the
+/// Login and Signup screens decide that themselves on their action).
 class PhoneInputWidget extends StatefulWidget {
   final String countryCode;
   final String value;
@@ -47,6 +58,13 @@ class _PhoneInputWidgetState extends State<PhoneInputWidget> {
   String? _internalError;
   final FocusNode _focusNode = FocusNode();
 
+  /// The field has lost focus at least once.
+  bool _touched = false;
+
+  /// Save / Update was pressed on this screen.
+  bool _submitAttempted = false;
+  ValueListenable<int>? _submitSignal;
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +75,21 @@ class _PhoneInputWidgetState extends State<PhoneInputWidget> {
     if (widget.validateInternally) {
       _validatePhone(widget.value);
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final signal = FormSubmitSignal.listenable(context);
+    if (!identical(signal, _submitSignal)) {
+      _submitSignal?.removeListener(_onSubmitAttempt);
+      _submitSignal = signal;
+      signal.addListener(_onSubmitAttempt);
+    }
+  }
+
+  void _onSubmitAttempt() {
+    if (mounted && !_submitAttempted) setState(() => _submitAttempted = true);
   }
 
   @override
@@ -74,13 +107,21 @@ class _PhoneInputWidgetState extends State<PhoneInputWidget> {
     }
   }
 
-  // Only repaints the outlined border; focus behaviour itself is untouched.
+  // Repaints the outlined border and marks the field as visited once focus
+  // leaves it; focus behaviour itself is untouched.
   void _onFocusChanged() {
-    if (widget.outlined && mounted) setState(() {});
+    if (!mounted) return;
+    final left = !_focusNode.hasFocus && !_touched;
+    if (left || widget.outlined) {
+      setState(() {
+        if (left) _touched = true;
+      });
+    }
   }
 
   @override
   void dispose() {
+    _submitSignal?.removeListener(_onSubmitAttempt);
     _focusNode.dispose();
     _controller.dispose();
     super.dispose();
@@ -111,13 +152,17 @@ class _PhoneInputWidgetState extends State<PhoneInputWidget> {
 
     final errorToShow =
         widget.validateInternally ? _internalError : widget.phoneError;
-    final hasError = widget.showError && errorToShow != null;
+    // Internal validation is "late": nothing before the field was left or
+    // Save was pressed. A caller-provided error is shown as the caller says.
+    final errorRevealed =
+        !widget.validateInternally || _touched || _submitAttempted;
+    final hasError = widget.showError && errorRevealed && errorToShow != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          height: 52,
+          height: AppControlSizes.fieldHeight,
           decoration: BoxDecoration(
             color: colors.surface,
             borderRadius: BorderRadius.circular(10),

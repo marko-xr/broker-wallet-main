@@ -1,5 +1,6 @@
 import 'package:broker_wallet/src/common/input/first_strong_direction.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -372,7 +373,7 @@ class _AppTextFieldState extends State<AppTextField> {
 
     if (compact) {
       return Container(
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: const BoxConstraints(minHeight: AppControlSizes.fieldHeight),
         child: field,
       );
     }
@@ -401,8 +402,8 @@ class _AppTextFieldState extends State<AppTextField> {
     }
 
     return Container(
-      height: outlined ? 52 : null,
-      constraints: outlined ? null : const BoxConstraints(minHeight: 52),
+      height: outlined ? AppControlSizes.fieldHeight : null,
+      constraints: outlined ? null : const BoxConstraints(minHeight: AppControlSizes.fieldHeight),
       padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
       decoration: box,
       foregroundDecoration: outline,

@@ -15,6 +15,7 @@ import 'package:broker_wallet/src/views/Widgets/plan_attachment_section.dart';
 import 'package:broker_wallet/src/views/Widgets/plan_attachment_selection.dart';
 import 'package:provider/provider.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/common/utils/images.dart';
@@ -660,11 +661,14 @@ class _NumbersRow extends StatelessWidget {
         final orMore = lastIsOrMore && idx + 1 == count;
         final sel = (idx + 1) == selected || (orMore && selected > count);
         return GestureDetector(
+          // The whole 48 dp slot answers, margin included.
+          behavior: HitTestBehavior.opaque,
           onTap: () => onSelect(idx + 1),
           child: Container(
             width: 48,
             height: 40,
-            margin: const EdgeInsets.only(right: 10),
+            margin: const EdgeInsetsDirectional.only(
+                end: 10, top: 4, bottom: 4),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: sel
@@ -673,7 +677,8 @@ class _NumbersRow extends StatelessWidget {
               border: Border.all(
                 color: sel
                     ? Theme.of(context).colorScheme.primary
-                    : const Color(0xFFD9D9D9),
+                    : AppInputStyle.border(Theme.of(context).colorScheme,
+                        focused: false),
                 width: 1.5,
               ),
               borderRadius: BorderRadius.circular(22),

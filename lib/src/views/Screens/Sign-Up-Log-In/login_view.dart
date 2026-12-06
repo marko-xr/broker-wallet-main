@@ -235,11 +235,19 @@ class _SignInViewState extends State<SignInView> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 12),
+                    // A real 48 dp button (it was a bare line of text), at the
+                    // end side of the field in both languages. The space above
+                    // and below is what the old text line had, so the form
+                    // keeps its length.
                     Align(
-                      alignment: Alignment.centerRight,
-                      child: GestureDetector(
-                        onTap: () => vm.forgotPassword(context),
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        onPressed: () => vm.forgotPassword(context),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          minimumSize: const Size(
+                              0, AppControlSizes.minTouchTarget),
+                        ),
                         child: Text(
                           localization.translate('forgotPassword'),
                           style: AppTextStyles.bodyText.copyWith(
@@ -249,7 +257,7 @@ class _SignInViewState extends State<SignInView> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
                       height: AppControlSizes.standardButtonHeight,

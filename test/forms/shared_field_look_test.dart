@@ -90,6 +90,8 @@ void main() {
             ),
           ),
         ));
+        // A theme change animates; read the colour once it has settled.
+        await tester.pumpAndSettle();
 
         final field = tester.widget<TextField>(find.byType(TextField));
         expect(

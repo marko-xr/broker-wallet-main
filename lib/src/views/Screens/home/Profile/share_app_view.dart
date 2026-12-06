@@ -412,8 +412,10 @@ class _ShareAppViewState extends State<ShareAppView>
           onPressed: _isSharing ? null : () => _shareFromButton(loc),
           style: AppButtonStyles.primaryElevated(colors).copyWith(
             foregroundColor: const WidgetStatePropertyAll(Colors.white),
-            disabledBackgroundColor: WidgetStatePropertyAll(
-              colors.outline.withValues(alpha: 0.3),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? colors.outline.withValues(alpha: 0.3)
+                  : colors.primary,
             ),
             elevation: WidgetStatePropertyAll(_isSharing ? 0 : 8),
             shadowColor: WidgetStatePropertyAll(

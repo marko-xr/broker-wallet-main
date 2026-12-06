@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
+import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
 
 /// Bottom-sheet email addition UI that avoids keyboard push issues.
 /// Use with showModalBottomSheet(isScrollControlled: true).
@@ -262,7 +264,8 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
       controller: _emailController,
       keyboardType: TextInputType.emailAddress,
       textDirection: TextDirection.ltr,
-      decoration: InputDecoration(
+      decoration: AppInputDecoration.material(
+        colors,
         hintText: loc.translate('enterEmail'),
         prefixIcon: Padding(
           padding: const EdgeInsets.all(12),
@@ -270,19 +273,12 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
             SvgIcon.email,
             width: 24,
             height: 24,
-            colorFilter: ColorFilter.mode(colors.primary, BlendMode.srcIn),
+            colorFilter: ColorFilter.mode(
+              AppInputStyle.icon(colors, focused: false),
+              BlendMode.srcIn,
+            ),
           ),
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.outline),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.primary, width: 2),
-        ),
-        filled: true,
-        fillColor: colors.surface,
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -303,7 +299,8 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
     return TextFormField(
       controller: _passwordController,
       obscureText: !_showPassword,
-      decoration: InputDecoration(
+      decoration: AppInputDecoration.material(
+        colors,
         hintText: loc.translate('enterPassword'),
         prefixIcon: Padding(
           padding: const EdgeInsets.all(12),
@@ -311,7 +308,10 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
             SvgIcon.lockPassword,
             width: 24,
             height: 24,
-            colorFilter: ColorFilter.mode(colors.primary, BlendMode.srcIn),
+            colorFilter: ColorFilter.mode(
+              AppInputStyle.icon(colors, focused: false),
+              BlendMode.srcIn,
+            ),
           ),
         ),
         suffixIcon: IconButton(
@@ -320,19 +320,12 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
             _showPassword ? SvgIcon.unHidePassword : SvgIcon.hidePassword,
             width: 24,
             height: 24,
-            colorFilter: ColorFilter.mode(colors.primary, BlendMode.srcIn),
+            colorFilter: ColorFilter.mode(
+              AppInputStyle.icon(colors, focused: false),
+              BlendMode.srcIn,
+            ),
           ),
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.outline),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.primary, width: 2),
-        ),
-        filled: true,
-        fillColor: colors.surface,
       ),
       validator: (value) {
         if (value == null || value.isEmpty)
@@ -350,7 +343,8 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
     return TextFormField(
       controller: _confirmPasswordController,
       obscureText: !_showConfirmPassword,
-      decoration: InputDecoration(
+      decoration: AppInputDecoration.material(
+        colors,
         hintText: loc.translate('confirmPassword'),
         prefixIcon: Padding(
           padding: const EdgeInsets.all(12),
@@ -358,7 +352,10 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
             SvgIcon.lockPassword,
             width: 24,
             height: 24,
-            colorFilter: ColorFilter.mode(colors.primary, BlendMode.srcIn),
+            colorFilter: ColorFilter.mode(
+              AppInputStyle.icon(colors, focused: false),
+              BlendMode.srcIn,
+            ),
           ),
         ),
         suffixIcon: IconButton(
@@ -370,19 +367,12 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
                 : SvgIcon.hidePassword,
             width: 24,
             height: 24,
-            colorFilter: ColorFilter.mode(colors.primary, BlendMode.srcIn),
+            colorFilter: ColorFilter.mode(
+              AppInputStyle.icon(colors, focused: false),
+              BlendMode.srcIn,
+            ),
           ),
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.outline),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.primary, width: 2),
-        ),
-        filled: true,
-        fillColor: colors.surface,
       ),
       validator: (value) {
         if (value == null || value.isEmpty)

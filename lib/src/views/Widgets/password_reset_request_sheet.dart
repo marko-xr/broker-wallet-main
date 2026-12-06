@@ -1,6 +1,8 @@
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
+import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/viewmodels/password_reset_request_viewmodel.dart';
+import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
 import 'package:broker_wallet/src/views/Widgets/password_form_field.dart';
 import 'package:flutter/material.dart';
 
@@ -116,13 +118,11 @@ class _PasswordResetRequestSheetState extends State<PasswordResetRequestSheet> {
           textInputAction: TextInputAction.done,
           autocorrect: false,
           autofillHints: const [AutofillHints.username, AutofillHints.email],
-          decoration: InputDecoration(
+          style: AppTextStyles.bodyText,
+          decoration: AppInputDecoration.material(
+            colors,
             hintText: loc.translate('enterEmail'),
             prefixIcon: const Icon(Icons.alternate_email),
-            isDense: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
           ),
           onSubmitted: vm.isSubmitting ? null : (_) => _submit(),
         ),

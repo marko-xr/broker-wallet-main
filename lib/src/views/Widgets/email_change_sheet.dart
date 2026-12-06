@@ -1,6 +1,8 @@
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
+import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/viewmodels/email_change_viewmodel.dart';
+import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
 import 'package:flutter/material.dart';
 
 /// Collects a replacement address for an already signed-in Supabase account.
@@ -100,13 +102,11 @@ class _EmailChangeSheetState extends State<EmailChangeSheet> {
                         textInputAction: TextInputAction.done,
                         autocorrect: false,
                         autofillHints: const [AutofillHints.email],
-                        decoration: InputDecoration(
+                        style: AppTextStyles.bodyText,
+                        decoration: AppInputDecoration.material(
+                          colors,
                           hintText: loc.translate('enterNewEmail'),
                           prefixIcon: const Icon(Icons.alternate_email),
-                          isDense: true,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
                         ),
                         onSubmitted: vm.isBusy ? null : (_) => _submit(),
                       ),

@@ -12,7 +12,8 @@ brand colour. The grey square in the Edit Profile screenshot was the phone's own
 | U0 tokens/theme | CODE | `AppControlSizes.fieldHeight = 52` (used by `AppTextField` and the phone field), `scrolledUnderElevation: 0` + transparent surface tint in both themes |
 | U2 Edit Profile | CODE | Name = `AppTextField`; Email/Phone/Password = one `_ProfileRow` (Add-form box, 24 dp neutral icon, 20 dp chevron/lock); Save = `AppButtonStyles`; section label = `sectionLabel`; padding 16; "Change photo" 48 dp; test `test/forms/edit_profile_one_look_test.dart` |
 | U5/U7 (part) | CODE | Login "Forgot password" is a 48 dp `TextButton` at the end side; count boxes (bedrooms etc.) keep their look but the whole 48 dp slot is tappable, directional margin, approved border colour; match details action margin directional |
-| U3, U4, U5 rest, U6, U8, U9 | NOT STARTED | see section 4 |
+| U3 fields | CODE (not yet run by the owner) | new `Widgets/app_input_decoration.dart` (`AppInputDecoration.material`: 52 dp, radius 10, border 1, approved border/hint/icon colours) used by `password_form_field`, `email_change_sheet`, `password_reset_request_sheet`, `email_addition_dialog` (green icons became the neutral field-icon colour, focus ring 2 dp became 1 dp); feedback comment = `AppTextField` (4-6 lines, outlined); dead `profile_text_field.dart` deleted; test `test/forms/shared_field_look_test.dart`. D5 done: flat-style hint and icon now use the approved input colours. Not done in U3: search/map/PDF-settings fields (own sizes) |
+| U4, U5 rest, U6, U8, U9 | NOT STARTED | see section 4 |
 
 Everything below is the plan as approved in principle; ids refer to it.
 

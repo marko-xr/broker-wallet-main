@@ -8,6 +8,7 @@ import 'package:broker_wallet/src/viewmodels/feedback_viewmodel.dart';
 import 'package:broker_wallet/src/views/Widgets/feedback_success_bottom_sheet.dart';
 import '../../../Widgets/rating_bar.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
+import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
 
 class FeedbackView extends StatelessWidget {
   const FeedbackView({super.key});
@@ -101,25 +102,14 @@ class FeedbackView extends StatelessWidget {
                   Text(loc.translate('comment'), style: texts.titleMedium),
                   const SizedBox(height: 8),
 
-                  // Comment input
-                  Container(
-                    height: 120,
-                    child: TextField(
-                      controller: vm.commentController,
-                      maxLines: null,
-                      expands: true,
-                      textAlignVertical: TextAlignVertical.top,
-                      decoration: InputDecoration(
-                        hintText: loc.translate('writeFeedbackHint'),
-                        filled: true,
-                        fillColor: colors.surface,
-                        contentPadding: const EdgeInsets.all(16),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
+                  // Comment input: the app's one multi-line field.
+                  AppTextField(
+                    controller: vm.commentController,
+                    hint: loc.translate('writeFeedbackHint'),
+                    minLines: 4,
+                    maxLines: 6,
+                    keyboardType: TextInputType.multiline,
+                    textCapitalization: TextCapitalization.sentences,
                   ),
 
                   const SizedBox(height: 140), // Reduced from 120

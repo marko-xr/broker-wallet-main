@@ -20,10 +20,6 @@ enum AppTextDirection {
   ltr,
 }
 
-/// The grey the Quotation form has always drawn its field icons in
-/// ([AppFieldStyle.flat]), kept as it was.
-const Color _flatIconColor = Color(0xFF8B959A);
-
 /// The box an [AppTextField] is drawn in. Each style reproduces, unchanged, a
 /// field the app already had; the behaviour is the same in all of them.
 enum AppFieldStyle {
@@ -265,7 +261,11 @@ class _AppTextFieldState extends State<AppTextField> {
     final TextStyle hintStyle = switch (style) {
       AppFieldStyle.outlined =>
         AppTextStyles.hintText.copyWith(color: AppInputStyle.hint(colors)),
-      AppFieldStyle.flat => AppTextStyles.hintText,
+      // The flat box has no outline to show focus, but its hint and icon use
+      // the same approved colours as every other field (the old grey hint was
+      // 1.7:1 on the field).
+      AppFieldStyle.flat =>
+        AppTextStyles.hintText.copyWith(color: AppInputStyle.hint(colors)),
       AppFieldStyle.compact => AppTextStyles.hintText.copyWith(fontSize: 14),
       AppFieldStyle.auth => AppTextStyles.hintText.copyWith(
           color: AppInputStyle.hint(colors),
@@ -351,13 +351,11 @@ class _AppTextFieldState extends State<AppTextField> {
       onTap: widget.onTap,
     );
 
-    final iconColor = style == AppFieldStyle.flat
-        ? _flatIconColor
-        : AppInputStyle.icon(
-            colors,
-            focused: focused,
-            hasError: widget.hasError,
-          );
+    final iconColor = AppInputStyle.icon(
+      colors,
+      focused: focused && style != AppFieldStyle.flat,
+      hasError: widget.hasError,
+    );
     final Widget? leading = widget.leadingBuilder != null
         ? widget.leadingBuilder!(iconColor)
         : widget.iconAsset != null

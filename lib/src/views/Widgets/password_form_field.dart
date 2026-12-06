@@ -1,6 +1,9 @@
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/password_policy.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
+import 'package:broker_wallet/src/constants/constants.dart';
+import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
 import 'package:flutter/material.dart';
 
 /// One password input, used by Change Password, Reset Password and nothing
@@ -76,13 +79,11 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
             autofillHints: widget.enabled ? widget.autofillHints : null,
             onChanged: widget.onChanged,
             onSubmitted: widget.onSubmitted,
-            decoration: InputDecoration(
+            style: AppTextStyles.bodyText,
+            decoration: AppInputDecoration.material(
+              colors,
               hintText: widget.hint,
               prefixIcon: const Icon(Icons.lock_outline),
-              isDense: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
               suffixIcon: Semantics(
                 button: true,
                 label: loc.translate(
@@ -94,7 +95,7 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
                     _obscured
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
-                    color: colors.onSurfaceVariant,
+                    color: AppInputStyle.icon(colors, focused: false),
                     size: 20,
                   ),
                 ),

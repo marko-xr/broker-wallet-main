@@ -1,9 +1,11 @@
 # Task 02D: account security and Delete Account for every sign-in method
 
 Branch `feature/auth-account-security`, cut from the development baseline `9307f7b` (2026-12-02). Status
-(2026-12-04): **staging acceptance COMPLETE**: Delete Account passed on real devices through the staging Worker for
-every sign-in method (section 8d, summary table at its end). **Production is NOT deployed**: H5 and the rest of section
-8e each need the owner's approval. Hosted so far: H1 validation, H2 migration, H3b and H4 on the staging Worker only.
+(2026-12-06): **staging acceptance COMPLETE**: Delete Account passed on real devices through the staging Worker for
+every sign-in method (section 8d, summary table at its end). **H5 COMPLETE**: the production Worker serves the 02D code
+(version #14 `f8b7ecb3` at 100 %, deployment `4bfe6008`, rollback `b6389479`), and H5e PASS on 2026-12-06 (section 8f
+item 5). **Production acceptance (8e item 2) is PENDING** and needs the owner's separate approval, like the rest of
+section 8e. Hosted so far: H1 validation, H2 migration, H3b and H4 on the staging Worker, H5a to H5e on production.
 
 ## 1. Baseline check (2026-12-02)
 
@@ -894,15 +896,20 @@ rollback target with the last H5a version. The rest still applies.
 
 1. **H5, production Worker:** the production Apple secrets, then the export, gate, dry run, deployment and
    non-destructive smoke of section 8c. Until then the production Worker `64a9589b` answers 404 for the challenge route
-   and the app shows "unavailable"; nothing is deleted.
+   and the app shows "unavailable"; nothing is deleted. **DONE 2026-12-06:** H5a to H5e, results in section 8f; H5e
+   PASS.
 2. **Production acceptance:** after H5, with a build that does not carry the staging defines (so it uses the production
    Worker and `broker-wallet-media`): designated disposable accounts deleted through the app, with the same read-back,
-   R2 and finalizer checks. Which sign-in methods to repeat is the owner's decision.
+   R2 and finalizer checks. Which sign-in methods to repeat is the owner's decision. **PENDING (2026-12-06):** needs
+   the owner's separate approval and a production-configured build of the 02D branch. The `7e29963` APK now on the
+   Samsung calls production but does not carry the 02D Delete Account app code.
 3. **Staging clean-up and key rotation:** the staging APK holds the gate key in its kernel. Replace it on the Samsung
    with a normal build (in place: `adb install -r --user 0`, data kept; the Dual App copy, user 95, shares the code) or
    uninstall it (that wipes the app's data); `flutter clean` (removes `build/` and `.dart_tool/`, both hold the key);
    delete the Mac's `~/bw-02d-acceptance` clone and any define file left there; delete scratch copies of staging APKs;
-   then rotate `STAGING_TEST_KEY` on `r2-profile-upload-staging` (staging secret update).
+   then rotate `STAGING_TEST_KEY` on `r2-profile-upload-staging` (staging secret update). Progress 2026-12-06: on the
+   Samsung the staging APK was replaced in place by the production-configured `7e29963` APK (users 0 and 95, data
+   kept; section 8f item 5). The rest of this item is open.
 4. **Legacy clean-up:** the probably orphaned production R2 prefix `profiles/79790252-18cf-47b5-a098-d7ec83ef0b91/` in
    `broker-wallet-media` (the Dashboard-deleted `…ef0b91`, section 8d), deleted only after the checks used for T1's
    staging leftovers; the test accounts kept on the shared project (`50ec7697-…a46b8f4c52a1` and any other marked
@@ -1227,16 +1234,109 @@ never an older version.
        false, the custom domain and the cron are identical. `init --from-dash` now downloads the new module
        (`worker.js` `31bce849…`: it returns the newest version's content); the probes show that traffic still reaches
        the old code.
-     - Not observed in this step: which version runs the cron under the 100/0 split (no `wrangler tail`).
+     - Cron under the 100/0 split: not observed during H5c itself. The H5c closeout (same day, docs commit `e70ed8b`)
+       observed it: a `wrangler tail` of `r2-profile-upload` from 01:20:13Z to 01:25:41Z (one `POST …/tails`, one
+       `DELETE …/tails/<id>`; only scheduled events kept, request events counted, none arrived) saw the scheduled runs
+       of 01:20:44Z and 01:25:44Z (`*/5 * * * *`) on `scriptVersion` `b6389479`, outcome `ok`, 0 exceptions, 0 logs.
+       Supabase edge logs show the production finalizer's three `GET /rest/v1/account_deletion_jobs` (bucket
+       `broker-wallet-media`, status 200) every 5 minutes from 00:00 to 01:20Z, before and after H5c; old and new code
+       send identical queries, so those logs do not show the version.
      - Not touched: the live code, secrets, vars of the live version, routes, custom domain, cron, Version URL setting,
        R2, Supabase, accounts, Git.
      - Rollback before H5d, if needed: `versions deploy b6389479-c397-4ead-bb44-8721be7eeefd@100%` (one write); #14
        then stays uploaded with no traffic and no public address.
 4. **H5d, deploy:** `versions deploy <H5c version>@100% --name r2-profile-upload --message "…" --yes` through the guard
    (exactly one `POST …/deployments`).
+   - **H5d result (2026-12-06, owner-approved "Approve H5d"): DONE. Production serves the 02D code
+     (`f8b7ecb3`, sources `daee86d`) to all traffic.**
+     - Before (10:5xZ, 12 GET): deployment `f300090b` with `b6389479` at 100 % and `f8b7ecb3` at 0 %, 10 versions
+       listed (latest #14), five secrets, `preview_urls` false, custom domain and cron as before.
+     - Guard (`h5d/guard_h5d.mjs`): a GET-only precondition requires exactly that deployment and split; the deploy
+       dry-run (`--dry-run`, 5 GET) PASS.
+     - Run (10:52:18Z): `versions deploy f8b7ecb3-9eec-4005-9abf-1d76d8dd10fb@100% --env= --message "Task 02D H5d:
+       daee86d (f8b7ecb3) at 100%" --yes` from the artifact folder. GUARD PASS: one non-GET, **`POST …/deployments`**;
+       "No non-versioned settings to sync". New deployment **`4bfe6008-0b76-4fbc-af3e-79990e573df9`**: `f8b7ecb3`
+       100 %; `b6389479` left the deployment.
+     - After (12 GET), compared with before: only the deployment, the active version (#14), its etag (`f48a251c…`) and
+       bindings (15 → 18; the three 02D vars now present and equal to the file) changed. Last deployed from `wrangler`,
+       the five secret names, the bucket, handlers, runtime, `workers_dev` false, `preview_urls` false, the custom
+       domain and the cron are identical.
+     - Credential-free probes on `media-api.brokerwallet.ae` without any header (10:52:27Z): every row equals the
+       "Expected after H5" column (`/account/delete/challenge` and `/account/contact-phone/start` 401
+       `session_expired`, 10 of 10 challenge requests 401; `/account/delete` 401 `session_expired`; the profile image,
+       Toolkit and authorize routes 401; OPTIONS 204; unknown route 404). Version URLs of `f8b7ecb3` and `b6389479`:
+       404 `error code: 1042`.
+     - Rollback path checked: `guard_h5d.mjs dry-rollback` (`versions deploy b6389479-…@100% --dry-run`, 5 GET, 0
+       writes) PASS; `b6389479` (#13, etag `fe4284fd…`, 15 bindings) stays available. A real rollback needs the owner's
+       approval of that step.
+     - Not done here (H5e and later, each with its own approval): `wrangler tail` across a cron run on the new version,
+       the owner's app check, production acceptance.
+     - Not touched: secrets, routes, custom domain, cron, Version URL setting, R2, Supabase, accounts, Git.
 5. **H5e, smoke (non-destructive):** the baseline table above on `media-api.brokerwallet.ae`; `deployments status` and
    `versions view`; `wrangler tail` (read-only) across one cron run (0 jobs to finalize); the owner opens the app once
    (profile image, listings and Toolkit documents load).
+   - **H5e result (2026-12-06): PASS.** The agent part (owner-approved "Approve H5e") passed, and the owner's device
+     check passed on the production-configured APK (last bullet). The first device check failed because the Samsung ran
+     the staging-configured APK; no H5d Worker regression was established.
+     - Read-back (11:00Z, 12 GET): deployment `4bfe6008` with `f8b7ecb3` (#14) at 100 %, etag `f48a251c…`, 18
+       bindings, five secret names, 12 vars equal to the file, `workers_dev` false, `preview_urls` false, the custom
+       domain and the cron `*/5 * * * *`; nothing changed since the H5d read-back.
+     - Baseline table (11:00:09Z, credential-free): every row equals the "Expected after H5" column.
+     - Supabase (SELECT only): `account_deletion_jobs` 0 rows, `account_reauth_challenges` 0 rows, migration history 23
+       rows ending `20261202120000`.
+     - `wrangler tail` of `r2-profile-upload` from 10:59:30Z to 11:15:40Z (one `POST …/tails`, one `DELETE
+       …/tails/<id>`; scheduled events kept, request events reduced to version, method, masked path and status):
+       the cron runs of 11:00:44Z, 11:05:44Z, 11:10:44Z and 11:15:44Z all ran on `f8b7ecb3`, outcome `ok`, 0
+       exceptions, 0 logs. Request events, all on `f8b7ecb3`, outcome `ok`, 0 exceptions: the eight baseline probes
+       above and one anonymous `GET /` (404). No app request reached the Worker in that window.
+     - Owner app check (2026-12-06 11:31Z to 11:36Z, Android): on the owner account `…c2d6e7` the profile image, Offer
+       and Owner media and the Toolkit list did not load, and a quotation PDF did not open (the list showed 7). On
+       `…e2e5ff` media loaded. **Read-only investigation: the app on that phone did not call the production Worker.**
+       Supabase edge logs show the Worker side of every request (empty user agent: `/auth/v1/user`,
+       `is_current_app_session`, then the reads), all 200, for `…c2d6e7` and then `…e2e5ff`. SELECT only: every
+       ready media row (60) and Toolkit document (16) of `…c2d6e7`, its profile image and all 7 quotation PDFs are
+       in `broker-wallet-media` (its 38 staging rows are 37 `deleted` and one old `pending_upload`). Every ready row
+       of `…e2e5ff` is in `broker-wallet-media-staging`. The read routes (profile image URL, Offer and Owner media,
+       quotation media, Toolkit list) refuse or skip rows whose bucket is not `R2_BUCKET_NAME`. Production's
+       `R2_BUCKET_NAME` is `broker-wallet-media` (read-back), so production would have shown `…c2d6e7` and hidden
+       `…e2e5ff`, the opposite of what was seen. Only the staging Worker (`broker-wallet-media-staging`) gives the
+       observed result. The push device the app registered at 11:35Z is Android/FCM. The Samsung's staging debug APK
+       (staging Worker URL and gate key, 8e item 3) was the likely build; the APK check below confirmed it.
+     - H5d regression: NO. Between `75b3894` and `daee86d` the read paths are unchanged. `worker.js` adds the new
+       routes and the subscription checks on writes, which stay inert because `SUBSCRIPTION_ENFORCEMENT` is not set
+       in production. `toolkit_documents.js` changes only confirm. Rollback not justified: it would not change
+       what this phone calls, and the old code refuses Google, Apple and phone deletions again.
+     - Remedy: repeat the same app check on a build that calls `media-api.brokerwallet.ae` (production Worker URL, no
+       staging key), installed in place (never an uninstall). Done below.
+     - APK check (2026-12-06, read-only adb over wireless `adb-R5CY10YYLSM-…`): users 0 (owner) and 95 (DUAL_APP) both
+       have `com.nmodigital.brokerwallet` and share one `base.apk` (150 Secure Folder: not installed). That APK is
+       `24c20b30…a61c04`, the staging build: debuggable, versionCode 1, debug certificate `6dcf85…9f61`, compiled
+       Worker URL = the staging `workers.dev` address, staging gate key PRESENT (64 characters, value not read), 545
+       embedded libraries identical to `a1299ef`. lastUpdate 2026-12-04 03:51:51 +04, firstInstall 2026-12-02 22:17:22
+       +04; user 0 ce/de inodes 3118273/2448760, user 95 ce 2448527, the same values as at the 12-04 install.
+     - Production-configured APK already on disk: `BrokerWallet-Artifacts\02C-whatsapp\broker-wallet-7e29963-phone-whatsapp-debug.apk`
+       (`b1817b0f…`, SHA256SUMS OK). Same package, versionCode 1 and debug certificate as the installed APK; compiled
+       Worker URL `https://media-api.brokerwallet.ae`; it has no staging-key field and its Toolkit key is absent; 544
+       embedded libraries identical to `7e29963` (an ancestor of `a1299ef`). From `7e29963` to `a1299ef` no
+       storage, cache, offline, database or `pubspec` file changed (40 auth, deletion and UI files only). So an
+       in-place `adb install -r --user 0` keeps the data and is enough for the H5e read check. It does NOT carry the
+       02D Delete Account app code, so production acceptance (8e item 2) needs a new production-configured build of
+       the 02D branch. These are debug builds, not store releases.
+     - INSTALLED 2026-12-06 12:06:33Z (owner: "Approve the install"). The first attempt (a streamed `adb install -r
+       --user 0` at 12:03:46Z) failed with no change on the phone: the wireless link dropped and the file arrived
+       truncated ("EOCD not found … is not zip", session result -100). Retry by a verified route: push the APK to
+       `/data/local/tmp`, check its SHA-256 on the phone (`b1817b0f…` = local), `pm install -r --user 0` → Success,
+       copy deleted. Read-back: base.apk `b1817b0f…`, the same signature, user 0 inodes 3118273/2448760, user 95
+       2448527/3167636 and firstInstall 2026-12-02 22:17:22 +04 all UNCHANGED (in place, data kept); lastUpdate
+       16:06:33 +04. The Dual App copy (user 95) shares the code, so it now also calls production. The app was not
+       launched by the agent. The media of `…e2e5ff` are staging-only and do not show through production; that is
+       expected.
+     - **Owner device check on the production-configured APK (2026-12-06, after 12:06:33Z, Samsung, owner-verified):
+       PASS 4/4.** Profile image PASS; Offer and Owner media PASS; existing Toolkit documents PASS; quotation PDF
+       opening PASS. All four had failed on the staging-configured APK, so that APK was the cause. These loads also show
+       that the production Worker serves `…c2d6e7`'s rows from `broker-wallet-media` (the R2 objects were not listed
+       separately). Production evidence comes from the H5d and H5e read-backs above (deployment `4bfe6008`, `f8b7ecb3`
+       at 100 %, rollback `b6389479`); hosted checks were not repeated for this closeout.
 6. **Rollback:** `versions deploy <last H5a version>@100% --name r2-profile-upload` (old code with the Apple secrets;
    `b6389479-c397-4ead-bb44-8721be7eeefd`, H5a result above), or `64a9589b-718b-4419-8594-cb6fef01c021`. Deletions and Apple revocations already done cannot be undone; the
    migration stays (inert for the old code); the old code refuses Google, Apple and phone deletions again.

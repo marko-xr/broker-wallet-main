@@ -1,4 +1,6 @@
 // lib/src/Views/Profile/share_app_view.dart
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:broker_wallet/src/services/share/share_live.dart';
@@ -400,23 +402,23 @@ class _ShareAppViewState extends State<ShareAppView>
 
   Widget _buildSystemShareButton(AppLocalizations loc) {
     final colors = Theme.of(context).colorScheme;
-    final texts = Theme.of(context).textTheme;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: SizedBox(
         width: double.infinity,
-        height: 50,
+        height: AppControlSizes.standardButtonHeight,
         child: ElevatedButton.icon(
           onPressed: _isSharing ? null : () => _shareFromButton(loc),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF009982),
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: colors.outline.withValues(alpha: 0.3),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-            elevation: _isSharing ? 0 : 8,
-            shadowColor: const Color(0xFF009982).withValues(alpha: 0.3),
+          style: AppButtonStyles.primaryElevated(colors).copyWith(
+            foregroundColor: const WidgetStatePropertyAll(Colors.white),
+            disabledBackgroundColor: WidgetStatePropertyAll(
+              colors.outline.withValues(alpha: 0.3),
+            ),
+            elevation: WidgetStatePropertyAll(_isSharing ? 0 : 8),
+            shadowColor: WidgetStatePropertyAll(
+              colors.primary.withValues(alpha: 0.3),
+            ),
           ),
           icon: _isSharing
               ? const SizedBox(
@@ -426,8 +428,7 @@ class _ShareAppViewState extends State<ShareAppView>
               : const Icon(Icons.share_rounded, size: 20),
           label: Text(
             _isSharing ? loc.translate('sharing') : loc.translate('share'),
-            style: texts.labelLarge?.copyWith(
-                color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
+            style: AppButtonStyles.filledLabel,
           ),
         ),
       ),

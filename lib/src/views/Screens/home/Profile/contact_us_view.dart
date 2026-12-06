@@ -1,3 +1,5 @@
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:flutter/material.dart';
@@ -148,16 +150,15 @@ class ContactUsView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
+              SizedBox(
+                height: AppControlSizes.standardButtonHeight,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
+                  style: AppButtonStyles.primaryFilled(colors),
                   onPressed: () => _emailSupport(context),
-                  child: Text(loc.translate('emailSupport')),
+                  child: Text(
+                    loc.translate('emailSupport'),
+                    style: AppButtonStyles.filledLabel,
+                  ),
                 ),
               ),
               const SizedBox(height: 20),

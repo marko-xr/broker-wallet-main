@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
@@ -229,20 +230,13 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
                         height: AppControlSizes.standardButtonHeight,
                         child: FilledButton(
                           onPressed: _isLoading ? null : _handleSubmit,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colors.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                          ),
+                          style: AppButtonStyles.primaryFilled(colors),
                           child: _isLoading
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white),
-                                )
-                              : Text(loc.translate('verifyYourEmail')),
+                              ? const AppButtonSpinner()
+                              : Text(
+                                  loc.translate('verifyYourEmail'),
+                                  style: AppButtonStyles.filledLabel,
+                                ),
                         ),
                       ),
                     ),

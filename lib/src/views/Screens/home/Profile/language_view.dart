@@ -1,3 +1,5 @@
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -59,12 +61,9 @@ class LanguageView extends StatelessWidget {
                       kHorizontalPadding, 20, kHorizontalPadding, 30),
                   child: SizedBox(
                     width: double.infinity,
+                    height: AppControlSizes.standardButtonHeight,
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colors.primary,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(0, 50),
-                      ),
+                      style: AppButtonStyles.primaryElevated(colors),
                       onPressed: () {
                         vm.save();
                         if (context.canPop()) {
@@ -74,7 +73,10 @@ class LanguageView extends StatelessWidget {
                               '/profile'); // or whatever your profile route is
                         }
                       },
-                      child: Text(loc.translate('save')),
+                      child: Text(
+                        loc.translate('save'),
+                        style: AppButtonStyles.filledLabel,
+                      ),
                     ),
                   ),
                 ),

@@ -1,4 +1,6 @@
 // lib/src/views/feedback/feedback_view.dart
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/services/offline_media_service.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
@@ -143,14 +145,13 @@ class FeedbackView extends StatelessWidget {
 
                   // Submit button
                   SizedBox(
-                    height: 50,
+                    height: AppControlSizes.standardButtonHeight,
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: vm.canSubmit
-                            ? colors.primary
-                            : colors.primary.withValues(alpha: 0.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
+                      style: AppButtonStyles.primaryElevated(colors).copyWith(
+                        backgroundColor: WidgetStatePropertyAll(
+                          vm.canSubmit
+                              ? colors.primary
+                              : colors.primary.withValues(alpha: 0.5),
                         ),
                       ),
                       onPressed: vm.isSubmitting
@@ -164,21 +165,10 @@ class FeedbackView extends StatelessWidget {
                               }
                             },
                       child: vm.isSubmitting
-                          ? SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  colors.onPrimary,
-                                ),
-                              ),
-                            )
+                          ? const AppButtonSpinner()
                           : Text(
                               loc.translate('submit'),
-                              style: texts.labelLarge?.copyWith(
-                                color: colors.onPrimary,
-                              ),
+                              style: AppButtonStyles.filledLabel,
                             ),
                     ),
                   ),

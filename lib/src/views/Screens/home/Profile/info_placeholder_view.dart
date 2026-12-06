@@ -4,6 +4,8 @@
 // Profile/Settings rows that exist in the information architecture but
 // whose real implementation is deferred to a later checkpoint. This screen
 // never invents policy or legal content; Contact Us has its own real route.
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -57,17 +59,14 @@ class InfoPlaceholderView extends StatelessWidget {
                 const SizedBox(height: 32),
                 SizedBox(
                   width: double.infinity,
-                  height: 48,
+                  height: AppControlSizes.standardButtonHeight,
                   child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.primary,
-                      side: BorderSide(color: colors.primary),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
+                    style: AppButtonStyles.primaryOutlined(colors),
                     onPressed: () => Navigator.of(context).maybePop(),
-                    child: Text(loc.translate('ok')),
+                    child: Text(
+                      loc.translate('ok'),
+                      style: AppButtonStyles.outlinedLabel(colors),
+                    ),
                   ),
                 ),
               ],

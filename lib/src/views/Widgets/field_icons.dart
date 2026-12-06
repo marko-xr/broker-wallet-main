@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 
 /// The one icon for each kind of record field, used by the list cards, the
@@ -8,8 +9,13 @@ import 'package:flutter/material.dart';
 /// neutral colour ([colorIn]). Colour is kept for what means something: a
 /// section heading, a card's avatar, something to tap, a badge.
 abstract final class FieldIcons {
-  /// The colour of every field icon: quieter than the text beside it.
-  static Color colorIn(ColorScheme colors) => colors.onSurfaceVariant;
+  /// The colour of every field icon: quieter than the text beside it. The
+  /// approved neutral icon colour, the same on every screen. (The theme's own
+  /// `onSurfaceVariant` falls back to plain black, so it cannot be used here.)
+  static Color colorIn(ColorScheme colors) =>
+      colors.brightness == Brightness.dark
+          ? AppColors.inputIconDark
+          : AppColors.inputIcon;
 
   // People and contact.
   static const IconData name = Icons.person_outline;

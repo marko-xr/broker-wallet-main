@@ -12,6 +12,16 @@ class AppColors {
   static const Color tilePrimary = Color.fromARGB(255, 230, 237, 235);
   static const Color tileSecondary = Color.fromARGB(255, 206, 212, 212);
 
+  // Brand accents for the theme's secondary and tertiary roles. Without them
+  // Flutter falls back to its own Material baseline (a bright #03DAC6 teal
+  // with white text at 1.8:1), which is not a Broker Wallet colour.
+  //
+  // primaryDeep: the brand green blended 40 % toward textPrimary. 6.6:1 on
+  // surface, so it is safe for small text, borders and the tints built from
+  // it. primaryLight is its dark-theme counterpart, 6.8:1 on darkSurface.
+  static const Color primaryDeep = Color(0xFF096355);
+  static const Color primaryLight = Color(0xFF67BFB1);
+
   /// Unread-count badge (the bell): the standard alert red, the same in light
   /// and dark mode; white digits on it meet WCAG AA (about 5:1).
   static const Color notificationBadge = Color(0xFFD32F2F);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:broker_wallet/src/common/data/room_count.dart';
 import 'package:broker_wallet/src/common/utils/map_coordinates.dart';
+import 'package:broker_wallet/src/common/utils/property_display_title.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/offer_details_load_coordinator.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_gallery_widget.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_loading_placeholder.dart';
@@ -361,8 +362,9 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
     if (_loadCoordinator.detailsUnavailable) {
       final loc = AppLocalizations.of(context);
       return Scaffold(
-        backgroundColor: colors.surface,
-        appBar: AppBar(backgroundColor: colors.surface),
+        backgroundColor: OfferDetailsStyle.pageBackground(colors),
+        appBar: AppBar(
+            backgroundColor: OfferDetailsStyle.pageBackground(colors)),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -395,7 +397,7 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
     }
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: OfferDetailsStyle.pageBackground(colors),
       body: AnimatedBuilder(
         animation: _mainAnimationController,
         builder: (context, child) {
@@ -430,8 +432,8 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
     return SliverAppBar(
       pinned: true,
       toolbarHeight: OfferDetailsStyle.toolbarHeight(context, scale),
-      backgroundColor: colors.surface,
-      surfaceTintColor: colors.surface,
+      backgroundColor: OfferDetailsStyle.pageBackground(colors),
+      surfaceTintColor: OfferDetailsStyle.pageBackground(colors),
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
@@ -1551,23 +1553,34 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
 
   String _getPropertyDisplayText() {
     final specific = _currentOffer.specificPropertyType.trim();
-    final category = _currentOffer.propertyType?.trim();
-    return [
-      if (specific.isNotEmpty) _getLocalizedSpecificType(specific),
-      if (category != null && category.isNotEmpty)
-        _getLocalizedPropertyType(category),
-    ].join(' ');
+    final category = _currentOffer.propertyType?.trim() ?? '';
+    return PropertyDisplayTitle.compose(
+      unit: specific.isEmpty ? '' : _getLocalizedSpecificType(specific),
+      category: category.isEmpty
+          ? ''
+          : _getLocalizedPropertyType(
+              category,
+              feminine: specific.isNotEmpty &&
+                  PropertyDisplayTitle.isFeminineUnit(
+                      _propertySubTypeKey(specific)),
+            ),
+      arabic: AppLocalizations.of(context).locale.languageCode == 'ar',
+    );
   }
 
-  String _getLocalizedPropertyType(String propertyType) {
+  /// The category as an adjective of the unit; [feminine] picks the Arabic
+  /// form that agrees with a feminine unit name (English is the same).
+  String _getLocalizedPropertyType(String propertyType,
+      {bool feminine = false}) {
     final loc = AppLocalizations.of(context);
+    final suffix = feminine ? 'Feminine' : '';
     switch (propertyType.toLowerCase()) {
       case 'residential':
-        return loc.translate('residential');
+        return loc.translate('residential$suffix');
       case 'commercial':
-        return loc.translate('commercial');
+        return loc.translate('commercial$suffix');
       case 'furnished':
-        return loc.translate('furnished');
+        return loc.translate('furnished$suffix');
       default:
         return propertyType;
     }

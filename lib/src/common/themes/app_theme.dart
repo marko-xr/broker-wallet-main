@@ -6,6 +6,11 @@ class AppTheme {
   static final ThemeData lightTheme = ThemeData(
     colorScheme: const ColorScheme.light(
       primary: AppColors.primary,
+      // Sale and other non-rent accents: white text on it is 4.8:1.
+      secondary: AppColors.textSecondary,
+      onSecondary: AppColors.white,
+      tertiary: AppColors.primaryDeep,
+      onTertiary: AppColors.white,
       surface: AppColors.surface,
       onPrimary: Colors.white,
       onSurface: AppColors.textPrimary,
@@ -26,6 +31,10 @@ class AppTheme {
   static final ThemeData darkTheme = ThemeData(
     colorScheme: const ColorScheme.dark(
       primary: AppColors.primary,
+      secondary: AppColors.textSecondary,
+      onSecondary: AppColors.white,
+      tertiary: AppColors.primaryLight,
+      onTertiary: AppColors.textPrimary,
       surface: AppColors.darkSurface,
       onPrimary: Colors.white,
       onSurface: AppColors.textPrimaryDark,

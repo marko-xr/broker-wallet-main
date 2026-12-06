@@ -49,8 +49,36 @@ abstract final class OfferDetailsStyle {
     return colors.onSurface;
   }
 
+  static bool _isDark(ColorScheme colors) =>
+      colors.brightness == Brightness.dark;
+
+  /// The page behind the Details cards. Darker than the cards (white on
+  /// #EBEFEF is 1.16:1, the dark pair 1.21:1) so each card stands apart from
+  /// the page by its own surface and not only by a hairline and a shadow.
+  static Color pageBackground(ColorScheme colors) =>
+      _isDark(colors) ? AppColors.darkBackground : AppColors.card;
+
+  /// The Details cards and header controls.
+  static Color cardSurface(ColorScheme colors) =>
+      _isDark(colors) ? AppColors.darkSurface : AppColors.white;
+
+  /// Labels, missing values and other secondary text: visibly quieter than
+  /// the value beside it, and still 5.3:1 or better on the page and cards.
+  static Color secondaryText(ColorScheme colors) =>
+      _isDark(colors) ? AppColors.inputHintDark : AppColors.inputLabel;
+
   static ThemeData theme(ThemeData base, {required double scale}) {
-    final scheme = base.colorScheme;
+    // The app theme leaves these roles undefined, and Flutter then answers
+    // with `surface` (the card), plain black (secondary text) and black (the
+    // disabled outline). Details defines them, so what the code calls a card,
+    // a quiet label or a muted border is what is drawn.
+    final scheme = base.colorScheme.copyWith(
+      surfaceContainerLowest: cardSurface(base.colorScheme),
+      onSurfaceVariant: secondaryText(base.colorScheme),
+      outlineVariant: _isDark(base.colorScheme)
+          ? AppColors.inputBorderDark
+          : AppColors.tileSecondary,
+    );
     // Keep Broker Wallet's original font family and platform fallbacks.
     final text = base.textTheme.apply(
       bodyColor: scheme.onSurface,

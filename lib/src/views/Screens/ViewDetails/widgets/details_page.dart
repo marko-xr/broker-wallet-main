@@ -54,8 +54,9 @@ class DetailsPage extends StatelessWidget {
         final loc = AppLocalizations.of(context);
         final mediaBuilder = media;
         final headerEdgeInset = OfferDetailsStyle.headerEdgeInset(scale);
+        final pageBackground = OfferDetailsStyle.pageBackground(colors);
         return Scaffold(
-          backgroundColor: colors.surface,
+          backgroundColor: pageBackground,
           body: SafeArea(
             top: false,
             bottom: false,
@@ -67,8 +68,8 @@ class DetailsPage extends StatelessWidget {
                   pinned: true,
                   toolbarHeight:
                       OfferDetailsStyle.toolbarHeight(context, scale),
-                  backgroundColor: colors.surface,
-                  surfaceTintColor: colors.surface,
+                  backgroundColor: pageBackground,
+                  surfaceTintColor: pageBackground,
                   elevation: 0,
                   scrolledUnderElevation: 0,
                   centerTitle: true,
@@ -237,13 +238,15 @@ class DetailsContactBar extends StatelessWidget {
     return FadeTransition(
       opacity: fade,
       child: Container(
-        decoration: BoxDecoration(color: colors.surface, boxShadow: [
-          BoxShadow(
-            color: colors.shadow.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ]),
+        decoration: BoxDecoration(
+            color: colors.surfaceContainerLowest,
+            boxShadow: [
+              BoxShadow(
+                color: colors.shadow.withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, -4),
+              ),
+            ]),
         child: SafeArea(
           top: false,
           child: Padding(

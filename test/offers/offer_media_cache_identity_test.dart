@@ -231,6 +231,13 @@ void main() {
         'misaligning an id to the wrong URL', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          // With two items the gallery draws localized controls.
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           home: OptimizedMediaGalleryWidget(
             mediaUrls: const [
               'https://example.test/a.jpg',
@@ -242,6 +249,7 @@ void main() {
           ),
         ),
       );
+      await tester.pump(); // the localizations load
 
       final image =
           tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage));

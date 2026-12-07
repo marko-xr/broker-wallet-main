@@ -115,8 +115,14 @@ void main() {
           .toList();
       expect(targets, isNotEmpty);
       expect(targets.every((t) => t >= 15.0), isTrue, reason: '$targets');
-      expect(read('ios/Flutter/AppFrameworkInfo.plist'),
-          contains('<string>15.0</string>'));
+      // Flutter's own migration drops MinimumOSVersion from this plist; if a
+      // tool writes it back, it must not be lower.
+      final minimum = RegExp(
+              r'<key>MinimumOSVersion</key>\s*<string>([0-9.]+)</string>')
+          .firstMatch(read('ios/Flutter/AppFrameworkInfo.plist'));
+      if (minimum != null) {
+        expect(double.parse(minimum.group(1)!), greaterThanOrEqualTo(15.0));
+      }
     });
 
     test('the Scanner writes no log of paths, names or contents', () {

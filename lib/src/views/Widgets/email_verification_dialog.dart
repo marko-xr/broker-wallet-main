@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/repositories/repository_provider.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -166,7 +168,7 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                             child: Text(
                               loc.translate('emailNotAddedUntilVerified'),
                               style: texts.bodySmall?.copyWith(
-                                color: Colors.orange[800],
+                                color: colors.onSurface,
                               ),
                             ),
                           ),
@@ -187,30 +189,31 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                     onPressed: _isVerifying
                         ? null
                         : () => Navigator.of(context).pop(false),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(
+                        0,
+                        AppControlSizes.minTouchTarget,
+                      ),
+                    ),
                     child: Text(loc.translate('cancel')),
                   ),
                   const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: _isVerifying ? null : _handleVerificationCheck,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colors.primary,
-                      foregroundColor: Colors.white,
+                  SizedBox(
+                    height: AppControlSizes.standardButtonHeight,
+                    child: ElevatedButton(
+                      onPressed: _isVerifying ? null : _handleVerificationCheck,
+                      style: AppButtonStyles.primaryElevated(colors).copyWith(
+                        padding: const WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: 20),
+                        ),
+                      ),
+                      child: _isVerifying
+                          ? const AppButtonSpinner()
+                          : Text(
+                              loc.translate('emailVerified'),
+                              style: AppButtonStyles.filledLabel,
+                            ),
                     ),
-                    child: _isVerifying
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : Text(
-                            loc.translate('emailVerified'),
-                            style: texts.bodySmall?.copyWith(
-                              color: Colors.white,
-                            ),
-                          ),
                   ),
                 ],
               ),

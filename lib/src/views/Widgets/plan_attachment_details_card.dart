@@ -1,3 +1,5 @@
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter/material.dart';
 
 import 'package:broker_wallet/src/views/Widgets/plan_attachment_actions.dart';
@@ -212,9 +214,11 @@ class _PlanAttachmentDetailsCardState extends State<PlanAttachmentDetailsCard> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: colors.onPrimary,
-                      minimumSize: const Size(0, 44),
+                      minimumSize:
+                          const Size(0, AppControlSizes.minTouchTarget),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius:
+                            BorderRadius.circular(AppButtonStyles.radius),
                       ),
                     ),
                   ),
@@ -241,10 +245,12 @@ class _PlanAttachmentDetailsCardState extends State<PlanAttachmentDetailsCard> {
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colors.primary,
-                      minimumSize: const Size(0, 44),
+                      minimumSize:
+                          const Size(0, AppControlSizes.minTouchTarget),
                       side: BorderSide(color: colors.primary),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius:
+                            BorderRadius.circular(AppButtonStyles.radius),
                       ),
                     ),
                   ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/services/share/share_flow_controller.dart';
 import 'package:broker_wallet/src/services/share/share_live.dart';
@@ -323,7 +324,7 @@ class _ShareOptionsDialogState extends State<ShareOptionsDialog> {
                     side: BorderSide(
                         color: colors.outline.withValues(alpha: 0.5)),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppButtonStyles.radius),
                     ),
                   ),
                   child: Text(
@@ -356,7 +357,8 @@ class _ShareOptionsDialogState extends State<ShareOptionsDialog> {
                       disabledBackgroundColor: busy ? colors.primary : null,
                       disabledForegroundColor: busy ? colors.onPrimary : null,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius:
+                            BorderRadius.circular(AppButtonStyles.radius),
                       ),
                     ),
                     // One presentation for every state: the label is always

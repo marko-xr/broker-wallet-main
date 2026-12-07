@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
@@ -253,10 +254,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
           ],
           const SizedBox(height: 18),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.error,
-              foregroundColor: colors.onError,
-            ),
+            style: AppButtonStyles.destructiveFilled(colors),
             onPressed: canSubmit ? _submit : null,
             child: vm.isDeleting
                 ? SizedBox.square(
@@ -413,10 +411,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
         ],
         const SizedBox(height: 18),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.error,
-            foregroundColor: colors.onError,
-          ),
+          style: AppButtonStyles.destructiveFilled(colors),
           onPressed: canSubmit ? _submitCode : null,
           child: vm.isDeleting
               ? SizedBox.square(
@@ -538,10 +533,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
         ],
         const SizedBox(height: 18),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.error,
-            foregroundColor: colors.onError,
-          ),
+          style: AppButtonStyles.destructiveFilled(colors),
           onPressed: canSubmit ? _submitProvider : null,
           child: busy
               ? SizedBox.square(
@@ -700,10 +692,7 @@ class _ReviewStep extends StatelessWidget {
         ],
         const SizedBox(height: 18),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.error,
-            foregroundColor: colors.onError,
-          ),
+          style: AppButtonStyles.destructiveFilled(colors),
           onPressed: viewModel.continueToConfirmation,
           child: Text(loc.translate('deleteAccountContinue')),
         ),

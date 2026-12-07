@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -481,8 +482,10 @@ class _PlanCard extends StatelessWidget {
                         onPressed: onRetry,
                         style: TextButton.styleFrom(
                           padding: EdgeInsets.zero,
-                          minimumSize: const Size(0, 36),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(
+                            0,
+                            AppControlSizes.minTouchTarget,
+                          ),
                         ),
                         child: Text(loc.translate('planAttachmentRetry')),
                       ),

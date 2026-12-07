@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 
@@ -49,9 +51,10 @@ class DeleteConfirmationDialog extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final texts = Theme.of(context).textTheme;
-    final buttonShape =
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
-    const buttonSize = Size.fromHeight(48);
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppButtonStyles.radius),
+    );
+    const buttonSize = Size.fromHeight(AppControlSizes.standardButtonHeight);
     final buttonText = texts.labelLarge?.copyWith(fontWeight: FontWeight.w600);
 
     // Material 3 confirmation: the icon, title and message centred; the record

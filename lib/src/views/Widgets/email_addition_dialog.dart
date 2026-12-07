@@ -137,7 +137,7 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
                                         Text(
                                           loc.translate('importantNotice'),
                                           style: texts.labelLarge?.copyWith(
-                                            color: Colors.orange[800],
+                                            color: colors.onSurface,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
@@ -148,7 +148,7 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
                                       loc.translate(
                                           'emailNotAddedUntilVerified'),
                                       style: texts.bodySmall
-                                          ?.copyWith(color: Colors.orange[800]),
+                                          ?.copyWith(color: colors.onSurface),
                                     ),
                                     const SizedBox(height: 10),
                                     Text(
@@ -156,7 +156,7 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
                                       '• ${loc.translate('clickVerificationLink')}\n'
                                       '• ${loc.translate('emailWillBeAdded')}',
                                       style: texts.bodySmall
-                                          ?.copyWith(color: Colors.orange[800]),
+                                          ?.copyWith(color: colors.onSurface),
                                     ),
                                   ],
                                 ),

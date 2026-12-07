@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
 
 class PhoneAdditionDialog extends StatefulWidget {
@@ -80,6 +82,7 @@ class _PhoneAdditionDialogState extends State<PhoneAdditionDialog> {
                   text: loc.translate(widget.infoKey),
                   background: colors.primary.withValues(alpha: 0.08),
                   foreground: colors.primary,
+                  textColor: colors.onSurface,
                   borderColor: colors.primary.withValues(alpha: 0.15),
                   dense: true,
                 ),
@@ -111,6 +114,7 @@ class _PhoneAdditionDialogState extends State<PhoneAdditionDialog> {
                   phoneError: _phoneError,
                   showError: _phoneError != null,
                   validateInternally: false, // We'll handle validation manually
+                  outlined: true,
                 ),
 
                 const SizedBox(height: 12),
@@ -122,6 +126,7 @@ class _PhoneAdditionDialogState extends State<PhoneAdditionDialog> {
                   text: loc.translate('otpWillBeSent'),
                   background: Colors.orange.withValues(alpha: 0.08),
                   foreground: Colors.orange[800]!,
+                  textColor: colors.onSurface,
                   borderColor: Colors.orange.withValues(alpha: 0.25),
                   dense: true,
                 ),
@@ -129,46 +134,39 @@ class _PhoneAdditionDialogState extends State<PhoneAdditionDialog> {
             ),
           ),
           actions: [
+            // Cancel is the quiet action, the confirm is the filled one, both
+            // the app's large-action size and shape.
             Row(
               children: [
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed:
-                        _isLoading ? null : () => Navigator.of(context).pop(),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      backgroundColor: colors.surface,
-                      foregroundColor: colors.onSurface,
-                      elevation: 0,
-                      side: BorderSide(color: colors.outline),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                  child: SizedBox(
+                    height: AppControlSizes.standardButtonHeight,
+                    child: OutlinedButton(
+                      onPressed:
+                          _isLoading ? null : () => Navigator.of(context).pop(),
+                      style: AppButtonStyles.primaryOutlined(colors),
+                      child: Text(
+                        loc.translate('cancel'),
+                        style: AppButtonStyles.outlinedLabel(colors),
+                      ),
                     ),
-                    child: Text(loc.translate('cancel')),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _handleSubmit,
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                  child: SizedBox(
+                    height: AppControlSizes.standardButtonHeight,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _handleSubmit,
+                      style: AppButtonStyles.primaryElevated(colors),
+                      child: _isLoading
+                          ? const AppButtonSpinner()
+                          : Text(
+                              loc.translate('sendOTPVerification'),
+                              style: AppButtonStyles.filledLabel,
+                              textAlign: TextAlign.center,
+                            ),
                     ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(
-                            loc.translate('sendOTPVerification'),
-                            style: TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w600),
-                          ),
                   ),
                 ),
               ],
@@ -231,6 +229,10 @@ class _InfoBanner extends StatelessWidget {
   final String? title;
   final Color background;
   final Color foreground;
+
+  /// The colour of the words; the icon keeps [foreground]. Words on a tinted
+  /// banner use the theme's text colour so they stay readable.
+  final Color textColor;
   final Color borderColor;
   final bool dense;
 
@@ -239,6 +241,7 @@ class _InfoBanner extends StatelessWidget {
     required this.text,
     required this.background,
     required this.foreground,
+    required this.textColor,
     required this.borderColor,
     this.title,
     this.dense = false,
@@ -270,14 +273,14 @@ class _InfoBanner extends StatelessWidget {
                     title!,
                     style: texts.bodySmall?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: foreground,
+                      color: textColor,
                     ),
                   ),
                   const SizedBox(height: 2),
                 ],
                 Text(
                   text,
-                  style: texts.bodySmall?.copyWith(color: foreground),
+                  style: texts.bodySmall?.copyWith(color: textColor),
                 ),
               ],
             ),

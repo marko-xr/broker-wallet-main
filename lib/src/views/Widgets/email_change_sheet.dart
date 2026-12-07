@@ -1,5 +1,8 @@
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/viewmodels/email_change_viewmodel.dart';
 import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
@@ -67,7 +70,7 @@ class _EmailChangeSheetState extends State<EmailChangeSheet> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: colors.outlineVariant,
+                          color: AppInputStyle.border(colors, focused: false),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -153,23 +156,30 @@ class _EmailChangeSheetState extends State<EmailChangeSheet> {
                       ],
                     ),
                     const SizedBox(height: 18),
-                    FilledButton(
-                      onPressed: vm.isBusy ? null : _submit,
-                      child: vm.isRequesting
-                          ? SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: colors.onPrimary,
+                    SizedBox(
+                      height: AppControlSizes.standardButtonHeight,
+                      child: FilledButton(
+                        onPressed: vm.isBusy ? null : _submit,
+                        style: AppButtonStyles.primaryFilled(colors),
+                        child: vm.isRequesting
+                            ? const AppButtonSpinner()
+                            : Text(
+                                loc.translate('emailChangeSubmit'),
+                                style: AppButtonStyles.filledLabel,
                               ),
-                            )
-                          : Text(loc.translate('emailChangeSubmit')),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     TextButton(
                       onPressed: vm.isBusy
                           ? null
                           : () => Navigator.of(context).pop(false),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(
+                          0,
+                          AppControlSizes.minTouchTarget,
+                        ),
+                      ),
                       child: Text(loc.translate('cancel')),
                     ),
                   ],
@@ -207,17 +217,27 @@ class _CurrentEmailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A read-only field: the field box (one height, radius, border and icon
+    // size), only without the white fill that says "type here".
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      constraints: const BoxConstraints(minHeight: AppControlSizes.fieldHeight),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
-        border: Border.all(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppInputStyle.border(colors, focused: false),
+          width: AppInputStyle.borderWidth,
+        ),
+        borderRadius: BorderRadius.circular(AppInputStyle.fieldRadius),
       ),
       child: Row(
         children: [
-          Icon(Icons.lock_outline, size: 18, color: colors.onSurfaceVariant),
-          const SizedBox(width: 10),
+          Icon(
+            Icons.lock_outline,
+            size: 24,
+            color: AppInputStyle.icon(colors, focused: false),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

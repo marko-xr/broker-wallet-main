@@ -46,6 +46,17 @@ abstract final class AppButtonStyles {
         padding: EdgeInsets.zero,
       );
 
+  /// The style of a destructive large action (delete account) built with
+  /// [FilledButton]: the same corner and at least the same height, in the
+  /// error colours. It is a minimum height, so a larger system font grows it.
+  static ButtonStyle destructiveFilled(ColorScheme colors) =>
+      FilledButton.styleFrom(
+        backgroundColor: colors.error,
+        foregroundColor: colors.onError,
+        shape: _shape,
+        minimumSize: const Size.fromHeight(AppControlSizes.standardButtonHeight),
+      );
+
   /// The label of a filled large action.
   static final TextStyle filledLabel =
       AppTextStyles.buttonText.copyWith(color: Colors.white);

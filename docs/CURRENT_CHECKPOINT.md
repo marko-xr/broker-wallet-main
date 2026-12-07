@@ -358,7 +358,8 @@ branch, on top of `47f6485`. Presentation text only: no auth, verification, busi
 
 LOCAL_TESTED, not DEVICE_VERIFIED and not built for iOS: one look for fields, large actions, empty states and filter
 chips, 48 dp targets, spoken names, sharp icons and launcher icons, and a deeper green under white words
-(`AppColors.primaryFill`). Details: `docs/UI_POLISH_AUDIT.md`, `docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device
+(`AppColors.primaryFill`), a Welcome screen that no longer moves on a language switch, Arabic hints on the right,
+and a required terms agreement at Sign up (not recorded on the server). Details: `docs/UI_POLISH_AUDIT.md`, `docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device
 check, then dark mode (deferred by the owner).
 
 ## NOW / NEXT

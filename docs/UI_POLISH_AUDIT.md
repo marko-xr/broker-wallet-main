@@ -37,6 +37,19 @@ brand colour. The grey square in the Edit Profile screenshot was the phone's own
 Still open: dark mode; white labels on the tools' own accents (images-to-PDF green `#4CAF50`, combine orange `#FF9800`)
 are below 4.5:1; the owner's device check.
 
+### Third pass (2026-12-07, owner screenshots: Welcome shakes, Arabic hints, terms checkbox)
+
+| Item | State |
+|---|---|
+| Welcome shake | Two causes, shown by a frame-by-frame test: the preloaded language arrived one frame after the new direction (`AppLocalizations` returned a real `Future`), then the centred column re-centred on the new text heights. The delegate now returns a `SynchronousFuture`; Welcome texts keep the height of their tallest translation; the language buttons keep one order, one border width and each language's own name |
+| Welcome buttons | All four are pills, at least 48 dp, on the same edges; label in the darker green on white; no letter spacing (it breaks Arabic joins); the entry motion no longer bounces |
+| Arabic hints | Left-to-right fields (email, password) used `TextAlign.end`, which the typed text and the hint resolve by different directions. They now use a physical side (`screenStartAlign`), also in the password, reset and email-change sheets |
+| Agreement | Sign up needs the Terms & Conditions / Privacy Policy box for email, phone, Google and Apple; Login states it beside the social buttons. The documents open signed out (pushed directly; the routes stay protected) |
+| Tabs | The selected Phone / Email tab uses `primaryFill` |
+
+Not done, needs the owner: the agreement is not recorded on the server (no time or version is stored with the
+account). The phone sign-up and country-code row stays left to right in Arabic, on purpose.
+
 Everything below is the plan as approved in principle; ids refer to it.
 
 

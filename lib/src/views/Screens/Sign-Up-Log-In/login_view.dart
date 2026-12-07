@@ -68,12 +68,10 @@ class _SignInViewState extends State<SignInView> {
             body: SafeArea(
               top: false,
               child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 2, 24, 32),
+              padding: const EdgeInsets.fromLTRB(24, 10, 24, 32),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 2),
-
                   // Title
                   Text(
                     localization.translate('welcomeBack'),

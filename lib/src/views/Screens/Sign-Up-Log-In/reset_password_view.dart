@@ -59,7 +59,7 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
           child: switch (vm.phase) {
             PasswordRecoveryPhase.active =>
               _buildForm(context, vm, colors, texts, loc),

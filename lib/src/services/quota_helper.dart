@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/services/app_access_policy.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:flutter/material.dart';
@@ -285,7 +286,7 @@ class QuotaHelper {
               context.push('/subscription');
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: colors.primary,
+              backgroundColor: AppColors.primaryFill,
               foregroundColor: Colors.white,
             ),
             child: Text(

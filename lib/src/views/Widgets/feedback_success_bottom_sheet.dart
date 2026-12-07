@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/utils/images.dart';
 import 'package:go_router/go_router.dart';
@@ -85,7 +86,7 @@ class FeedbackSuccessBottomSheet extends StatelessWidget {
             height: AppControlSizes.standardButtonHeight,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
+                backgroundColor: AppColors.primaryFill,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
                 ),

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:broker_wallet/src/common/utils/svg_icon.dart';
@@ -86,7 +87,7 @@ class LogoutConfirmationBottomSheet extends StatelessWidget {
             height: AppControlSizes.standardButtonHeight,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
+                backgroundColor: AppColors.primaryFill,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
                 ),

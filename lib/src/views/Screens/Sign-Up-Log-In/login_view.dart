@@ -131,7 +131,7 @@ class _SignInViewState extends State<SignInView> {
                         onPressed:
                             vm.isLoading ? null : () => vm.sendOTP(context),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: colors.primary,
+                          backgroundColor: AppColors.primaryFill,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(32)),
                           padding: EdgeInsets.zero,
@@ -267,7 +267,7 @@ class _SignInViewState extends State<SignInView> {
                         onPressed:
                             vm.isLoading ? null : () => vm.signIn(context),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: colors.primary,
+                          backgroundColor: AppColors.primaryFill,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(32)),
                           padding: EdgeInsets.zero,

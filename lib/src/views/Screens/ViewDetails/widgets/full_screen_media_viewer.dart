@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_gallery_widget.dart';
 import 'package:broker_wallet/src/views/Screens/home/Toolkit/pdf_viewer_screen.dart';
@@ -740,7 +741,7 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer>
               icon: const Icon(Icons.open_in_new),
               label: Text(loc.translate('openDocument')),
               style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
+                backgroundColor: AppColors.primaryFill,
                 foregroundColor: colors.onPrimary,
               ),
             ),

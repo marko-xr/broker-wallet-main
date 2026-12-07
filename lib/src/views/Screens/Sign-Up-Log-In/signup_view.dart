@@ -300,7 +300,7 @@ class _SignUpViewState extends State<SignUpView> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: colors.primary,
+                        backgroundColor: AppColors.primaryFill,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(32),
                         ),

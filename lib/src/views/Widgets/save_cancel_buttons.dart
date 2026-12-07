@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/input/form_submit_signal.dart';
@@ -169,7 +170,7 @@ class SaveCancelButtons extends StatelessWidget {
                         },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isEnabled
-                        ? colors.primary
+                        ? AppColors.primaryFill
                         : Color.alphaBlend(
                             colors.primary.withAlpha(_nothingToSaveAlpha),
                             colors.surface),

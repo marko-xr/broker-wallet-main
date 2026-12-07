@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -50,7 +51,7 @@ class _PhoneOtpDialogState extends State<PhoneOtpDialog> {
     setState(() {});
     Fluttertoast.showToast(
       msg: sentMessage,
-      backgroundColor: colors.primary,
+      backgroundColor: AppColors.primaryFill,
       textColor: colors.onPrimary,
     );
   }

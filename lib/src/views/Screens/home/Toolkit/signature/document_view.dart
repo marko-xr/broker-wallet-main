@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/input/input_formatters.dart';
 import 'package:flutter/material.dart';
@@ -574,7 +575,7 @@ class _DocumentViewState extends State<DocumentView> {
               key: const ValueKey<String>('save-button'),
               onPressed: _review,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
+                backgroundColor: AppColors.primaryFill,
                 foregroundColor: Colors.white,
                 elevation: 8,
                 padding: const EdgeInsets.symmetric(horizontal: 20),

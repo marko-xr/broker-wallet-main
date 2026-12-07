@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
@@ -153,11 +154,11 @@ class _Chip extends StatelessWidget {
                     vertical: FilterChipRow._verticalPadding,
                   ),
                   decoration: BoxDecoration(
-                    color: selected ? colors.primary : colors.surface,
+                    color: selected ? AppColors.primaryFill : colors.surface,
                     borderRadius: radius,
                     border: Border.all(
                       color: selected
-                          ? colors.primary
+                          ? AppColors.primaryFill
                           : colors.outline.withValues(alpha: 0.2),
                       width: FilterChipRow._borderWidth,
                     ),

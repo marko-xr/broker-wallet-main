@@ -3,6 +3,11 @@ import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_typography.dart';
 
 class AppTheme {
+  /// A filled button has white words, so it takes the deeper green.
+  static final FilledButtonThemeData _filledButtonTheme = FilledButtonThemeData(
+    style: FilledButton.styleFrom(backgroundColor: AppColors.primaryFill),
+  );
+
   static final ThemeData lightTheme = ThemeData(
     colorScheme: const ColorScheme.light(
       primary: AppColors.primary,
@@ -30,6 +35,7 @@ class AppTheme {
     ),
     textTheme: AppTypography.textTheme,
     iconTheme: const IconThemeData(color: AppColors.primary),
+    filledButtonTheme: _filledButtonTheme,
   );
 
   static final ThemeData darkTheme = ThemeData(
@@ -56,5 +62,6 @@ class AppTheme {
     ),
     textTheme: AppTypography.textThemeDark,
     iconTheme: const IconThemeData(color: AppColors.primary),
+    filledButtonTheme: _filledButtonTheme,
   );
 }

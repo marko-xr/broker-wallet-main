@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
@@ -213,7 +214,7 @@ class _PlanAttachmentDetailsCardState extends State<PlanAttachmentDetailsCard> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: colors.primary,
+                      backgroundColor: AppColors.primaryFill,
                       foregroundColor: colors.onPrimary,
                       minimumSize:
                           const Size(0, AppControlSizes.minTouchTarget),

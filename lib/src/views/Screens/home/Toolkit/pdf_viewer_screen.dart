@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
@@ -189,7 +190,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
               icon: const Icon(Icons.arrow_back),
               label: Text(localization.translate('goBack')),
               style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
+                backgroundColor: AppColors.primaryFill,
                 foregroundColor: colors.onPrimary,
               ),
             ),

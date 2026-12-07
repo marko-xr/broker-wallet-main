@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -61,7 +62,7 @@ class _ChangePhoneCodesDialogState extends State<ChangePhoneCodesDialog> {
     setState(() {});
     Fluttertoast.showToast(
       msg: sentMessage,
-      backgroundColor: colors.primary,
+      backgroundColor: AppColors.primaryFill,
       textColor: colors.onPrimary,
     );
   }

@@ -249,7 +249,7 @@ class _ScannerReviewScreenState extends State<ScannerReviewScreen> {
                                   child: ElevatedButton.icon(
                                     onPressed: saving ? null : _save,
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppColors.primary,
+                                      backgroundColor: AppColors.primaryFill,
                                       foregroundColor: Colors.white,
                                       minimumSize:
                                           AppButtonStyles.pillMinimumSize,

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -89,7 +90,7 @@ class HEICImageHandler extends StatelessWidget {
               icon: const Icon(Icons.upload),
               label: Text(loc.translate('reuploadAsJPEG')),
               style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
+                backgroundColor: AppColors.primaryFill,
                 foregroundColor: colors.onPrimary,
               ),
             ),

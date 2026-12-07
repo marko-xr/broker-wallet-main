@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -348,13 +349,14 @@ class _ShareOptionsDialogState extends State<ShareOptionsDialog> {
                         : null,
                     style: FilledButton.styleFrom(
                       padding: EdgeInsets.zero,
-                      backgroundColor: colors.primary,
+                      backgroundColor: AppColors.primaryFill,
                       foregroundColor: colors.onPrimary,
                       // While a share is under way the button cannot be pressed
                       // but keeps its look, so the spinner is drawn on the
                       // button's own colour and a share that is ready at once
                       // goes from Share to the sheet with no flash of grey.
-                      disabledBackgroundColor: busy ? colors.primary : null,
+                      disabledBackgroundColor:
+                          busy ? AppColors.primaryFill : null,
                       disabledForegroundColor: busy ? colors.onPrimary : null,
                       shape: RoundedRectangleBorder(
                         borderRadius:

@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 
 class AppColors {
   static const Color primary = Color(0xFF02957D); // Main color
+
+  // The brand green as a fill under white words: a filled button, a selected
+  // chip, a toast. White on [primary] is 3.75:1; on this it is 4.9:1, past the
+  // 4.5:1 minimum. Icons, links and the logo keep [primary].
+  static const Color primaryFill = Color(0xFF027F6B);
   static const Color background = Color(0xFFFAFAFA);
   static const Color surface = Color(0xFFF6F6F8);
   static const Color card = Color(0xFFEBEFEF);

@@ -21,6 +21,7 @@ import 'dart:typed_data';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/themes/app_theme.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/views/Widgets/save_cancel_buttons.dart';
 import 'package:flutter/material.dart';
@@ -514,9 +515,9 @@ void main() {
           expect(
             _background(save),
             enabled
-                ? primary
+                ? AppColors.primaryFill
                 : Color.alphaBlend(primary.withAlpha(77), surface),
-            reason: 'the same colours the buttons always showed on the page',
+            reason: 'the deeper green under white words, the tint when off',
           );
         }
       });

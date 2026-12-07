@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import 'app_control_sizes.dart';
@@ -32,7 +33,7 @@ abstract final class AppButtonStyles {
   /// The style of a filled large action built with [ElevatedButton].
   static ButtonStyle primaryElevated(ColorScheme colors) =>
       ElevatedButton.styleFrom(
-        backgroundColor: colors.primary,
+        backgroundColor: AppColors.primaryFill,
         shape: _shape,
         padding: EdgeInsets.zero,
       );
@@ -40,7 +41,7 @@ abstract final class AppButtonStyles {
   /// The style of a filled large action built with [FilledButton].
   static ButtonStyle primaryFilled(ColorScheme colors) =>
       FilledButton.styleFrom(
-        backgroundColor: colors.primary,
+        backgroundColor: AppColors.primaryFill,
         shape: _shape,
         padding: EdgeInsets.zero,
       );

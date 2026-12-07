@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
@@ -65,12 +66,12 @@ class SelectableChip extends StatelessWidget {
         ),
         decoration: _chipDecoration(
           fill: isSelected
-              ? primary
+              ? AppColors.primaryFill
               : isEnabled
                   ? primary.withValues(alpha: 0.07)
                   : primary.withValues(alpha: 0.03),
           border: isSelected
-              ? primary
+              ? AppColors.primaryFill
               : isEnabled
                   ? primary
                   : primary.withValues(alpha: 0.3),
@@ -122,13 +123,12 @@ class ClearableChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-
     return Container(
       padding: const EdgeInsetsDirectional.only(
         start: AppControlSizes.chipHorizontalPadding,
       ),
-      decoration: _chipDecoration(fill: primary, border: primary),
+      decoration: _chipDecoration(
+          fill: AppColors.primaryFill, border: AppColors.primaryFill),
       // Both cells are as tall as the label's cell, so the × can never make the
       // chip taller than its label does.
       child: IntrinsicHeight(

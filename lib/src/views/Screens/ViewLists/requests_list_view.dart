@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/common/utils/list_week_keys.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:go_router/go_router.dart';
@@ -60,7 +61,7 @@ class _RequestedListViewState extends State<RequestedListView> {
                     largeSize: 14,
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     textStyle: texts.labelSmall?.apply(fontSizeFactor: 0.9),
-                    backgroundColor: colors.primary,
+                    backgroundColor: AppColors.primaryFill,
                     textColor: colors.onPrimary,
                     label: Text(
                       NumberFormat.decimalPattern(loc.locale.languageCode)

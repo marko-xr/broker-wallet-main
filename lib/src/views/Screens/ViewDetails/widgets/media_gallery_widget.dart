@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_cache_manager.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/full_screen_media_viewer.dart';
@@ -856,7 +857,7 @@ class _OptimizedMediaGalleryWidgetState
               icon: const Icon(Icons.open_in_new),
               label: Text(loc.translate('openDocument')),
               style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
+                backgroundColor: AppColors.primaryFill,
                 foregroundColor: colors.onPrimary,
                 minimumSize: AppButtonStyles.pillMinimumSize,
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -916,7 +917,7 @@ class _OptimizedMediaGalleryWidgetState
               icon: const Icon(Icons.launch),
               label: Text(loc.translate('openInBrowser')),
               style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
+                backgroundColor: AppColors.primaryFill,
                 foregroundColor: colors.onPrimary,
                 minimumSize: AppButtonStyles.pillMinimumSize,
                 padding: const EdgeInsets.symmetric(horizontal: 24),

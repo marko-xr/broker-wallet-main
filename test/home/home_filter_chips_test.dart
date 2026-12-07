@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/themes/app_theme.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/data/models/filter_model.dart';
 import 'package:broker_wallet/src/viewmodels/home_filter_rules.dart';
@@ -510,7 +511,7 @@ void main() {
             .style
             .color!;
 
-        expect(decorationOf(0).color, theme.colorScheme.primary,
+        expect(decorationOf(0).color, AppColors.primaryFill,
             reason: 'the chosen chip');
         expect(decorationOf(1).color, theme.colorScheme.surface,
             reason: 'a chip that is not chosen');

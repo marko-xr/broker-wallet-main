@@ -11,7 +11,6 @@ import 'package:broker_wallet/src/services/optimistic_favorites_service.dart';
 import 'package:broker_wallet/src/views/Widgets/favorite_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +18,7 @@ import 'package:broker_wallet/src/services/phone_input_service.dart';
 import 'package:broker_wallet/src/services/details_contact_actions.dart';
 import 'package:intl/intl.dart';
 
+import 'widgets/details_media_placeholder.dart';
 import 'widgets/details_page.dart';
 import 'widgets/details_section.dart';
 import 'widgets/follow_up_reminder_section.dart';
@@ -157,7 +157,6 @@ class _RequestDetailsViewState extends State<RequestDetailsView>
   }
 
   Widget _buildRequestHeader(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final scale = OfferDetailsStyle.scale(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(18 * scale),
@@ -170,24 +169,7 @@ class _RequestDetailsViewState extends State<RequestDetailsView>
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Material(
-                color: Color.alphaBlend(
-                  colors.primary.withValues(alpha: 0.06),
-                  colors.surfaceContainerHighest,
-                ),
-                child: Center(
-                  child: ColorFiltered(
-                    colorFilter:
-                        ColorFilter.mode(colors.primary, BlendMode.srcIn),
-                    child: SvgPicture.asset(
-                      SvgIcon.requestedSvg,
-                      width: 56,
-                      height: 56,
-                      excludeFromSemantics: true,
-                    ),
-                  ),
-                ),
-              ),
+              const DetailsMediaPlaceholder(asset: SvgIcon.requestedSvg),
               PositionedDirectional(
                 top: 8,
                 start: 8,

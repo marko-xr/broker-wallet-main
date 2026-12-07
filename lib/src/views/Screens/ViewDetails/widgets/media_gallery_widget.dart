@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/details_media_placeholder.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_cache_manager.dart';
@@ -935,17 +936,8 @@ class _OptimizedMediaGalleryWidgetState
     final texts = Theme.of(context).textTheme;
     final loc = AppLocalizations.of(context);
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            colors.surface,
-            colors.surfaceContainerHighest,
-          ],
-        ),
-      ),
+    return ColoredBox(
+      color: DetailsMediaPlaceholder.background(colors),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

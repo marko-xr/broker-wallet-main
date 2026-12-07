@@ -14,9 +14,7 @@ import 'dart:typed_data';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/data/models/filter_model.dart';
-import 'package:broker_wallet/src/views/Screens/home/favorites/favorites_filter_chips.dart';
-import 'package:broker_wallet/src/views/Screens/home/search/widgets/search_filter_chips.dart';
-import 'package:broker_wallet/src/views/Widgets/home_filter_chips.dart';
+import 'package:broker_wallet/src/views/Widgets/filter_chip_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,31 +123,16 @@ void main() {
       'English': const Locale('en'),
       'Arabic (RTL)': const Locale('ar'),
     }.entries) {
-      testWidgets('the same row, sizes and places as Home\'s, ${entry.key}',
-          (tester) async {
+      testWidgets('the one app chip row: every chip is the compact height, '
+          '${entry.key}', (tester) async {
         await _pump(
           tester,
-          FavoriteFilterChips(filters: _filters(selected: 2), onToggle: (_) {}),
+          FilterChipRow(filters: _filters(selected: 2), onToggle: (_) {}),
           locale: entry.value,
         );
-        expect(
-          find.descendant(
-            of: find.byType(FavoriteFilterChips),
-            matching: find.byType(HomeFilterChips),
-          ),
-          findsOneWidget,
-        );
-        final favorites = _chipRects(tester, FavoriteFilterChips);
-
-        await _pump(
-          tester,
-          HomeFilterChips(filters: _filters(selected: 2), onToggle: (_) {}),
-          locale: entry.value,
-        );
-        final home = _chipRects(tester, HomeFilterChips);
-
-        expect(favorites, home);
-        for (final rect in favorites) {
+        final chips = _chipRects(tester, FilterChipRow);
+        expect(chips, isNotEmpty);
+        for (final rect in chips) {
           expect(rect.height, AppControlSizes.compactChipHeight);
         }
       });
@@ -163,8 +146,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(builder: (context) {
-            normal = FavoriteFilterChips.rowHeightOf(context);
-            search = FilterChips.rowHeightOf(context);
+            normal = FilterChipRow.rowHeightOf(context);
+            search = FilterChipRow.rowHeightOf(context);
             return const SizedBox.shrink();
           }),
         ),
@@ -174,7 +157,7 @@ void main() {
           home: MediaQuery(
             data: const MediaQueryData(textScaler: TextScaler.linear(2)),
             child: Builder(builder: (context) {
-              large = FavoriteFilterChips.rowHeightOf(context);
+              large = FilterChipRow.rowHeightOf(context);
               return const SizedBox.shrink();
             }),
           ),
@@ -189,7 +172,7 @@ void main() {
       final toggled = <int>[];
       await _pump(
         tester,
-        FavoriteFilterChips(filters: _filters(), onToggle: toggled.add),
+        FilterChipRow(filters: _filters(), onToggle: toggled.add),
       );
       for (final i in [0, 3, 6]) {
         final label = _t('en', _filterKeys[i]);
@@ -346,12 +329,12 @@ void main() {
         'shadowColor: Colors.transparent',
         'surfaceTintColor: Colors.transparent',
         'backgroundColor: Theme.of(context).scaffoldBackgroundColor',
-        'toolbarHeight: FavoriteFilterChips.rowHeightOf(context)',
+        'toolbarHeight: FilterChipRow.rowHeightOf(context)',
       ]) {
         expect(favoritesSquashed.contains(same), isTrue, reason: same);
         expect(
             _squash(search).contains(same.replaceAll(
-                'FavoriteFilterChips.rowHeightOf', 'FilterChips.rowHeightOf')),
+                'FilterChipRow.rowHeightOf', 'FilterChipRow.rowHeightOf')),
             isTrue,
             reason: 'Search has it too: $same');
       }
@@ -466,23 +449,17 @@ void main() {
       }
     });
 
-    test('the chips are the shared ones, drawn by nothing here', () {
-      final chips = _source(
-          'lib/src/views/Screens/home/favorites/favorites_filter_chips.dart');
-      expect(
-          chips.contains(
-              'HomeFilterChips(filters: filters, onToggle: onToggle)'),
-          isTrue);
-      for (final own in [
-        'BoxDecoration',
-        'InkWell',
-        'fontSize',
-        'Colors.',
-        '.red'
+    test('Home, Favorites and Search all show the one chip row', () {
+      for (final path in [
+        'lib/src/views/Screens/home_view.dart',
+        'lib/src/views/Screens/home/favorites/favorites_view.dart',
+        'lib/src/views/Screens/home/search/search_view.dart',
       ]) {
-        expect(chips.contains(own), isFalse, reason: 'no `$own` of its own');
+        final source = _source(path);
+        expect(source.contains('FilterChipRow('), isTrue, reason: path);
+        expect(source.contains('ChoiceChip('), isFalse, reason: path);
+        expect(source.contains('FilterChip('), isFalse, reason: path);
       }
-      expect(favorites.contains('FavoriteFilterChips('), isTrue);
     });
   });
   // --- end source guards ---------------------------------------------------

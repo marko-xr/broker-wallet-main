@@ -13,7 +13,7 @@ import 'package:broker_wallet/src/common/localization/localization_delegate.dart
 import 'package:broker_wallet/src/common/themes/app_theme.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/data/models/filter_model.dart';
-import 'package:broker_wallet/src/views/Screens/home/search/widgets/search_filter_chips.dart';
+import 'package:broker_wallet/src/views/Widgets/filter_chip_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,7 +85,7 @@ Future<void> _pump(
           alignment: Alignment.topCenter,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: FilterChips(
+            child: FilterChipRow(
               filters: filters ?? _filters(),
               onToggle: onToggle ?? (_) {},
             ),
@@ -99,7 +99,7 @@ Future<void> _pump(
 
 /// The visible chips, in order.
 Finder _chips() => find.descendant(
-      of: find.byType(FilterChips),
+      of: find.byType(FilterChipRow),
       matching: find.byType(AnimatedContainer),
     );
 
@@ -131,7 +131,7 @@ void main() {
       expect(AppControlSizes.compactChipHeight, inInclusiveRange(36, 40));
       expect(AppControlSizes.compactChipHeight,
           lessThan(AppControlSizes.standardButtonHeight));
-      expect(FilterChips.rowHeight, AppControlSizes.minTouchTarget);
+      expect(FilterChipRow.rowHeight, AppControlSizes.minTouchTarget);
     });
   });
 
@@ -205,7 +205,7 @@ void main() {
         (tester) async {
       await _pump(tester);
       final boxes = find.descendant(
-        of: find.byType(FilterChips),
+        of: find.byType(FilterChipRow),
         matching: find.byType(DecoratedBox),
       );
       expect(boxes, findsWidgets);
@@ -222,7 +222,7 @@ void main() {
     testWidgets('no chip is wider than its label needs, and none spans the row',
         (tester) async {
       await _pump(tester);
-      final rowWidth = tester.getSize(find.byType(FilterChips)).width;
+      final rowWidth = tester.getSize(find.byType(FilterChipRow)).width;
       for (var i = 0; i < _keys.length; i++) {
         expect(tester.getSize(_chips().at(i)).width, lessThan(rowWidth * 0.6),
             reason: _keys[i]);
@@ -234,7 +234,7 @@ void main() {
       // Material wrappers are transparent: there is no panel colour behind the
       // chips for the page to be hidden by.
       for (final material in tester.widgetList<Material>(find.descendant(
-        of: find.byType(FilterChips),
+        of: find.byType(FilterChipRow),
         matching: find.byType(Material),
       ))) {
         expect(material.color, Colors.transparent);
@@ -260,7 +260,7 @@ void main() {
       expect(bar.contains('elevation: 0'), isTrue);
       expect(bar.contains('surfaceTintColor: Colors.transparent'), isTrue);
       expect(bar.contains('shadowColor: Colors.transparent'), isTrue);
-      expect(bar.contains('toolbarHeight: FilterChips.rowHeightOf(context)'),
+      expect(bar.contains('toolbarHeight: FilterChipRow.rowHeightOf(context)'),
           isTrue);
       expect(bar.contains('pinned: true'), isTrue);
     });
@@ -270,7 +270,7 @@ void main() {
     testWidgets('each chip has a full 48 to be pressed in', (tester) async {
       await _pump(tester);
       final targets = find.descendant(
-        of: find.byType(FilterChips),
+        of: find.byType(FilterChipRow),
         matching: find.byWidgetPredicate(
           (w) => w is SizedBox && w.height == AppControlSizes.minTouchTarget,
         ),
@@ -337,9 +337,9 @@ void main() {
       await _pump(tester, textScale: 2.0);
       expect(tester.takeException(), isNull, reason: 'no overflow');
 
-      final context = tester.element(find.byType(FilterChips));
-      final rowHeight = FilterChips.rowHeightOf(context);
-      final chipFormula = FilterChips.chipHeightOf(context);
+      final context = tester.element(find.byType(FilterChipRow));
+      final rowHeight = FilterChipRow.rowHeightOf(context);
+      final chipFormula = FilterChipRow.chipHeightOf(context);
 
       for (var i = 0; i < _keys.length; i++) {
         final chipFinder = _chips().at(i);
@@ -386,7 +386,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(builder: (context) {
-            normal = FilterChips.rowHeightOf(context);
+            normal = FilterChipRow.rowHeightOf(context);
             return const SizedBox.shrink();
           }),
         ),
@@ -396,7 +396,7 @@ void main() {
           home: MediaQuery(
             data: const MediaQueryData(textScaler: TextScaler.linear(2)),
             child: Builder(builder: (context) {
-              large = FilterChips.rowHeightOf(context);
+              large = FilterChipRow.rowHeightOf(context);
               return const SizedBox.shrink();
             }),
           ),

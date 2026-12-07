@@ -15,8 +15,7 @@ import 'package:broker_wallet/src/common/themes/app_theme.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/data/models/filter_model.dart';
 import 'package:broker_wallet/src/viewmodels/home_filter_rules.dart';
-import 'package:broker_wallet/src/views/Screens/home/search/widgets/search_filter_chips.dart';
-import 'package:broker_wallet/src/views/Widgets/home_filter_chips.dart';
+import 'package:broker_wallet/src/views/Widgets/filter_chip_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,7 +62,7 @@ Future<void> _pump(
   final onTap = onToggle ?? (int _) {};
   final Widget chips = build != null
       ? build(shown, onTap)
-      : HomeFilterChips(filters: shown, onToggle: onTap);
+      : FilterChipRow(filters: shown, onToggle: onTap);
 
   await tester.pumpWidget(
     MaterialApp(
@@ -102,12 +101,12 @@ Future<void> _pump(
 }
 
 /// The chips of the row under test, in order.
-Finder _chips({Type of = HomeFilterChips}) => find.descendant(
+Finder _chips({Type of = FilterChipRow}) => find.descendant(
       of: find.byType(of),
       matching: find.byType(AnimatedContainer),
     );
 
-List<Rect> _rects(WidgetTester tester, {Type of = HomeFilterChips}) => [
+List<Rect> _rects(WidgetTester tester, {Type of = FilterChipRow}) => [
       for (var i = 0; i < _count; i++) tester.getRect(_chips(of: of).at(i)),
     ];
 
@@ -139,7 +138,7 @@ String _source(String path) =>
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
-  const room = HomeFilterChips.checkRoom;
+  const room = FilterChipRow.checkRoom;
 
   setUpAll(() async {
     binding.defaultBinaryMessenger.setMockMessageHandler(
@@ -155,76 +154,15 @@ void main() {
     await AppLocalizations.preloadAllLanguages();
   });
 
-  group('the Home chips have the Search chips\' sizes', () {
-    for (final entry in {
-      'English': const Locale('en'),
-      'Arabic (RTL)': const Locale('ar'),
-    }.entries) {
-      testWidgets(
-          'with nothing chosen: the same sizes and places, ${entry.key}',
-          (tester) async {
-        await _pump(tester, locale: entry.value);
-        final home = _rects(tester);
-
-        await _pump(
-          tester,
-          locale: entry.value,
-          build: (filters, onToggle) =>
-              FilterChips(filters: filters, onToggle: onToggle),
-        );
-        final search = _rects(tester, of: FilterChips);
-
-        _expectSameRects(home, search, 'Home against Search');
-      });
-
-      testWidgets(
-          'with a chip chosen: the same, up to the width of that chip, '
-          '${entry.key}', (tester) async {
-        final rtl = entry.value.languageCode == 'ar';
-        for (var chosen = 0; chosen < _count; chosen++) {
-          await _pump(tester,
-              locale: entry.value, filters: _filters(selected: chosen));
-          final home = _rects(tester);
-
-          await _pump(
-            tester,
-            locale: entry.value,
-            filters: _filters(selected: chosen),
-            build: (filters, onToggle) =>
-                FilterChips(filters: filters, onToggle: onToggle),
-          );
-          final search = _rects(tester, of: FilterChips);
-
-          for (var i = 0; i < _count; i++) {
-            // Same height and same row, whatever the chip.
-            expect(home[i].top, closeTo(search[i].top, 0.01),
-                reason: 'chosen $chosen, chip $i top');
-            expect(home[i].bottom, closeTo(search[i].bottom, 0.01),
-                reason: 'chosen $chosen, chip $i bottom');
-          }
-          // Up to the chosen chip the rows are the same chips in the same
-          // places; the chosen chip starts at the same edge. Its label is not
-          // bold here, so on a device it can only be narrower, never wider.
-          for (var i = 0; i < chosen; i++) {
-            _expectSameRect(home[i], search[i], 'chosen $chosen, chip $i');
-          }
-          final homeStart = rtl ? home[chosen].right : home[chosen].left;
-          final searchStart = rtl ? search[chosen].right : search[chosen].left;
-          expect(homeStart, closeTo(searchStart, 0.01));
-          expect(home[chosen].width,
-              lessThanOrEqualTo(search[chosen].width + 0.01));
-        }
-      });
-    }
-
+  group('the one chip row has the compact sizes', () {
     test(
         'Home\'s chips take their sizes from Search\'s and add only the motion',
         () {
-      final source = _source('lib/src/views/Widgets/home_filter_chips.dart');
+      final source = _source('lib/src/views/Widgets/filter_chip_row.dart');
       for (final shared in [
-        'FilterChips.rowHeightOf(context)',
-        'FilterChips.labelFontSize',
-        'FilterChips.labelLineHeight',
+        'rowHeightOf(context)',
+        'FilterChipRow.labelFontSize',
+        'FilterChipRow.labelLineHeight',
         'AppControlSizes.compactChipHeight',
         'AppControlSizes.chipRadius',
         'AppControlSizes.chipSpacing',
@@ -255,7 +193,7 @@ void main() {
       expect(AppControlSizes.compactChipHeight,
           lessThan(AppControlSizes.standardButtonHeight));
       expect(AppControlSizes.chipSpacing, 10);
-      expect(FilterChips.rowHeight, AppControlSizes.minTouchTarget);
+      expect(FilterChipRow.rowHeight, AppControlSizes.minTouchTarget);
       // The room for the check mark is the check and the gap before it, which is
       // what Search's chip adds, all at once, when it is chosen.
       expect(room, 22);
@@ -307,13 +245,13 @@ void main() {
         (tester) async {
       await _pump(tester);
       final targets = find.descendant(
-        of: find.byType(HomeFilterChips),
+        of: find.byType(FilterChipRow),
         matching: find.byWidgetPredicate(
           (w) => w is SizedBox && w.height == AppControlSizes.minTouchTarget,
         ),
       );
       expect(targets, findsNWidgets(_count));
-      expect(tester.getSize(find.byType(HomeFilterChips)).height,
+      expect(tester.getSize(find.byType(FilterChipRow)).height,
           AppControlSizes.minTouchTarget);
     });
 
@@ -593,14 +531,14 @@ void main() {
   group('the Home screen', () {
     test('hands the chips the view model\'s filters and its toggle', () {
       final source = _source('lib/src/views/Screens/home_view.dart');
-      expect(source.contains('HomeFilterChips('), isTrue);
+      expect(source.contains('FilterChipRow('), isTrue);
       expect(source.contains('filters: vm.filters'), isTrue);
       expect(source.contains('onToggle: vm.toggleFilter'), isTrue);
     });
   });
 
   group('how the motion is built', () {
-    final source = _source('lib/src/views/Widgets/home_filter_chips.dart');
+    final source = _source('lib/src/views/Widgets/filter_chip_row.dart');
 
     test('the room for the check mark is animated, not added in one frame', () {
       expect(source.contains('TweenAnimationBuilder<double>'), isTrue);
@@ -616,11 +554,11 @@ void main() {
       expect(source.contains('static const Curve curve'), isTrue);
       // The chip's own animation, the label's and the check mark's.
       expect(
-          RegExp(r'duration: HomeFilterChips\.transition')
+          RegExp(r'duration: FilterChipRow\.transition')
               .allMatches(source)
               .length,
           3);
-      expect(RegExp(r'curve: HomeFilterChips\.curve').allMatches(source).length,
+      expect(RegExp(r'curve: FilterChipRow\.curve').allMatches(source).length,
           3);
     });
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:broker_wallet/src/views/Widgets/home_filter_chips.dart';
+import 'package:broker_wallet/src/views/Widgets/filter_chip_row.dart';
 import 'package:broker_wallet/src/views/Widgets/grid_item_card.dart';
 import 'package:broker_wallet/src/views/Widgets/filtered_items_view.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -37,7 +37,7 @@ class HomeView extends StatelessWidget {
                       subtitle: localization.translate('welcomeMessage'),
                     ),
                     const SizedBox(height: 24),
-                    HomeFilterChips(
+                    FilterChipRow(
                       filters: vm.filters,
                       onToggle: vm.toggleFilter,
                     ),

@@ -25,7 +25,7 @@ const _bar = 'lib/src/views/Screens/home/search/widgets/search_bar.dart';
 const _hints =
     'lib/src/views/Screens/home/search/widgets/animated_search_hints.dart';
 const _chips =
-    'lib/src/views/Screens/home/search/widgets/search_filter_chips.dart';
+    'lib/src/views/Widgets/filter_chip_row.dart';
 const _card =
     'lib/src/views/Screens/home/search/widgets/search_result_card.dart';
 

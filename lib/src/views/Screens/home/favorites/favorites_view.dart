@@ -10,7 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:broker_wallet/src/views/Screens/home/favorites/favorites_viewmodel.dart';
-import 'package:broker_wallet/src/views/Screens/home/favorites/favorites_filter_chips.dart';
+import 'package:broker_wallet/src/views/Widgets/filter_chip_row.dart';
 import 'package:broker_wallet/src/views/Screens/home/favorites/favorites_card.dart';
 import 'package:broker_wallet/src/views/Screens/home/favorites/favorites_item_model.dart';
 import 'package:broker_wallet/src/views/Screens/home/search/widgets/image_cache_manager.dart';
@@ -126,12 +126,12 @@ class FavoritesView extends StatelessWidget {
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      toolbarHeight: FavoriteFilterChips.rowHeightOf(context),
+      toolbarHeight: FilterChipRow.rowHeightOf(context),
       flexibleSpace: Align(
         alignment: Alignment.center,
         child: Padding(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
-          child: FavoriteFilterChips(
+          child: FilterChipRow(
             filters: vm.filters,
             onToggle: vm.toggleFilter,
           ),

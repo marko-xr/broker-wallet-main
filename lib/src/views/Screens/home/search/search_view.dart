@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/views/Screens/home/search/widgets/search_bar.dart';
-import 'package:broker_wallet/src/views/Screens/home/search/widgets/search_filter_chips.dart';
+import 'package:broker_wallet/src/views/Widgets/filter_chip_row.dart';
 import 'package:broker_wallet/src/views/Widgets/empty_state.dart';
 import 'package:broker_wallet/src/views/Screens/home/search/search_viewmodel.dart';
 import 'widgets/search_result_card.dart';
@@ -82,14 +82,14 @@ class SearchView extends StatelessWidget {
                   shadowColor: Colors.transparent,
                   surfaceTintColor: Colors.transparent,
                   backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                  toolbarHeight: FilterChips.rowHeightOf(context),
+                  toolbarHeight: FilterChipRow.rowHeightOf(context),
                   flexibleSpace: Align(
                     alignment: Alignment.center,
                     child: Padding(
                       padding: const EdgeInsetsDirectional.symmetric(
                         horizontal: 16,
                       ),
-                      child: FilterChips(
+                      child: FilterChipRow(
                         filters: vm.filters,
                         onToggle: vm.toggleFilter,
                       ),

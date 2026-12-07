@@ -1,27 +1,28 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/data/models/filter_model.dart';
-import 'package:broker_wallet/src/views/Screens/home/search/widgets/search_filter_chips.dart';
 
-/// The Home filters: Search's compact chips, with a selection that never makes
-/// the row jump.
+/// The one filter-chip row of the app: Home, Favorites and Search all show it,
+/// so the three can never drift apart.
 ///
-/// In Search's row a chosen chip gets its check mark in a single frame and its
-/// label changes weight, so the chip is wider at once and every chip after it
-/// jumps sideways; moving the choice from one chip to another does that twice.
-/// Here the room for the check mark opens and closes over the same [transition]
-/// as the colours, and the label keeps one weight, so a chip's width, and with it
-/// where its neighbours are, glides in both directions.
+/// A row of compact chips that float on the page. Every chip is the same height
+/// ([AppControlSizes.compactChipHeight]), chosen or not, in English or Arabic,
+/// and each one is handed a full [AppControlSizes.minTouchTarget] of height to
+/// be pressed in, so being compact does not make it hard to press.
 ///
-/// Everything else is Search's [FilterChips]: the height, the touch target, the
-/// padding, the label, the colours and shadows, and the spacing between chips,
-/// which follows the reading direction. The row starts at the reading edge.
-class HomeFilterChips extends StatelessWidget {
+/// A selection never makes the row jump: the room for the check mark opens and
+/// closes over the same [transition] as the colours, and the label keeps one
+/// weight, so a chip's width, and with it where its neighbours are, glides in
+/// both directions. The spacing between chips follows the reading direction and
+/// the row starts at the reading edge.
+class FilterChipRow extends StatelessWidget {
   final List<FilterModel> filters;
   final void Function(int) onToggle;
 
-  const HomeFilterChips({
+  const FilterChipRow({
     super.key,
     required this.filters,
     required this.onToggle,
@@ -34,7 +35,30 @@ class HomeFilterChips extends StatelessWidget {
   /// The pace of that change.
   static const Curve curve = Curves.easeInOut;
 
-  // The same numbers Search's chips have.
+  /// The least height the row takes: the touch target.
+  static const double rowHeight = AppControlSizes.minTouchTarget;
+
+  /// The label's size and its line height, as a multiple of its size.
+  static const double labelFontSize = 14;
+  static const double labelLineHeight = 1.2;
+
+  /// The height a chip needs for its label at the current text size, never less
+  /// than [AppControlSizes.compactChipHeight].
+  static double chipHeightOf(BuildContext context) {
+    final line =
+        MediaQuery.textScalerOf(context).scale(labelFontSize) * labelLineHeight;
+    return math.max(
+      AppControlSizes.compactChipHeight,
+      line + 2 * (_verticalPadding + _borderWidth),
+    );
+  }
+
+  /// The height the whole row takes: the touch target at normal text, and
+  /// enough for the chips when a large font makes them taller.
+  static double rowHeightOf(BuildContext context) =>
+      math.max(rowHeight, chipHeightOf(context) + 8);
+
+  // A chip is its label line between this much padding and its border.
   static const double _horizontalPadding = 16;
   static const double _verticalPadding = 8;
   static const double _borderWidth = 1;
@@ -48,7 +72,7 @@ class HomeFilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localization = AppLocalizations.of(context);
-    final touchHeight = FilterChips.rowHeightOf(context);
+    final touchHeight = rowHeightOf(context);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -115,8 +139,8 @@ class _Chip extends StatelessWidget {
                 onTap: onTap,
                 borderRadius: radius,
                 child: AnimatedContainer(
-                  duration: HomeFilterChips.transition,
-                  curve: HomeFilterChips.curve,
+                  duration: FilterChipRow.transition,
+                  curve: FilterChipRow.curve,
                   // At least the compact height; the label and its padding decide
                   // when a large font needs more. No alignment here: an aligned
                   // Container grows to fill the room it is given, which is the
@@ -125,8 +149,8 @@ class _Chip extends StatelessWidget {
                     minHeight: AppControlSizes.compactChipHeight,
                   ),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: HomeFilterChips._horizontalPadding,
-                    vertical: HomeFilterChips._verticalPadding,
+                    horizontal: FilterChipRow._horizontalPadding,
+                    vertical: FilterChipRow._verticalPadding,
                   ),
                   decoration: BoxDecoration(
                     color: selected ? colors.primary : colors.surface,
@@ -135,7 +159,7 @@ class _Chip extends StatelessWidget {
                       color: selected
                           ? colors.primary
                           : colors.outline.withValues(alpha: 0.2),
-                      width: HomeFilterChips._borderWidth,
+                      width: FilterChipRow._borderWidth,
                     ),
                     boxShadow: selected
                         ? [
@@ -157,17 +181,17 @@ class _Chip extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AnimatedDefaultTextStyle(
-                        duration: HomeFilterChips.transition,
-                        curve: HomeFilterChips.curve,
+                        duration: FilterChipRow.transition,
+                        curve: FilterChipRow.curve,
                         style: TextStyle(
                           color: selected ? colors.onPrimary : colors.onSurface,
                           // One weight for both states: a weight change makes
                           // the label wider, and that is a second jump.
                           fontWeight: FontWeight.w500,
-                          fontSize: FilterChips.labelFontSize,
+                          fontSize: FilterChipRow.labelFontSize,
                           // A fixed line box: the chip's height must not depend
                           // on the font's own metrics.
-                          height: FilterChips.labelLineHeight,
+                          height: FilterChipRow.labelLineHeight,
                         ),
                         child: Text(label, maxLines: 1, softWrap: false),
                       ),
@@ -200,15 +224,15 @@ class _CheckMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: visible ? 1 : 0),
-      duration: HomeFilterChips.transition,
-      curve: HomeFilterChips.curve,
+      duration: FilterChipRow.transition,
+      curve: FilterChipRow.curve,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(width: HomeFilterChips._checkGap),
+          const SizedBox(width: FilterChipRow._checkGap),
           Icon(
             Icons.check_rounded,
-            size: HomeFilterChips._checkSize,
+            size: FilterChipRow._checkSize,
             color: color,
           ),
         ],

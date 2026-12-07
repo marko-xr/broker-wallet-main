@@ -4,6 +4,7 @@ import 'package:flutter_svg/svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/list_loading_indicator.dart';
+import 'package:broker_wallet/src/views/Widgets/list_state_views.dart';
 import 'package:broker_wallet/src/views/Widgets/property_status_indicator.dart';
 import 'package:broker_wallet/src/views/Widgets/entity_delete_progress.dart';
 import 'package:provider/provider.dart';
@@ -487,54 +488,20 @@ class _OffersListViewState extends State<OffersListView> {
             ? 'noArchivedSellOffersFound'
             : 'noSellOffersFound'));
 
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.4,
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                vm.selectedFilter == 'rent'
-                    ? Icons.home_outlined
-                    : Icons.sell_outlined,
-                size: 48,
-                color: colors.primary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              loc.translate(titleKey),
-              style: texts.titleLarge?.copyWith(
-                color: colors.onSurface,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              noFoundMessage,
-              style: texts.bodyMedium?.copyWith(
-                color: colors.onSurface.withValues(alpha: 0.6),
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            TextButton(
-              onPressed: () => vm.clearFilter(),
-              child: Text(
-                loc.translate('allOffers'),
-                style: TextStyle(
-                  color: colors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
+    return ListEmptyState(
+      icon: vm.selectedFilter == 'rent'
+          ? Icons.home_outlined
+          : Icons.sell_outlined,
+      title: loc.translate(titleKey),
+      message: noFoundMessage,
+      action: TextButton(
+        onPressed: () => vm.clearFilter(),
+        child: Text(
+          loc.translate('allOffers'),
+          style: TextStyle(
+            color: colors.primary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );

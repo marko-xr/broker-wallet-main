@@ -6,6 +6,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/list_loading_indicator.dart';
+import 'package:broker_wallet/src/views/Widgets/list_state_views.dart';
 import 'package:broker_wallet/src/views/Widgets/entity_delete_progress.dart';
 import 'package:broker_wallet/src/widgets/contact_actions_row.dart';
 import 'package:provider/provider.dart';
@@ -91,108 +92,18 @@ class _OfficesListViewState extends State<OfficesListView> {
   Widget _buildErrorWidget(OfficesListViewModel vm, ColorScheme colors,
       TextTheme texts, AppLocalizations loc,
       [String? errorMessage]) {
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.6,
-      child: Center(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: colors.error.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.wifi_off_rounded,
-                  size: 48,
-                  color: colors.error,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                loc.translate('errorLoading'),
-                style: texts.headlineSmall?.copyWith(
-                  color: colors.error,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: Text(
-                  errorMessage ?? vm.error ?? loc.translate('errorLoading'),
-                  style: texts.bodyMedium?.copyWith(
-                    color: colors.onSurface.withValues(alpha: 0.7),
-                    height: 1.5,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ListErrorState(
+      title: loc.translate('errorLoading'),
+      message: errorMessage ?? vm.error ?? loc.translate('errorLoading'),
     );
   }
 
   Widget _buildEmptyWidget(
       ColorScheme colors, TextTheme texts, AppLocalizations loc) {
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.6,
-      child: Center(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      colors.tertiary.withValues(alpha: 0.1),
-                      colors.primary.withValues(alpha: 0.1),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                ),
-                child: SvgPicture.asset(
-                  'assets/icons/offices-svg.svg',
-                  width: 64,
-                  height: 64,
-                  colorFilter: ColorFilter.mode(
-                    colors.primary,
-                    BlendMode.srcIn,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 32),
-              Text(
-                loc.translate('noOfficesYet'),
-                style: texts.headlineSmall?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: Text(
-                  loc.translate('addFirstOffice'),
-                  style: texts.bodyLarge?.copyWith(
-                    color: colors.onSurface.withValues(alpha: 0.6),
-                    height: 1.5,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ListEmptyState(
+      iconAsset: 'assets/icons/offices-svg.svg',
+      title: loc.translate('noOfficesYet'),
+      message: loc.translate('addFirstOffice'),
     );
   }
 

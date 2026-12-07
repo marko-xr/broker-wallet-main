@@ -21,6 +21,14 @@ abstract final class AppButtonStyles {
   static final RoundedRectangleBorder _shape =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
 
+  /// The pill corner, for an action that keeps its own colours (a tool's
+  /// accent, a button inside a toolbar).
+  static RoundedRectangleBorder get pillShape => _shape;
+
+  /// The smallest size of such an action: any width, the standard height.
+  static const Size pillMinimumSize =
+      Size(0, AppControlSizes.standardButtonHeight);
+
   /// The style of a filled large action built with [ElevatedButton].
   static ButtonStyle primaryElevated(ColorScheme colors) =>
       ElevatedButton.styleFrom(

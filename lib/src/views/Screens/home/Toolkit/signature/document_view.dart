@@ -1,5 +1,6 @@
 import 'package:broker_wallet/src/common/input/input_formatters.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/services/signature/signature_models.dart';
 import 'package:broker_wallet/src/services/signature/signature_page_renderer.dart';
@@ -570,14 +571,11 @@ class _DocumentViewState extends State<DocumentView> {
               key: const ValueKey<String>('save-button'),
               onPressed: _review,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 elevation: 8,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                shape: AppButtonStyles.pillShape,
               ),
               icon: const Icon(Icons.save, size: 20),
               label: Text(
@@ -596,13 +594,11 @@ class _DocumentViewState extends State<DocumentView> {
             key: const ValueKey<String>('add-button'),
             onPressed: _addItem,
             style: ElevatedButton.styleFrom(
-              backgroundColor: SignatureColors.redLight,
+              backgroundColor: SignatureColors.redDark,
               foregroundColor: Colors.white,
               elevation: 8,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              shape: AppButtonStyles.pillShape,
             ),
             icon: const Icon(Icons.draw, size: 20),
             label: Text(

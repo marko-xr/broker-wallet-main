@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/services/signature/signature_models.dart';
 import 'package:broker_wallet/src/services/signature/signature_page_renderer.dart';
@@ -292,11 +293,9 @@ class _SignaturePreviewScreenState extends State<SignaturePreviewScreen> {
                                         ? null
                                         : () => Navigator.of(context).pop(),
                                     style: OutlinedButton.styleFrom(
-                                      padding:
-                                          const EdgeInsets.symmetric(vertical: 14),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
+                                      minimumSize:
+                                          AppButtonStyles.pillMinimumSize,
+                                      shape: AppButtonStyles.pillShape,
                                     ),
                                     child: Text(
                                         localization.translate('sigBackToEdit')),
@@ -310,13 +309,13 @@ class _SignaturePreviewScreenState extends State<SignaturePreviewScreen> {
                                     icon: const Icon(Icons.save),
                                     label: Text(localization.translate('save')),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.green,
+                                      backgroundColor: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
                                       foregroundColor: Colors.white,
-                                      padding:
-                                          const EdgeInsets.symmetric(vertical: 14),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
+                                      minimumSize:
+                                          AppButtonStyles.pillMinimumSize,
+                                      shape: AppButtonStyles.pillShape,
                                     ),
                                   ),
                                 ),

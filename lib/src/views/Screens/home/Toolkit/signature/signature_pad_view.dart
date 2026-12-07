@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:signature/signature.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
@@ -394,14 +395,14 @@ class _SignaturePadViewState extends State<SignaturePadView> {
                     icon: const Icon(Icons.clear),
                     label: Text(localization.translate('clear')),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      minimumSize: AppButtonStyles.pillMinimumSize,
                       side: BorderSide(
-                        color: _hasInk ? Colors.red[400]! : Colors.grey[300]!,
+                        color: _hasInk
+                            ? Theme.of(context).colorScheme.error
+                            : Colors.grey[300]!,
                       ),
-                      foregroundColor: Colors.red[400],
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                      shape: AppButtonStyles.pillShape,
                     ),
                   ),
                 ),
@@ -413,15 +414,13 @@ class _SignaturePadViewState extends State<SignaturePadView> {
                     icon: const Icon(Icons.check),
                     label: Text(localization.translate('confirm')),
                     style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: SignatureColors.redLight,
+                      minimumSize: AppButtonStyles.pillMinimumSize,
+                      backgroundColor: SignatureColors.redDark,
                       foregroundColor: Colors.white,
                       disabledBackgroundColor: Colors.grey[300],
                       disabledForegroundColor: Colors.grey[500],
                       elevation: _hasInk ? 4 : 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      shape: AppButtonStyles.pillShape,
                     ),
                   ),
                 ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
@@ -1090,10 +1091,9 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _green,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    minimumSize: AppButtonStyles.pillMinimumSize,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: AppButtonStyles.pillShape,
                   ),
                 ),
               ),
@@ -1107,10 +1107,9 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.tilePrimary,
                     foregroundColor: _green,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    minimumSize: AppButtonStyles.pillMinimumSize,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: AppButtonStyles.pillShape,
                   ),
                 ),
               ),
@@ -1126,10 +1125,9 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                         ? AppColors.tilePrimary
                         : Colors.grey.withValues(alpha: 0.2),
                     foregroundColor: canPreview ? _green : Colors.grey,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    minimumSize: AppButtonStyles.pillMinimumSize,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: AppButtonStyles.pillShape,
                   ),
                 ),
               ),

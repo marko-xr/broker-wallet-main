@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/services/signature/signature_models.dart';
 import 'package:broker_wallet/src/views/Screens/home/Toolkit/signature/signature_ui_support.dart';
@@ -270,11 +271,9 @@ class _AddStampSheet extends StatelessWidget {
             OutlinedButton(
               onPressed: () => Navigator.of(context).pop(),
               style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                minimumSize: AppButtonStyles.pillMinimumSize,
                 side: BorderSide(color: Colors.grey[300]!, width: 1.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                shape: AppButtonStyles.pillShape,
               ),
               child: Text(
                 localization.translate('cancel'),

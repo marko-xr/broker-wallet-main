@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -233,6 +234,11 @@ class _ScannerReviewScreenState extends State<ScannerReviewScreen> {
                               children: [
                                 Expanded(
                                   child: OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize:
+                                          AppButtonStyles.pillMinimumSize,
+                                      shape: AppButtonStyles.pillShape,
+                                    ),
                                     onPressed: saving ? null : _discard,
                                     child: Text(loc.translate('discard')),
                                   ),
@@ -245,6 +251,9 @@ class _ScannerReviewScreenState extends State<ScannerReviewScreen> {
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: AppColors.primary,
                                       foregroundColor: Colors.white,
+                                      minimumSize:
+                                          AppButtonStyles.pillMinimumSize,
+                                      shape: AppButtonStyles.pillShape,
                                     ),
                                     icon: const Icon(Icons.save),
                                     label: Text(_error != null

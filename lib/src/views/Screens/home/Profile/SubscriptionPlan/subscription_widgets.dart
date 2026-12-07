@@ -8,6 +8,7 @@ import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/su
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_scope.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 
 enum SubTone { neutral, positive, attention }
 
@@ -420,10 +421,8 @@ class SubPrimaryButton extends StatelessWidget {
       width: double.infinity,
       child: FilledButton(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 52),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          minimumSize: AppButtonStyles.pillMinimumSize,
+          shape: AppButtonStyles.pillShape,
         ),
         onPressed: onPressed,
         child: animateLabel

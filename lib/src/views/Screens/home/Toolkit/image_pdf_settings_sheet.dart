@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:flutter/services.dart';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -346,7 +347,9 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.card,
                           foregroundColor: AppColors.textSecondary,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          minimumSize: AppButtonStyles.pillMinimumSize,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          shape: AppButtonStyles.pillShape,
                         ),
                       ),
                     ),
@@ -359,7 +362,9 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _green,
                           foregroundColor: AppColors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          minimumSize: AppButtonStyles.pillMinimumSize,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          shape: AppButtonStyles.pillShape,
                         ),
                       ),
                     ),

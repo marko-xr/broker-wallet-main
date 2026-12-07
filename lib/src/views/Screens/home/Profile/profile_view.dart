@@ -1,5 +1,6 @@
 // lib/src/views/profile/profile_view.dart
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:provider/provider.dart';
@@ -106,9 +107,10 @@ class ProfileView extends StatelessWidget {
                                 style: TextButton.styleFrom(
                                   backgroundColor:
                                       colors.primary.withValues(alpha: 0.1),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
+                                  minimumSize: AppButtonStyles.pillMinimumSize,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 24),
+                                  shape: AppButtonStyles.pillShape,
                                 ),
                                 child: Text(
                                   localization.translate('editProfile'),

@@ -12,6 +12,7 @@ import 'package:broker_wallet/src/views/Widgets/private_media_image.dart';
 import 'package:broker_wallet/src/views/Widgets/offer_video_poster.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -856,11 +857,9 @@ class _OptimizedMediaGalleryWidgetState
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.primary,
                 foregroundColor: colors.onPrimary,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                minimumSize: AppButtonStyles.pillMinimumSize,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                shape: AppButtonStyles.pillShape,
               ),
             ),
           ],
@@ -918,11 +917,9 @@ class _OptimizedMediaGalleryWidgetState
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.primary,
                 foregroundColor: colors.onPrimary,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                minimumSize: AppButtonStyles.pillMinimumSize,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                shape: AppButtonStyles.pillShape,
               ),
             ),
           ],

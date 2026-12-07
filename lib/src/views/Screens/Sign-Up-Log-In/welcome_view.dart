@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:provider/provider.dart';
@@ -324,7 +325,7 @@ class _WelcomeViewState extends State<WelcomeView>
       width: double.infinity,
       constraints: const BoxConstraints(minHeight: 56),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppButtonStyles.radius),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.2),
@@ -338,9 +339,7 @@ class _WelcomeViewState extends State<WelcomeView>
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: AppColors.primary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: AppButtonStyles.pillShape,
           elevation: 0,
         ),
         child: Row(
@@ -379,9 +378,7 @@ class _WelcomeViewState extends State<WelcomeView>
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: Colors.white, width: 2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: AppButtonStyles.pillShape,
           backgroundColor: Colors.white.withValues(alpha: 0.1),
         ),
         child: Row(

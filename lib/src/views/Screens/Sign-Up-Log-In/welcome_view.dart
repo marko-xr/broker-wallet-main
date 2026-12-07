@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
+import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:broker_wallet/src/viewmodels/locale_viewmodel.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -27,11 +29,11 @@ class _WelcomeViewState extends State<WelcomeView>
   void initState() {
     super.initState();
     _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 600),
       vsync: this,
     );
     _slideController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 600),
       vsync: this,
     );
 
@@ -40,15 +42,15 @@ class _WelcomeViewState extends State<WelcomeView>
       end: 1.0,
     ).animate(CurvedAnimation(
       parent: _fadeController,
-      curve: Curves.easeInOut,
+      curve: Curves.easeOut,
     ));
 
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.3),
+      begin: const Offset(0, 0.08),
       end: Offset.zero,
     ).animate(CurvedAnimation(
       parent: _slideController,
-      curve: Curves.elasticOut,
+      curve: Curves.easeOutCubic,
     ));
 
     _fadeController.forward();
@@ -65,8 +67,6 @@ class _WelcomeViewState extends State<WelcomeView>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    final localization = AppLocalizations.of(context);
-
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -142,16 +142,14 @@ class _WelcomeViewState extends State<WelcomeView>
                           shaderCallback: (bounds) => const LinearGradient(
                             colors: [Colors.white, Colors.white70],
                           ).createShader(bounds),
-                          child: Text(
-                            localization.translate('welcomeToBrokerWallet'),
-                            style: const TextStyle(
+                          child: const _SteadyText(
+                            'welcomeToBrokerWallet',
+                            style: TextStyle(
                               fontSize: 36,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
-                              letterSpacing: -0.5,
                               height: 1.2,
                             ),
-                            textAlign: TextAlign.center,
                           ),
                         ),
 
@@ -160,76 +158,71 @@ class _WelcomeViewState extends State<WelcomeView>
                         // Subtitle with better styling
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Text(
-                            localization.translate('welcomeSubtitle'),
+                          child: _SteadyText(
+                            'welcomeSubtitle',
                             style: TextStyle(
                               fontSize: 16,
                               color: Colors.white.withValues(alpha: 0.85),
                               height: 1.6,
                               fontWeight: FontWeight.w400,
                             ),
-                            textAlign: TextAlign.center,
                           ),
                         ),
 
                         const SizedBox(height: 24),
 
                         // Language Selection
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Column(
-                            children: [
-                              Text(
-                                localization.translate('chooseYourLanguage'),
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildLanguageButton(
-                                      text: localization.translate('english'),
-                                      flag: '🇺🇸',
-                                      onPressed: () {
-                                        context
-                                            .read<LocaleViewModel>()
-                                            .setLocale(const Locale('en'));
-                                      },
-                                      isSelected: context
-                                              .watch<LocaleViewModel>()
-                                              .locale
-                                              .languageCode ==
-                                          'en',
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: _buildLanguageButton(
-                                      text: localization.translate('arabic'),
-                                      flag: '🇦🇪',
-                                      onPressed: () {
-                                        context
-                                            .read<LocaleViewModel>()
-                                            .setLocale(const Locale('ar'));
-                                      },
-                                      isSelected: context
-                                              .watch<LocaleViewModel>()
-                                              .locale
-                                              .languageCode ==
-                                          'ar',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              // Continue as Guest button below language selection
-                            ],
+                        _SteadyText(
+                          'chooseYourLanguage',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
+                        const SizedBox(height: 16),
+                        Row(
+                          // The same order in both languages: the button under
+                          // the finger must not jump to the other side.
+                          textDirection: TextDirection.ltr,
+                          children: [
+                            Expanded(
+                              child: _buildLanguageButton(
+                                // A language is named in its own language.
+                                text: 'English',
+                                flag: '🇺🇸',
+                                onPressed: () {
+                                  context
+                                      .read<LocaleViewModel>()
+                                      .setLocale(const Locale('en'));
+                                },
+                                isSelected: context
+                                        .watch<LocaleViewModel>()
+                                        .locale
+                                        .languageCode ==
+                                    'en',
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildLanguageButton(
+                                text: 'العربية',
+                                flag: '🇦🇪',
+                                onPressed: () {
+                                  context
+                                      .read<LocaleViewModel>()
+                                      .setLocale(const Locale('ar'));
+                                },
+                                isSelected: context
+                                        .watch<LocaleViewModel>()
+                                        .locale
+                                        .languageCode ==
+                                    'ar',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
 
                         Row(
                           children: [
@@ -242,8 +235,8 @@ class _WelcomeViewState extends State<WelcomeView>
                             Padding(
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 16),
-                              child: Text(
-                                localization.translate('and'),
+                              child: _SteadyText(
+                                'and',
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.7),
                                   fontSize: 14,
@@ -262,7 +255,7 @@ class _WelcomeViewState extends State<WelcomeView>
                         const SizedBox(height: 20),
                         // Enhanced Buttons
                         _buildPrimaryButton(
-                          text: localization.translate('getStarted'),
+                          textKey: 'getStarted',
                           // Replacement-style routing, matching how the auth
                           // screens already move between each other. `push`
                           // left Welcome sitting underneath Sign-In, so the
@@ -277,7 +270,7 @@ class _WelcomeViewState extends State<WelcomeView>
                         const SizedBox(height: 16),
 
                         _buildSecondaryButton(
-                          text: localization.translate('signIn'),
+                          textKey: 'signIn',
                           onPressed: () => context.go('/sign-in'),
                           icon: Icons.login_rounded,
                         ),
@@ -311,19 +304,14 @@ class _WelcomeViewState extends State<WelcomeView>
   }
 
   Widget _buildPrimaryButton({
-    required String text,
+    required String textKey,
     required VoidCallback onPressed,
     required IconData icon,
   }) {
-    final isRTL = context.isRTL;
-    // Make arrow forward direction-aware
-    final directionAwareIcon = icon == Icons.arrow_forward_rounded
-        ? (isRTL ? Icons.arrow_forward_rounded : Icons.arrow_forward_rounded)
-        : icon;
-
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 56),
+      constraints: const BoxConstraints(
+          minHeight: AppControlSizes.standardButtonHeight),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppButtonStyles.radius),
         boxShadow: [
@@ -338,26 +326,27 @@ class _WelcomeViewState extends State<WelcomeView>
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.white,
-          foregroundColor: AppColors.primary,
+          // The darker brand green: readable on white (4.9:1).
+          foregroundColor: AppColors.primaryFill,
           shape: AppButtonStyles.pillShape,
+          minimumSize: AppButtonStyles.pillMinimumSize,
           elevation: 0,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            // A plain label, so the icon stays beside the words. The button's
+            // fixed minimum height already keeps it still.
             Flexible(
               child: Text(
-                text,
+                AppLocalizations.of(context).translate(textKey),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
+                style: AppTextStyles.buttonText,
               ),
             ),
             const SizedBox(width: 8),
-            Icon(directionAwareIcon, size: 20),
+            // The arrow mirrors itself in Arabic.
+            Icon(icon, size: 20),
           ],
         ),
       ),
@@ -365,7 +354,7 @@ class _WelcomeViewState extends State<WelcomeView>
   }
 
   Widget _buildSecondaryButton({
-    required String text,
+    required String textKey,
     required VoidCallback onPressed,
     required IconData icon,
   }) {
@@ -373,12 +362,14 @@ class _WelcomeViewState extends State<WelcomeView>
 
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 56),
+      constraints: const BoxConstraints(
+          minHeight: AppControlSizes.standardButtonHeight),
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Colors.white, width: 2),
+          side: const BorderSide(color: Colors.white, width: _borderWidth),
           shape: AppButtonStyles.pillShape,
+          minimumSize: AppButtonStyles.pillMinimumSize,
           backgroundColor: Colors.white.withValues(alpha: 0.1),
         ),
         child: Row(
@@ -386,14 +377,9 @@ class _WelcomeViewState extends State<WelcomeView>
           children: [
             Flexible(
               child: Text(
-                text,
+                AppLocalizations.of(context).translate(textKey),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 18,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
+                style: AppTextStyles.buttonText.copyWith(color: Colors.white),
               ),
             ),
             const SizedBox(width: 8),
@@ -408,49 +394,103 @@ class _WelcomeViewState extends State<WelcomeView>
     );
   }
 
+  /// One width for every outline on this screen, selected or not, so choosing
+  /// a language changes colour and nothing else.
+  static const double _borderWidth = 1.5;
+
   Widget _buildLanguageButton({
     required String text,
     required String flag,
     required VoidCallback onPressed,
     required bool isSelected,
   }) {
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.3),
-            width: isSelected ? 2 : 1,
+    final radius = BorderRadius.circular(AppButtonStyles.radius);
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: radius,
+        child: Container(
+          constraints: const BoxConstraints(
+              minHeight: AppControlSizes.standardButtonHeight),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: isSelected
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.35),
+              width: _borderWidth,
+            ),
+            color: isSelected
+                ? Colors.white.withValues(alpha: 0.18)
+                : Colors.white.withValues(alpha: 0.05),
           ),
-          color: isSelected
-              ? Colors.white.withValues(alpha: 0.15)
-              : Colors.white.withValues(alpha: 0.05),
-        ),
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            Text(
-              flag,
-              style: const TextStyle(fontSize: 20),
-            ),
-            Text(
+          child: Wrap(
+            textDirection: TextDirection.ltr,
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              ExcludeSemantics(
+                child: Text(flag, style: const TextStyle(fontSize: 18)),
+              ),
+              Text(
                 text,
-                style: TextStyle(
-                  fontSize: 14,
-                  color:
-                      isSelected ? Colors.white : Colors.white.withValues(alpha: 0.8),
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                ),
                 textAlign: TextAlign.center,
-            ),
-          ],
+                style: AppTextStyles.buttonText.copyWith(
+                  color: isSelected
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.85),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// A centred translated text that is always as tall as its tallest
+/// translation. The words change with the language; nothing around them moves.
+class _SteadyText extends StatelessWidget {
+  const _SteadyText(this.textKey, {required this.style});
+
+  final String textKey;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final localization = AppLocalizations.of(context);
+
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        // The other languages, laid out but not painted or read aloud.
+        for (final code in const ['en', 'ar'])
+          if (code != localization.locale.languageCode)
+            Visibility(
+              visible: false,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: Text(
+                AppLocalizations.translateFor(code, textKey) ?? '',
+                textDirection:
+                    code == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+                textAlign: TextAlign.center,
+                style: style,
+              ),
+            ),
+        Text(
+          localization.translate(textKey),
+          textAlign: TextAlign.center,
+          style: style,
+        ),
+      ],
     );
   }
 }

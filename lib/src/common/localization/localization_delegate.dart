@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
@@ -62,12 +63,18 @@ class AppLocalizations {
   static String? translateFor(String languageCode, String key) =>
       _cachedStrings[languageCode]?[key];
 
+  /// Takes the preloaded strings, without waiting. False when this language is
+  /// not in the cache yet.
+  bool _loadFromCache() {
+    final cached = _cachedStrings[locale.languageCode];
+    if (cached == null) return false;
+    _localizedStrings = cached;
+    return true;
+  }
+
   Future<bool> load() async {
     // If cache is available, use it immediately (synchronous)
-    if (_cachedStrings.containsKey(locale.languageCode)) {
-      _localizedStrings = _cachedStrings[locale.languageCode]!;
-      return true;
-    }
+    if (_loadFromCache()) return true;
 
     // Fallback: Load async if cache not ready yet (during app startup)
     // This ensures app doesn't crash if preloading hasn't finished
@@ -117,10 +124,15 @@ class _AppLocalizationsDelegate
   bool isSupported(Locale locale) => ['en', 'ar'].contains(locale.languageCode);
 
   @override
-  Future<AppLocalizations> load(Locale locale) async {
-    AppLocalizations localization = AppLocalizations(locale);
-    await localization.load();
-    return localization;
+  Future<AppLocalizations> load(Locale locale) {
+    final localization = AppLocalizations(locale);
+    // A SynchronousFuture, so a preloaded language arrives in the same frame
+    // as the new text direction. A real Future left one frame mirrored with
+    // the old words in it, which read as a shake when switching language.
+    if (localization._loadFromCache()) {
+      return SynchronousFuture<AppLocalizations>(localization);
+    }
+    return localization.load().then((_) => localization);
   }
 
   @override

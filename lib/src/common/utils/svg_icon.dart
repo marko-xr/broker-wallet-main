@@ -1,16 +1,16 @@
 class SvgIcon {
-  // Navigation icons
+  // The brand mark, generated from the approved master icon
+  // (brand_logo_data.dart).
+  static const String appLogo = "assets/icons/app-logo.svg";
+
+  // Navigation icons. The bottom bar tints these for both states.
   static const String home = "assets/icons/home.svg";
-  static const String homeActive = "assets/icons/bottom_navbar/home_active.svg";
-  static const String search = "assets/icons/search.svg";
-  static const String searchActive =
-      "assets/icons/bottom_navbar/search_active.svg";
+  static const String navSearch = "assets/icons/search_active.svg";
   static const String favorite = "assets/icons/favorite.svg";
-  static const String favoriteActive =
-      "assets/icons/bottom_navbar/favorite_active.svg";
   static const String profile = "assets/icons/profile.svg";
-  static const String profileActive =
-      "assets/icons/bottom_navbar/profile_active.svg";
+
+  // The large search illustration used by empty states.
+  static const String search = "assets/icons/search.svg";
   static const String backArrow = "assets/icons/back-arrow.svg";
 
   // Main category icons

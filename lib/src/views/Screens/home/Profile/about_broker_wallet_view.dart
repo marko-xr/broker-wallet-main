@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
-import 'package:broker_wallet/src/common/utils/images.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 
 class AboutBrokerWalletView extends StatelessWidget {
   const AboutBrokerWalletView({super.key});
@@ -36,8 +37,8 @@ class AboutBrokerWalletView extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Image.asset(
-                  AppImages.mainAppIcon,
+                SvgPicture.asset(
+                  SvgIcon.appLogo,
                   width: 72,
                   height: 72,
                   errorBuilder: (context, error, stackTrace) => Container(

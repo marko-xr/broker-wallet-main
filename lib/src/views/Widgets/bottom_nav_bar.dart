@@ -4,8 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
-import 'package:broker_wallet/src/common/utils/images.dart';
+import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 
 /// Broker Wallet's four-destination bottom navigation.
@@ -48,26 +49,22 @@ class BottomNavBar extends StatelessWidget {
       _NavItemData(
         index: 0,
         label: localization.translate('home'),
-        selectedIcon: AppImages.home,
-        unselectedIcon: AppImages.homeNotSelect,
+        icon: SvgIcon.home,
       ),
       _NavItemData(
         index: 1,
         label: localization.translate('search'),
-        selectedIcon: AppImages.search,
-        unselectedIcon: AppImages.searchNotSelect,
+        icon: SvgIcon.navSearch,
       ),
       _NavItemData(
         index: 2,
         label: localization.translate('favorites'),
-        selectedIcon: AppImages.favorites,
-        unselectedIcon: AppImages.favoritesNotSelect,
+        icon: SvgIcon.favorite,
       ),
       _NavItemData(
         index: 3,
         label: localization.translate('profile'),
-        selectedIcon: AppImages.profile,
-        unselectedIcon: AppImages.profileNotSelect,
+        icon: SvgIcon.profile,
       ),
     ];
 
@@ -142,14 +139,12 @@ class BottomNavBar extends StatelessWidget {
 class _NavItemData {
   final int index;
   final String label;
-  final String selectedIcon;
-  final String unselectedIcon;
+  final String icon;
 
   const _NavItemData({
     required this.index,
     required this.label,
-    required this.selectedIcon,
-    required this.unselectedIcon,
+    required this.icon,
   });
 }
 
@@ -266,11 +261,14 @@ class _NavItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Image.asset(
-                  isSelected ? item.selectedIcon : item.unselectedIcon,
+                SvgPicture.asset(
+                  item.icon,
                   width: 24,
                   height: 24,
-                  filterQuality: FilterQuality.medium,
+                  colorFilter: ColorFilter.mode(
+                    isSelected ? selectedColor : AppColors.navIconInactive,
+                    BlendMode.srcIn,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(

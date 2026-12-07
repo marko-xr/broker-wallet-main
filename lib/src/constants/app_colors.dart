@@ -8,6 +8,10 @@ class AppColors {
   static const Color card = Color(0xFFEBEFEF);
   static const Color textPrimary = Color(0xFF141918);
   static const Color textSecondary = Color(0xFF617770);
+
+  // Unselected icons of the bottom navigation bar.
+  static const Color navIconInactive = Color(0xFFBFCCCE);
+
   static const Color white = Color(0xFFFFFFFF);
   static const Color tilePrimary = Color.fromARGB(255, 230, 237, 235);
   static const Color tileSecondary = Color.fromARGB(255, 206, 212, 212);

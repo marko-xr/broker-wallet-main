@@ -5,7 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:broker_wallet/src/viewmodels/locale_viewmodel.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
-import 'package:broker_wallet/src/common/utils/images.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 
 class WelcomeView extends StatefulWidget {
   const WelcomeView({Key? key}) : super(key: key);
@@ -126,8 +127,8 @@ class _WelcomeViewState extends State<WelcomeView>
                               ),
                             ],
                           ),
-                          child: Image.asset(
-                            AppImages.appLogo,
+                          child: SvgPicture.asset(
+                            SvgIcon.appLogo,
                             height: 140,
                             width: 140,
                           ),

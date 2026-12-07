@@ -8,9 +8,10 @@ import 'package:broker_wallet/src/services/share/share_models.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
-import 'package:broker_wallet/src/common/utils/images.dart';
 import 'package:broker_wallet/src/common/utils/share_app_icons.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 
 class ShareAppView extends StatefulWidget {
   const ShareAppView({super.key});
@@ -200,8 +201,8 @@ class _ShareAppViewState extends State<ShareAppView>
       child: Column(
         children: [
           // keep a neutral graphic here (optional)
-          Image.asset(
-            AppImages.mainAppIcon,
+          SvgPicture.asset(
+            SvgIcon.appLogo,
             height: 36,
             width: 36,
             errorBuilder: (context, error, stackTrace) => Container(

@@ -1,22 +1,7 @@
 class AppImages {
-  // App logos and branding
-  static const String appLogo = "assets/images/app-logo.png";
-  static const String mainAppIcon = "assets/images/MainApp-Icon.png";
-
   // Profile and avatar images
   static const String avatarPlaceholder =
       "assets/images/avatar-placeholder.jpg";
-
-  // Navigation bar images (PNG alternatives)
-  static const String home = "assets/images/home.png";
-  static const String homeNotSelect = "assets/images/home-not-select.png";
-  static const String search = "assets/images/search.png";
-  static const String searchNotSelect = "assets/images/search-not-select.png";
-  static const String favorites = "assets/images/favorites.png";
-  static const String favoritesNotSelect =
-      "assets/images/favorites-not-select.png";
-  static const String profile = "assets/images/profile.png";
-  static const String profileNotSelect = "assets/images/profile-not-select.png";
 
   // Communication images
   static const String whatsapp = "assets/images/whatsapp.png";

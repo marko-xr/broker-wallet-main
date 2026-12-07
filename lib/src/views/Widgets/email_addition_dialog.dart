@@ -122,10 +122,10 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
                               Container(
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
-                                  color: Colors.orange.withValues(alpha: 0.08),
+                                  color: AppStatusColors.warning(colors).withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                      color: Colors.orange.withValues(alpha: 0.25)),
+                                      color: AppStatusColors.warning(colors).withValues(alpha: 0.25)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +133,7 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
                                     Row(
                                       children: [
                                         Icon(Icons.security,
-                                            color: Colors.orange[700],
+                                            color: AppStatusColors.warning(colors),
                                             size: 20),
                                         const SizedBox(width: 8),
                                         Text(
@@ -311,6 +311,9 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
           ),
         ),
         suffixIcon: IconButton(
+          tooltip: AppLocalizations.of(context).translate(
+              _showPassword ? 'hidePassword' : 'showPassword',
+            ),
           onPressed: () => setState(() => _showPassword = !_showPassword),
           icon: SvgPicture.asset(
             _showPassword ? SvgIcon.unHidePassword : SvgIcon.hidePassword,
@@ -355,6 +358,9 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
           ),
         ),
         suffixIcon: IconButton(
+          tooltip: AppLocalizations.of(context).translate(
+              _showConfirmPassword ? 'hidePassword' : 'showPassword',
+            ),
           onPressed: () =>
               setState(() => _showConfirmPassword = !_showConfirmPassword),
           icon: SvgPicture.asset(

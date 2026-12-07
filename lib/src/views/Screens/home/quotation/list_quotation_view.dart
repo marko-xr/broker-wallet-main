@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Screens/home/quotation/quotation_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
@@ -683,9 +684,10 @@ class _EnhancedQuotationTileState extends State<_EnhancedQuotationTile>
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: _pdfReady
-                                  ? Colors.green.withValues(alpha: 0.1)
-                                  : Colors.orange.withValues(alpha: 0.1),
+                              color: (_pdfReady
+                                      ? AppStatusColors.success(colors)
+                                      : AppStatusColors.warning(colors))
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -694,8 +696,9 @@ class _EnhancedQuotationTileState extends State<_EnhancedQuotationTile>
                                 Icon(
                                   Icons.picture_as_pdf,
                                   size: 16,
-                                  color:
-                                      _pdfReady ? Colors.green : Colors.orange,
+                                  color: _pdfReady
+                                      ? AppStatusColors.success(colors)
+                                      : AppStatusColors.warning(colors),
                                 ),
                                 const SizedBox(width: 4),
                                 Flexible(
@@ -703,8 +706,8 @@ class _EnhancedQuotationTileState extends State<_EnhancedQuotationTile>
                                   widget.loc.translate(_pdfBadgeKey),
                                   style: texts.bodySmall?.copyWith(
                                     color: _pdfReady
-                                        ? Colors.green
-                                        : Colors.orange,
+                                        ? AppStatusColors.success(colors)
+                                        : AppStatusColors.warning(colors),
                                     fontWeight: FontWeight.w600,
                                   ),
                                 )),

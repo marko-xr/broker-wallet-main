@@ -191,7 +191,7 @@ class _SignInViewState extends State<SignInView> {
                       Text(
                         localization.translate(vm.emailError!),
                         style: AppTextStyles.bodyText.copyWith(
-                          color: Colors.red,
+                          color: colors.error,
                           fontSize: 12,
                         ),
                       ),
@@ -211,6 +211,9 @@ class _SignInViewState extends State<SignInView> {
                       obscureText: !vm.showPassword,
                       hasError: vm.passwordError != null,
                       suffixIcon: IconButton(
+                        tooltip: localization.translate(
+                            vm.showPassword ? 'hidePassword' : 'showPassword',
+                          ),
                         icon: SvgPicture.asset(
                           vm.showPassword
                               ? 'assets/icons/un-hide-password.svg'
@@ -230,7 +233,7 @@ class _SignInViewState extends State<SignInView> {
                       Text(
                         localization.translate(vm.passwordError!),
                         style: AppTextStyles.bodyText.copyWith(
-                          color: Colors.red,
+                          color: colors.error,
                           fontSize: 12,
                         ),
                       ),

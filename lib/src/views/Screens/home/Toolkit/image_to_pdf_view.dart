@@ -1493,7 +1493,6 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                   icon: const Icon(Icons.visibility, color: _green, size: 20),
                   onPressed: () => _previewConvertedDocument(document),
                   tooltip: localization.translate('preview'),
-                  visualDensity: VisualDensity.compact,
                 ),
                 PopupMenuButton<String>(
                   icon: Icon(Icons.more_vert,

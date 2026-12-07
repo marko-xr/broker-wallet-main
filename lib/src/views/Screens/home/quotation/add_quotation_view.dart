@@ -143,7 +143,7 @@ class AddQuotationView extends StatelessWidget {
                                 Container(
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
-                                    color: Colors.blue[50],
+                                    color: colors.primary.withValues(alpha: 0.08),
                                     border: Border.all(color: colors.primary),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
@@ -1391,7 +1391,7 @@ class _LogoUploadBox extends StatelessWidget {
                       margin: const EdgeInsets.all(7),
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        color: Colors.red.shade400,
+                        color: colors.error,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
@@ -2090,9 +2090,10 @@ class _AdministrativeFeeRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               IconButton(
+                tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
                 onPressed: onRemove,
                 icon: const Icon(Icons.delete_outline),
-                color: Colors.red,
+                color: colors.error,
                 iconSize: 20,
               ),
             ],

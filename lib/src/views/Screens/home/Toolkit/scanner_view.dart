@@ -1197,7 +1197,6 @@ class _ScannerViewState extends State<ScannerView> {
                             color: AppColors.primary, size: 20),
                         onPressed: () => _previewDocument(document),
                         tooltip: _localization.translate('preview'),
-                        visualDensity: VisualDensity.compact,
                       ),
                       PopupMenuButton<String>(
                         icon: Icon(Icons.more_vert,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 
@@ -220,11 +221,16 @@ class _ToolkitViewState extends State<ToolkitView>
                       ),
                     ),
                     IconButton(
+                      tooltip: AppLocalizations.of(context).translate(
+                          _isGrid ? 'listView' : 'gridView',
+                        ),
                       onPressed: () => setState(() => _isGrid = !_isGrid),
                       padding: EdgeInsets.zero,
                       alignment: AlignmentDirectional.centerEnd,
-                      constraints:
-                          const BoxConstraints(minWidth: 40, minHeight: 40),
+                      constraints: const BoxConstraints(
+                        minWidth: AppControlSizes.minTouchTarget,
+                        minHeight: AppControlSizes.minTouchTarget,
+                      ),
                       // The glyphs carry ~3 px of built-in side padding;
                       // shift them so the visible edge meets the cards' edge.
                       icon: Transform.translate(

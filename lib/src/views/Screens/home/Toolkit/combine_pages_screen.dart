@@ -137,7 +137,6 @@ class CombinePagesScreen extends StatelessWidget {
                                     onPressed: viewModel.isMerging
                                         ? null
                                         : () => viewModel.rotatePage(index, 1),
-                                    visualDensity: VisualDensity.compact,
                                   ),
                                   IconButton(
                                     icon: Icon(Icons.close,
@@ -146,7 +145,6 @@ class CombinePagesScreen extends StatelessWidget {
                                     onPressed: viewModel.isMerging
                                         ? null
                                         : () => viewModel.removePage(index),
-                                    visualDensity: VisualDensity.compact,
                                   ),
                                   ReorderableDragStartListener(
                                     index: index,

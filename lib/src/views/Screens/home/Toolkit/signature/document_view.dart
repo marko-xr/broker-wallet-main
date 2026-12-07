@@ -644,6 +644,7 @@ class _DocumentViewState extends State<DocumentView> {
               backgroundColor: SignatureColors.redLight,
               elevation: 0,
               leading: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                 key: const ValueKey<String>('editor-back'),
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
                 onPressed: _confirmLeave,

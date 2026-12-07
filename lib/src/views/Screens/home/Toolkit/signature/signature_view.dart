@@ -446,7 +446,6 @@ class _SignatureScreenState extends State<SignatureScreen> {
                 icon: const Icon(Icons.visibility, color: redLight, size: 20),
                 onPressed: () => _previewDocument(document),
                 tooltip: localization.translate('preview'),
-                visualDensity: VisualDensity.compact,
               ),
               PopupMenuButton<String>(
                 icon: Icon(Icons.more_vert, color: colors.onSurfaceVariant),

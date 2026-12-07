@@ -42,6 +42,7 @@ class FeedbackSuccessBottomSheet extends StatelessWidget {
                   ],
                 ),
                 child: IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                   icon: Icon(
                     Icons.close,
                     size: 20,

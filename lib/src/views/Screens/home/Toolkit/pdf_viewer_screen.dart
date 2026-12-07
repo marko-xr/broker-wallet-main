@@ -66,6 +66,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
         backgroundColor: colors.surface,
         elevation: 0,
         leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           icon: Icon(Icons.arrow_back, color: colors.onSurface),
           onPressed: () => Navigator.of(context).pop(),
         ),

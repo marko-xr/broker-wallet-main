@@ -210,24 +210,30 @@ class _SignaturePadViewState extends State<SignaturePadView> {
           for (final color in kSignaturePenColors)
             Builder(builder: (context) {
               final isSelected = color.toARGB32() == _color.toARGB32();
+              // 38 dp swatch + 5 dp all round = a 48 dp touch target.
               return GestureDetector(
                 key: ValueKey<String>('pen-color-${color.toARGB32()}'),
+                behavior: HitTestBehavior.opaque,
                 onTap: () => _changePen(color: color),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 5),
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isSelected ? Colors.grey[800]! : Colors.grey[300]!,
-                      width: isSelected ? 3 : 1,
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color:
+                            isSelected ? Colors.grey[800]! : Colors.grey[300]!,
+                        width: isSelected ? 3 : 1,
+                      ),
                     ),
+                    child: isSelected
+                        ? const Icon(Icons.check,
+                            color: Colors.white, size: 22)
+                        : null,
                   ),
-                  child: isSelected
-                      ? const Icon(Icons.check, color: Colors.white, size: 22)
-                      : null,
                 ),
               );
             }),

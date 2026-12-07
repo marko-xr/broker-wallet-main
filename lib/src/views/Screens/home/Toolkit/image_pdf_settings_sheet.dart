@@ -189,6 +189,7 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
                     ),
                   ),
                   IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close, color: AppColors.white),
                   ),
@@ -512,6 +513,9 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
             counterText: '',
             isDense: true,
             suffixIcon: IconButton(
+              tooltip: AppLocalizations.of(context).translate(
+                  _showPassword ? 'hidePassword' : 'showPassword',
+                ),
               icon:
                   Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
               onPressed: () => setState(() => _showPassword = !_showPassword),

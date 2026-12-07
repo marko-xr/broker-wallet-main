@@ -331,6 +331,7 @@ class _MapViewScreenState extends State<MapViewScreen> {
                       ],
                     ),
                     child: IconButton(
+                      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                       onPressed: () => Navigator.of(context).pop(),
                       icon: Icon(
                         Directionality.of(context) == TextDirection.rtl
@@ -384,6 +385,7 @@ class _MapViewScreenState extends State<MapViewScreen> {
                       ],
                     ),
                     child: IconButton(
+                      tooltip: AppLocalizations.of(context).translate('map'),
                       onPressed: vm.toggleMapType,
                       icon: Icon(
                         vm.mapType == MapType.hybrid
@@ -448,6 +450,7 @@ class _MapViewScreenState extends State<MapViewScreen> {
                         ],
                       ),
                       child: IconButton(
+                        tooltip: AppLocalizations.of(context).translate('myLocation'),
                         onPressed: () => _locateMe(vm, localization),
                         icon: Icon(
                           Icons.my_location,
@@ -535,6 +538,7 @@ class _FloatingSearchBar extends StatelessWidget {
           prefixIcon: Icon(Icons.search, color: colors.primary),
           suffixIcon: controller.text.isNotEmpty
               ? IconButton(
+                  tooltip: AppLocalizations.of(context).translate('clear'),
                   icon: Icon(Icons.clear, color: colors.outline),
                   onPressed: () {
                     controller.clear();

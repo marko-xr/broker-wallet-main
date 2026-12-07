@@ -77,13 +77,9 @@ class SettingsTile extends StatelessWidget {
                     ),
                   ),
                 ),
-              Transform.scale(
-                scale: 0.9,
-                child: Switch(
-                  value: switchValue,
-                  onChanged: onSwitch,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
+              Switch(
+                value: switchValue,
+                onChanged: onSwitch,
               ),
             ],
           )

@@ -382,6 +382,7 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer>
       child: Row(
         children: [
           IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: () => Navigator.of(context).pop(),
             icon: Icon(
               isRTL ? Icons.arrow_forward : Icons.arrow_back,

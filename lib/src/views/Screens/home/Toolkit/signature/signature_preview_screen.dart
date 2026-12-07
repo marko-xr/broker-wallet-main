@@ -244,6 +244,7 @@ class _SignaturePreviewScreenState extends State<SignaturePreviewScreen> {
                   backgroundColor: SignatureColors.redLight,
                   elevation: 0,
                   leading: IconButton(
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                     icon: const Icon(Icons.arrow_back, color: Colors.white),
                     onPressed: saving ? null : () => Navigator.of(context).pop(),
                   ),

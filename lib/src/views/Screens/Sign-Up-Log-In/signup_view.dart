@@ -118,7 +118,7 @@ class _SignUpViewState extends State<SignUpView> {
                       Text(
                         vm.nameError!,
                         style: AppTextStyles.bodyText.copyWith(
-                          color: Colors.red,
+                          color: colors.error,
                           fontSize: 12,
                         ),
                       ),
@@ -162,7 +162,7 @@ class _SignUpViewState extends State<SignUpView> {
                       Text(
                         vm.nameError!,
                         style: AppTextStyles.bodyText.copyWith(
-                          color: Colors.red,
+                          color: colors.error,
                           fontSize: 12,
                         ),
                       ),
@@ -187,7 +187,7 @@ class _SignUpViewState extends State<SignUpView> {
                       Text(
                         localization.translate(vm.emailError!),
                         style: AppTextStyles.bodyText.copyWith(
-                          color: Colors.red,
+                          color: colors.error,
                           fontSize: 12,
                         ),
                       ),
@@ -210,6 +210,9 @@ class _SignUpViewState extends State<SignUpView> {
                       obscureText: !vm.showPassword,
                       hasError: vm.passwordError != null,
                       suffixIcon: IconButton(
+                        tooltip: localization.translate(
+                            vm.showPassword ? 'hidePassword' : 'showPassword',
+                          ),
                         icon: SvgPicture.asset(
                           vm.showPassword
                               ? 'assets/icons/un-hide-password.svg'
@@ -229,7 +232,7 @@ class _SignUpViewState extends State<SignUpView> {
                       Text(
                         vm.passwordError!,
                         style: AppTextStyles.bodyText.copyWith(
-                          color: Colors.red,
+                          color: colors.error,
                           fontSize: 12,
                         ),
                       ),
@@ -247,6 +250,9 @@ class _SignUpViewState extends State<SignUpView> {
                       obscureText: !vm.showConfirmPassword,
                       hasError: vm.confirmPasswordError != null,
                       suffixIcon: IconButton(
+                        tooltip: localization.translate(
+                            vm.showConfirmPassword ? 'hidePassword' : 'showPassword',
+                          ),
                         icon: SvgPicture.asset(
                           vm.showConfirmPassword
                               ? 'assets/icons/un-hide-password.svg'
@@ -266,7 +272,7 @@ class _SignUpViewState extends State<SignUpView> {
                       Text(
                         vm.confirmPasswordError!,
                         style: AppTextStyles.bodyText.copyWith(
-                          color: Colors.red,
+                          color: colors.error,
                           fontSize: 12,
                         ),
                       ),

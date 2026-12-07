@@ -431,12 +431,12 @@ class _EditProfileViewState extends State<EditProfileView> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.1),
+                    color: colors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.photo_camera,
-                    color: Colors.blue,
+                    color: colors.primary,
                     size: 28,
                   ),
                 ),
@@ -470,11 +470,11 @@ class _EditProfileViewState extends State<EditProfileView> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.1),
+                            color: colors.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.camera_alt,
-                              color: Colors.blue, size: 24),
+                          child: Icon(Icons.camera_alt,
+                              color: colors.primary, size: 24),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -524,11 +524,11 @@ class _EditProfileViewState extends State<EditProfileView> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.green.withValues(alpha: 0.1),
+                            color: colors.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.photo_library,
-                              color: Colors.green, size: 24),
+                          child: Icon(Icons.photo_library,
+                              color: colors.primary, size: 24),
                         ),
                         const SizedBox(width: 16),
                         Expanded(

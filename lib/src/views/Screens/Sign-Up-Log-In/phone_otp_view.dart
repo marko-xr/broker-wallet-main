@@ -137,6 +137,7 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       IconButton(
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                         onPressed: () => _navigateBack(context),
                         icon: Icon(Icons.arrow_back_rounded,
                             color: colors.primary, size: 28),

@@ -4,6 +4,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:broker_wallet/src/views/Widgets/map_picker_view.dart';
 import 'package:broker_wallet/src/common/data/picked_location_gate.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 
 // Abstract interface for ViewModels that support location
@@ -114,7 +115,9 @@ class _PickUpInputWidgetState extends State<PickUpInputWidget> {
                       constraints:
                           BoxConstraints(maxWidth: constraints.maxWidth / 2),
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 36),
+                        constraints: const BoxConstraints(
+                          minHeight: AppControlSizes.minTouchTarget,
+                        ),
                         decoration: BoxDecoration(
                           color: vm.hasSelectedLocation
                               ? Color.fromARGB(
@@ -145,7 +148,7 @@ class _PickUpInputWidgetState extends State<PickUpInputWidget> {
                           style: TextButton.styleFrom(
                             foregroundColor: colors.primary,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
-                            minimumSize: Size.zero,
+                            minimumSize: const Size(0, AppControlSizes.minTouchTarget),
                           ),
                           icon: vm.isLocationLoading
                               ? SizedBox(

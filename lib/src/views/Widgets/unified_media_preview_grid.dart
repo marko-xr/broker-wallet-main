@@ -435,22 +435,30 @@ class UnifiedMediaPreviewGrid extends StatelessWidget {
               ),
             ),
           // Remove button
+          // The visible badge is 28 dp; the tap area around it is 48 dp.
           Positioned(
-            top: 8,
-            right: 8,
+            top: 0,
+            right: 0,
             child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => onRemove(index),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.close,
-                  color: Colors.white,
-                  size: 16,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: colors.error.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -154,3 +154,28 @@ class AuthInputStyle {
 
   static Color label(ColorScheme colors) => AppInputStyle.label(colors);
 }
+
+/// Status colours that the Material [ColorScheme] has no slot for (it has an
+/// error colour, but no success or warning). Each is a dark enough shade to be
+/// read as text or as an icon on a white card in the light theme, and a light
+/// shade on the dark theme; a status tint is the colour at a low alpha. Use
+/// these instead of `Colors.green` / `Colors.orange`, which are too pale to
+/// read as words on a pale tint.
+class AppStatusColors {
+  const AppStatusColors._();
+
+  /// Confirmation: verified, ready, done. 5.1:1 on white.
+  static Color success(ColorScheme colors) =>
+      colors.brightness == Brightness.dark
+          ? const Color(0xFF81C784)
+          : const Color(0xFF2E7D32);
+
+  /// Caution: needs attention, pending. 5.4:1 on white.
+  static Color warning(ColorScheme colors) =>
+      colors.brightness == Brightness.dark
+          ? const Color(0xFFFFB74D)
+          : const Color(0xFF9A5B00);
+
+  /// Neutral information: a note, an info banner.
+  static Color info(ColorScheme colors) => colors.primary;
+}

@@ -10,6 +10,8 @@ import 'package:broker_wallet/src/views/Widgets/tool_progress_overlay.dart';
 import 'package:broker_wallet/src/views/Screens/home/Toolkit/combine_pages_screen.dart';
 import 'package:broker_wallet/src/views/Screens/home/Toolkit/pdf_viewer_screen.dart';
 import 'package:broker_wallet/src/services/share/share_live.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/services/combine_pdf/combine_models.dart';
@@ -1273,7 +1275,6 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
               icon: Icon(Icons.visibility, color: Color(0xFFFF9800), size: 20),
               onPressed: () => _previewCombinedDocument(document),
               tooltip: localization.translate('preview'),
-              visualDensity: VisualDensity.compact,
             ),
             PopupMenuButton<String>(
               icon: Icon(Icons.more_vert,
@@ -1771,7 +1772,8 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(note,
-                      style: mutedStyle.copyWith(color: Colors.orange[800])),
+                      style: mutedStyle.copyWith(
+                          color: AppStatusColors.warning(colors))),
                 ),
               Wrap(
                 spacing: 4,
@@ -1782,7 +1784,10 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                     label: Text(localization.translate('combinePreviewFile')),
                     style: TextButton.styleFrom(
                       foregroundColor: const Color(0xFFFF9800),
-                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(
+                        0,
+                        AppControlSizes.minTouchTarget,
+                      ),
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                     ),
                   ),
@@ -1793,7 +1798,10 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                     label: Text(localization.translate('combineSelectPages')),
                     style: TextButton.styleFrom(
                       foregroundColor: const Color(0xFFFF9800),
-                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(
+                        0,
+                        AppControlSizes.minTouchTarget,
+                      ),
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                     ),
                   ),
@@ -1836,7 +1844,6 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
               onPressed:
                   _vm.isMerging ? null : () => _vm.removeSource(source.id),
               tooltip: localization.translate('remove'),
-              visualDensity: VisualDensity.compact,
             ),
           ],
         ),

@@ -400,29 +400,33 @@ class _TypedStampDialogState extends State<_TypedStampDialog> {
             ),
             const SizedBox(height: 8),
             Wrap(
-              spacing: 10,
+              // Each swatch carries its own 7 dp of tap area.
               children: [
                 for (final color in kSignaturePenColors)
                   GestureDetector(
                     key: ValueKey<String>('typed-color-${color.toARGB32()}'),
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => _color = color.toARGB32()),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: color.toARGB32() == _color
-                              ? Colors.grey[800]!
-                              : Colors.grey[300]!,
-                          width: color.toARGB32() == _color ? 3 : 1,
+                    child: Padding(
+                      padding: const EdgeInsets.all(7),
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: color.toARGB32() == _color
+                                ? Colors.grey[800]!
+                                : Colors.grey[300]!,
+                            width: color.toARGB32() == _color ? 3 : 1,
+                          ),
                         ),
+                        child: color.toARGB32() == _color
+                            ? const Icon(Icons.check,
+                                color: Colors.white, size: 18)
+                            : null,
                       ),
-                      child: color.toARGB32() == _color
-                          ? const Icon(Icons.check,
-                              color: Colors.white, size: 18)
-                          : null,
                     ),
                   ),
               ],
@@ -543,28 +547,32 @@ class _DateStampDialogState extends State<_DateStampDialog> {
             ),
             const SizedBox(height: 12),
             Wrap(
-              spacing: 10,
+              // Each swatch carries its own 7 dp of tap area.
               children: [
                 for (final color in kSignaturePenColors)
                   GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => _color = color.toARGB32()),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: color.toARGB32() == _color
-                              ? Colors.grey[800]!
-                              : Colors.grey[300]!,
-                          width: color.toARGB32() == _color ? 3 : 1,
+                    child: Padding(
+                      padding: const EdgeInsets.all(7),
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: color.toARGB32() == _color
+                                ? Colors.grey[800]!
+                                : Colors.grey[300]!,
+                            width: color.toARGB32() == _color ? 3 : 1,
+                          ),
                         ),
+                        child: color.toARGB32() == _color
+                            ? const Icon(Icons.check,
+                                color: Colors.white, size: 18)
+                            : null,
                       ),
-                      child: color.toARGB32() == _color
-                          ? const Icon(Icons.check,
-                              color: Colors.white, size: 18)
-                          : null,
                     ),
                   ),
               ],

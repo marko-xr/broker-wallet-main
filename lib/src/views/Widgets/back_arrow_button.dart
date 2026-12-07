@@ -29,6 +29,7 @@ class BackArrowButton extends StatelessWidget {
     final effectiveBackgroundColor = backgroundColor ?? colors.surface;
 
     Widget button = IconButton(
+      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
       icon: Icon(
         isRTL ? Icons.arrow_back_ios_new : Icons.arrow_back_ios_new,
         color: effectiveIconColor,

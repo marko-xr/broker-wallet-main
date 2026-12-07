@@ -344,6 +344,7 @@ class _MapPickerViewState extends State<MapPickerView> {
         backgroundColor: colors.surface,
         elevation: 0,
         leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
           icon: Icon(Icons.close, color: colors.primary),
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -391,6 +392,7 @@ class _MapPickerViewState extends State<MapPickerView> {
                     prefixIcon: Icon(Icons.search, color: colors.primary),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
+                            tooltip: AppLocalizations.of(context).translate('clear'),
                             icon: Icon(Icons.clear, color: colors.outline),
                             onPressed: () {
                               _searchController.clear();

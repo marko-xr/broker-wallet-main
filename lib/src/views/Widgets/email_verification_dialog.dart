@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
@@ -69,10 +70,10 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.green.withValues(alpha: 0.1),
+                        color: AppStatusColors.success(colors).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                            color: Colors.green.withValues(alpha: 0.3)),
+                            color: AppStatusColors.success(colors).withValues(alpha: 0.3)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,12 +81,12 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                           Row(
                             children: [
                               Icon(Icons.check_circle_outline,
-                                  color: Colors.green[700], size: 20),
+                                  color: AppStatusColors.success(colors), size: 20),
                               const SizedBox(width: 4),
                               Text(
                                 loc.translate('verificationEmailSent'),
                                 style: texts.labelMedium?.copyWith(
-                                  color: Colors.green[800],
+                                  color: AppStatusColors.success(colors),
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -95,14 +96,14 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                           Text(
                             loc.translate('verificationEmailSentTo'),
                             style: texts.bodySmall?.copyWith(
-                              color: Colors.green[800],
+                              color: AppStatusColors.success(colors),
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             widget.email,
                             style: texts.bodyMedium?.copyWith(
-                              color: Colors.green[800],
+                              color: AppStatusColors.success(colors),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -133,17 +134,17 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                           ),
                           const SizedBox(height: 12),
                           _buildStep('1', loc.translate('checkYourEmail'),
-                              Colors.blue),
+                              colors.primary),
                           const SizedBox(height: 8),
                           _buildStep(
                               '2',
                               loc.translate('clickVerificationLink'),
-                              Colors.orange),
+                              colors.primary),
                           const SizedBox(height: 8),
                           _buildStep(
                               '3',
                               loc.translate('clickToConfirmVerification'),
-                              Colors.green),
+                              colors.primary),
                         ],
                       ),
                     ),
@@ -154,15 +155,15 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.orange.withValues(alpha: 0.1),
+                        color: AppStatusColors.warning(colors).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                            color: Colors.orange.withValues(alpha: 0.3)),
+                            color: AppStatusColors.warning(colors).withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         children: [
                           Icon(Icons.security,
-                              color: Colors.orange[700], size: 16),
+                              color: AppStatusColors.warning(colors), size: 16),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(

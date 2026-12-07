@@ -218,8 +218,8 @@ class _SignaturePageCanvasState extends State<SignaturePageCanvas> {
   Widget _buildZoomButtons() {
     Widget button(String key, IconData icon, VoidCallback onTap) {
       return SizedBox(
-        width: 36,
-        height: 36,
+        width: 48,
+        height: 48,
         child: IconButton(
           key: ValueKey<String>(key),
           padding: EdgeInsets.zero,
@@ -233,7 +233,7 @@ class _SignaturePageCanvasState extends State<SignaturePageCanvas> {
     return Material(
       color: Colors.white.withValues(alpha: 0.92),
       elevation: 2,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

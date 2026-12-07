@@ -344,8 +344,8 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
                     color: request.requestType == 'rent'
-                        ? Colors.blue.withValues(alpha: 0.1)
-                        : Colors.green.withValues(alpha: 0.1),
+                        ? colors.tertiary.withValues(alpha: 0.1)
+                        : colors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -354,8 +354,8 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
                         : localization.translate('forSale'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: request.requestType == 'rent'
-                          ? Colors.blue
-                          : Colors.green,
+                          ? colors.tertiary
+                          : colors.primary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -482,8 +482,8 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
                           horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
                         color: offer.offerType == 'rent'
-                            ? Colors.blue.withValues(alpha: 0.1)
-                            : Colors.green.withValues(alpha: 0.1),
+                            ? colors.tertiary.withValues(alpha: 0.1)
+                            : colors.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -492,8 +492,8 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
                             : localization.translate('forSale'),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: offer.offerType == 'rent'
-                              ? Colors.blue
-                              : Colors.green,
+                              ? colors.tertiary
+                              : colors.primary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

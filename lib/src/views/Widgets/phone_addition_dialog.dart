@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
 
@@ -124,10 +125,12 @@ class _PhoneAdditionDialogState extends State<PhoneAdditionDialog> {
                   icon: Icons.sms_outlined,
                   title: loc.translate('phoneVerificationRequired'),
                   text: loc.translate('otpWillBeSent'),
-                  background: Colors.orange.withValues(alpha: 0.08),
-                  foreground: Colors.orange[800]!,
+                  background:
+                      AppStatusColors.warning(colors).withValues(alpha: 0.08),
+                  foreground: AppStatusColors.warning(colors),
                   textColor: colors.onSurface,
-                  borderColor: Colors.orange.withValues(alpha: 0.25),
+                  borderColor:
+                      AppStatusColors.warning(colors).withValues(alpha: 0.25),
                   dense: true,
                 ),
               ],

@@ -118,10 +118,9 @@ class AddBrokersView extends StatelessWidget {
                                     ),
                                     IconButton(
                                       onPressed: vm.clearError,
+                                      tooltip: localization.translate('close'),
                                       icon: Icon(Icons.close,
                                           color: colors.error, size: 18),
-                                      constraints: const BoxConstraints(),
-                                      padding: EdgeInsets.zero,
                                     ),
                                   ],
                                 ),

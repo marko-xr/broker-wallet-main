@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/legal_consent.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -385,6 +386,17 @@ class _SignInViewState extends State<SignInView> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 16),
+                    // A first Google or Apple sign-in creates the account, so
+                    // the agreement is stated here as well.
+                    LegalLinksText(
+                      'continueAgreementNotice',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyText.copyWith(
+                        fontSize: 12,
+                        color: colors.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
                     const SizedBox(height: 30),
                     Center(
                       child: Wrap(
@@ -609,7 +621,7 @@ class _LoginTabs extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: method == LoginMethod.phone
-                      ? colors.primary
+                      ? AppColors.primaryFill
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(26),
                 ),
@@ -635,7 +647,7 @@ class _LoginTabs extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: method == LoginMethod.email
-                      ? colors.primary
+                      ? AppColors.primaryFill
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(26),
                 ),

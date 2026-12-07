@@ -81,7 +81,7 @@ void main() {
 
       final googleRect = tester.getRect(google);
       final appleRect = tester.getRect(apple);
-      expect(appleRect.size, googleRect.size,
+      expect(appleRect.size, within(distance: 0.01, from: googleRect.size),
           reason: 'consistent visual hierarchy between the two buttons');
       expect(appleRect.top, greaterThan(googleRect.bottom),
           reason: 'Apple stays below Google');

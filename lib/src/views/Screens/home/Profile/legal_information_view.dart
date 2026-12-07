@@ -159,7 +159,20 @@ class _PrivacyReferenceState extends State<_PrivacyReference> {
   @override
   void initState() {
     super.initState();
-    _recognizer = TapGestureRecognizer()..onTap = () => context.push('/privacy-policy');
+    _recognizer = TapGestureRecognizer()..onTap = _openPrivacy;
+  }
+
+  void _openPrivacy() {
+    // A router page (Profile, Help) keeps to the router. Opened directly from
+    // Sign up the visitor is signed out, and the protected route would send
+    // them back to Welcome.
+    if (ModalRoute.of(context)?.settings is Page) {
+      context.push('/privacy-policy');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const PrivacyPolicyView()),
+      );
+    }
   }
 
   @override

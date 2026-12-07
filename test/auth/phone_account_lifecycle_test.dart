@@ -794,7 +794,8 @@ void main() {
       final auth = _PhoneAuth();
       final vm = await _authVM(tester, auth);
       final signup = SignUpViewModel(phoneAuthEnabled: true)
-        ..setPhone('0501234567');
+        ..setPhone('0501234567')
+        ..setTermsAccepted(true);
       addTearDown(signup.dispose);
       await tester.pumpWidget(_app(_formRouter(signup.signUpWithPhone), vm));
       await tester.pump();

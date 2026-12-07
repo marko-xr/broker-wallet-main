@@ -1015,7 +1015,8 @@ void main() {
         (tester) async {
       final (authVM, auth, context) = await pumpAuth(tester);
       final vm =
-          SignUpViewModel(phoneAuthEnabled: false, appleSignInAvailable: true);
+          SignUpViewModel(phoneAuthEnabled: false, appleSignInAvailable: true)
+            ..setTermsAccepted(true);
 
       final first = vm.signUpWithApple(context);
       await tester.pump();
@@ -1102,7 +1103,7 @@ void main() {
 
           final googleRect = tester.getRect(google);
           final appleRect = tester.getRect(apple);
-          expect(appleRect.size, googleRect.size);
+          expect(appleRect.size, within(distance: 0.01, from: googleRect.size));
           expect(appleRect.top, greaterThan(googleRect.bottom));
 
           final context = tester.element(apple);

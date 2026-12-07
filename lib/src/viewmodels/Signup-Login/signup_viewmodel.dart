@@ -88,6 +88,29 @@ class SignUpViewModel extends ChangeNotifier {
 
   SignupMethod signupMethod = initialSignupMethod;
 
+  bool _termsAccepted = false;
+  bool _showTermsError = false;
+
+  /// Whether the Terms & Conditions and Privacy Policy box is ticked.
+  bool get termsAccepted => _termsAccepted;
+
+  /// Whether someone tried to continue without ticking it.
+  bool get showTermsError => _showTermsError;
+
+  void setTermsAccepted(bool value) {
+    _termsAccepted = value;
+    if (value) _showTermsError = false;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// No account is created from this screen before the agreement is ticked.
+  bool _requireTerms() {
+    if (_termsAccepted) return true;
+    _showTermsError = true;
+    if (!_disposed) notifyListeners();
+    return false;
+  }
+
   // Setters updating controller text and notifying listeners.
   void setName(String value) {
     if (nameController.text != value) {
@@ -304,7 +327,9 @@ class SignUpViewModel extends ChangeNotifier {
     if (_googleInProgress || _appleInProgress) return;
     // Resolved before any await: the messages below may show after it.
     final loc = AppLocalizations.of(context);
-    if (!_validateEmailForm(loc.translate)) return;
+    // Both are checked, so the field errors and the agreement show together.
+    final agreed = _requireTerms();
+    if (!_validateEmailForm(loc.translate) || !agreed) return;
 
     _setLoading(true);
     _clearErrors();
@@ -447,6 +472,7 @@ class SignUpViewModel extends ChangeNotifier {
       _phoneError = translate('invalidUAEPhoneNumber');
       valid = false;
     }
+    if (!_requireTerms()) valid = false;
     if (!valid || phoneE164 == null) {
       if (!_disposed) notifyListeners();
       return;
@@ -495,6 +521,7 @@ class SignUpViewModel extends ChangeNotifier {
   /// so it can never create a second account for an existing one.
   Future<void> signUpWithGoogle(BuildContext context) async {
     if (_isLoading || _googleInProgress || _appleInProgress) return;
+    if (!_requireTerms()) return;
     final authVM = context.read<AuthViewModel>();
     _googleInProgress = true;
     if (!_disposed) notifyListeners();
@@ -522,6 +549,7 @@ class SignUpViewModel extends ChangeNotifier {
   Future<void> signUpWithApple(BuildContext context) async {
     if (!isAppleSignInAvailable) return;
     if (_isLoading || _googleInProgress || _appleInProgress) return;
+    if (!_requireTerms()) return;
     final authVM = context.read<AuthViewModel>();
     _appleInProgress = true;
     if (!_disposed) notifyListeners();

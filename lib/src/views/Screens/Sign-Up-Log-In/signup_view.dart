@@ -18,6 +18,7 @@ import 'package:broker_wallet/src/views/Widgets/apple_logo_icon.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
 import 'package:broker_wallet/src/views/Widgets/email_suggestion_hint.dart';
+import 'package:broker_wallet/src/views/Widgets/legal_consent.dart';
 
 class SignUpView extends StatefulWidget {
   const SignUpView({
@@ -36,6 +37,24 @@ class _SignUpViewState extends State<SignUpView> {
   // Navigation after a successful sign-up is owned solely by the GoRouter
   // redirect in app.dart. `authVM.isLoading` is still read below, but only as
   // auth *operation* state for the submit button — never as bootstrap state.
+
+  final _agreementKey = GlobalKey();
+
+  /// Runs one of the sign-up actions, and brings the agreement into view when
+  /// it is what stopped it (the social buttons sit below it).
+  void _submit(SignUpViewModel vm, Future<void> Function() action) {
+    action();
+    if (!vm.showTermsError) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final agreement = _agreementKey.currentContext;
+      if (agreement == null) return;
+      Scrollable.ensureVisible(
+        agreement,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 250),
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -282,8 +301,16 @@ class _SignUpViewState extends State<SignUpView> {
 
                   // Conditional spacing based on signup method
                   SizedBox(
-                    height: vm.signupMethod == SignupMethod.phone ? 136 : 40,
+                    height: vm.signupMethod == SignupMethod.phone ? 72 : 16,
                   ),
+
+                  TermsAgreementField(
+                    key: _agreementKey,
+                    value: vm.termsAccepted,
+                    onChanged: vm.setTermsAccepted,
+                    showError: vm.showTermsError,
+                  ),
+                  const SizedBox(height: 16),
 
                   // Sign Up Button
                   SizedBox(
@@ -292,13 +319,12 @@ class _SignUpViewState extends State<SignUpView> {
                     child: ElevatedButton(
                       onPressed: (vm.isLoading || authVM.isLoading)
                           ? null
-                          : () {
-                              if (vm.signupMethod == SignupMethod.phone) {
-                                vm.signUpWithPhone(context);
-                              } else {
-                                vm.signUp(context);
-                              }
-                            },
+                          : () => _submit(
+                                vm,
+                                () => vm.signupMethod == SignupMethod.phone
+                                    ? vm.signUpWithPhone(context)
+                                    : vm.signUp(context),
+                              ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryFill,
                         shape: RoundedRectangleBorder(
@@ -397,7 +423,8 @@ class _SignUpViewState extends State<SignUpView> {
                                 vm.isGoogleSignInInProgress ||
                                 vm.isAppleSignInInProgress)
                             ? null
-                            : () => vm.signUpWithGoogle(context),
+                            : () => _submit(
+                                vm, () => vm.signUpWithGoogle(context)),
                         colors,
                         busy: vm.isGoogleSignInInProgress,
                       ),
@@ -416,7 +443,8 @@ class _SignUpViewState extends State<SignUpView> {
                                   vm.isGoogleSignInInProgress ||
                                   vm.isAppleSignInInProgress)
                               ? null
-                              : () => vm.signUpWithApple(context),
+                              : () => _submit(
+                                  vm, () => vm.signUpWithApple(context)),
                           colors,
                           busy: vm.isAppleSignInInProgress,
                           icon: const AppleLogoIcon(),
@@ -652,7 +680,7 @@ class _SignupTabs extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: method == SignupMethod.phone
-                      ? colors.primary
+                      ? AppColors.primaryFill
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(26),
                 ),
@@ -678,7 +706,7 @@ class _SignupTabs extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: method == SignupMethod.email
-                      ? colors.primary
+                      ? AppColors.primaryFill
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(26),
                 ),

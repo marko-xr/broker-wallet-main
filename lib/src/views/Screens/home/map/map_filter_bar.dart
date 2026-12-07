@@ -8,6 +8,7 @@ import 'package:broker_wallet/src/services/map_filter_controller.dart';
 import 'package:broker_wallet/src/services/map_layer_controls.dart';
 import 'package:broker_wallet/src/services/map_location_data.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
@@ -675,7 +676,7 @@ class _MapFilterChip extends StatelessWidget {
                 SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(
+                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                     strokeWidth: 2,
                     color: foreground,
                   ),

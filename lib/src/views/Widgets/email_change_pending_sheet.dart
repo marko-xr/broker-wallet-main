@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
 import 'package:broker_wallet/src/viewmodels/email_change_viewmodel.dart';
@@ -137,7 +138,7 @@ class _EmailChangePendingSheetState extends State<EmailChangePendingSheet> {
                     child: vm.isCheckingStatus
                         ? SizedBox.square(
                             dimension: 20,
-                            child: CircularProgressIndicator(
+                            child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                               strokeWidth: 2,
                               color: colors.onPrimary,
                             ),

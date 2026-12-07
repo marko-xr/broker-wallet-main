@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -61,7 +62,7 @@ class OfferMediaUploadStatus extends StatelessWidget {
     Widget spinner(double? value) => SizedBox(
           width: indicatorSize,
           height: indicatorSize,
-          child: CircularProgressIndicator(
+          child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
             value: value,
             strokeWidth: 3,
             color: Colors.white,

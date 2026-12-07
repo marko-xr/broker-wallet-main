@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:chewie/chewie.dart';
@@ -48,8 +49,10 @@ class _UniversalMediaViewerState extends State<UniversalMediaViewer> {
       showControls: widget.showControls,
       placeholder: Container(
         color: Colors.black,
-        child: const Center(
-          child: CircularProgressIndicator(),
+        child: Center(
+          child: CircularProgressIndicator(
+            semanticsLabel: loadingSemanticsLabel(context),
+          ),
         ),
       ),
       errorBuilder: (context, errorMessage) {
@@ -95,8 +98,10 @@ class _UniversalMediaViewerState extends State<UniversalMediaViewer> {
       child: CachedNetworkImage(
         imageUrl: widget.media.downloadUrl,
         fit: BoxFit.contain,
-        placeholder: (context, url) => const Center(
-          child: CircularProgressIndicator(),
+        placeholder: (context, url) => Center(
+          child: CircularProgressIndicator(
+            semanticsLabel: loadingSemanticsLabel(context),
+          ),
         ),
         errorWidget: (context, url, error) => const Center(
           child: Icon(Icons.broken_image, size: 64),
@@ -109,8 +114,8 @@ class _UniversalMediaViewerState extends State<UniversalMediaViewer> {
     if (_chewieController == null || !_videoController!.value.isInitialized) {
       return Container(
         color: Colors.black,
-        child: const Center(
-          child: CircularProgressIndicator(color: Colors.white),
+        child: Center(
+          child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context), color: Colors.white),
         ),
       );
     }
@@ -194,8 +199,10 @@ class MediaThumbnailTile extends StatelessWidget {
         return CachedNetworkImage(
           imageUrl: media.thumbnailUrl ?? media.downloadUrl,
           fit: BoxFit.cover,
-          placeholder: (context, url) => const Center(
-            child: CircularProgressIndicator(),
+          placeholder: (context, url) => Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: loadingSemanticsLabel(context),
+            ),
           ),
           errorWidget: (context, url, error) => const Icon(Icons.broken_image),
         );

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/input/input_formatters.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -840,10 +841,12 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
         ] else if (_vm.documents.isEmpty) ...[
           // The library is only called empty once it has really been read.
           if (_vm.isWaitingForAccount)
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.all(40),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: CircularProgressIndicator(
+                  semanticsLabel: loadingSemanticsLabel(context),
+                )),
               ),
             )
           else if (_vm.loadFailed)

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 
 /// Shows [child] only once [delay] has passed, fading it in, and nothing
@@ -73,7 +74,9 @@ class ListLoadingIndicator extends StatelessWidget {
       height: MediaQuery.sizeOf(context).height * 0.6,
       child: DelayedReveal(
         delay: delay,
-        child: const Center(child: CircularProgressIndicator()),
+        child: Center(child: CircularProgressIndicator(
+          semanticsLabel: loadingSemanticsLabel(context),
+        )),
       ),
     );
   }

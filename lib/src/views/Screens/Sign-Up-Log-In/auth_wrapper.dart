@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -36,9 +37,9 @@ class AuthWrapper extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (checking)
-                const SizedBox.square(
+                SizedBox.square(
                   dimension: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context), strokeWidth: 2),
                 )
               else
                 Icon(Icons.wifi_off,

@@ -4,6 +4,7 @@ import 'package:broker_wallet/src/data/models/ScreensModel/request_model.dart';
 import 'package:broker_wallet/src/services/ScreenServices/offer_service.dart';
 import 'package:broker_wallet/src/services/ScreenServices/request_service.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -105,7 +106,9 @@ class _MatchDetailsViewState extends State<MatchDetailsView> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator(
+            semanticsLabel: loadingSemanticsLabel(context),
+          ))
           : _error != null
               ? _buildErrorState(localization)
               : _buildContent(context, localization),

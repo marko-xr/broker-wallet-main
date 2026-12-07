@@ -3,6 +3,7 @@ import 'package:broker_wallet/src/viewmodels/notification_settings_viewmodel.dar
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/repositories/user_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:provider/provider.dart';
 
 class NotificationSettingsView extends StatefulWidget {
@@ -47,7 +48,9 @@ class _NotificationSettingsViewState extends State<NotificationSettingsView> {
                   .translate('notificationSettings')),
             ),
             body: vm.isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? Center(child: CircularProgressIndicator(
+                  semanticsLabel: loadingSemanticsLabel(context),
+                ))
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [

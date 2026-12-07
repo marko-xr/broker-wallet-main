@@ -3,6 +3,7 @@ import 'package:broker_wallet/src/viewmodels/notification_viewmodel.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/views/Widgets/delete_confirmation_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -50,7 +51,9 @@ class _NotificationsListViewState extends State<NotificationsListView> {
         final feed = RefreshIndicator(
           onRefresh: () => _onRefresh(vm),
           child: vm.isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? Center(child: CircularProgressIndicator(
+                semanticsLabel: loadingSemanticsLabel(context),
+              ))
               : vm.isEmpty && vm.isOffline
                   ? _StatusState(
                       icon: Icons.cloud_off_outlined,

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
@@ -531,7 +532,7 @@ class _MapPickerViewState extends State<MapPickerView> {
                               ? SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(
+                                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                                     strokeWidth: 2,
                                     color: colors.primary,
                                   ),
@@ -596,7 +597,7 @@ class _MapPickerViewState extends State<MapPickerView> {
                                     SizedBox(
                                       width: 12,
                                       height: 12,
-                                      child: CircularProgressIndicator(
+                                      child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                                         strokeWidth: 1.5,
                                         color: colors.primary,
                                       ),

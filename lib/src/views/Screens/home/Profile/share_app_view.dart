@@ -2,6 +2,7 @@
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/services.dart';
 import 'package:broker_wallet/src/services/share/share_live.dart';
 import 'package:broker_wallet/src/services/share/share_models.dart';
@@ -424,10 +425,10 @@ class _ShareAppViewState extends State<ShareAppView>
             ),
           ),
           icon: _isSharing
-              ? const SizedBox(
+              ? SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context), strokeWidth: 2))
               : const Icon(Icons.share_rounded, size: 20),
           label: Text(
             _isSharing ? loc.translate('sharing') : loc.translate('share'),

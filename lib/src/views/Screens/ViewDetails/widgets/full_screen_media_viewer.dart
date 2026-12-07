@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_gallery_widget.dart';
 import 'package:broker_wallet/src/views/Screens/home/Toolkit/pdf_viewer_screen.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -644,8 +645,8 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer>
       loadingBuilder: (context, event) {
         return Container(
           color: Colors.black,
-          child: const Center(
-            child: CircularProgressIndicator(
+          child: Center(
+            child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
               color: Colors.white,
             ),
           ),
@@ -685,8 +686,8 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer>
     if (chewieController == null) {
       return Container(
         color: Colors.black,
-        child: const Center(
-          child: CircularProgressIndicator(
+        child: Center(
+          child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
             color: Colors.white,
           ),
         ),

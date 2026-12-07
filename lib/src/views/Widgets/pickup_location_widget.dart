@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -154,7 +155,7 @@ class _PickUpInputWidgetState extends State<PickUpInputWidget> {
                               ? SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(
+                                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                                     strokeWidth: 2,
                                     color: colors.primary,
                                   ),

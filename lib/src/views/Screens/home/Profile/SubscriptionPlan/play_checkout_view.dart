@@ -10,6 +10,7 @@ import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/su
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_presentation.dart';
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -86,7 +87,9 @@ class _PlayCheckoutViewState extends State<PlayCheckoutView> {
       children: switch (_step) {
         _PlayStep.loading || _PlayStep.buying => [
             const SizedBox(height: 32),
-            const Center(child: CircularProgressIndicator()),
+            Center(child: CircularProgressIndicator(
+              semanticsLabel: loadingSemanticsLabel(context),
+            )),
             const SizedBox(height: 12),
             SubBodyText(
               loc.translate(_step == _PlayStep.loading

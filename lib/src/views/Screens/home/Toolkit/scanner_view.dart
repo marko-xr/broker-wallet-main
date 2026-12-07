@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -834,10 +835,12 @@ class _ScannerViewState extends State<ScannerView> {
                   ),
                 ),
         ] else if (_vm.isLoading || _vm.isWaitingForAccount)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: CircularProgressIndicator(
+                semanticsLabel: loadingSemanticsLabel(context),
+              )),
             ),
           )
         else if (_vm.loadFailed)

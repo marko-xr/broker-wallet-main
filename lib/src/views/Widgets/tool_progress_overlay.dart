@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 
 /// The one progress indicator of a toolbox screen while it makes or saves a
@@ -62,7 +63,7 @@ class ToolProgressOverlay extends StatelessWidget {
                     SizedBox(
                       width: 26,
                       height: 26,
-                      child: CircularProgressIndicator(
+                      child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                         strokeWidth: 2.5,
                         valueColor: AlwaysStoppedAnimation<Color>(color),
                       ),

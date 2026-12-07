@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'dart:io';
 
@@ -258,10 +259,10 @@ class PlanPreview extends StatelessWidget {
               Container(
                 color: Colors.black45,
                 alignment: Alignment.center,
-                child: const SizedBox(
+                child: SizedBox(
                   width: 22,
                   height: 22,
-                  child: CircularProgressIndicator(
+                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                     strokeWidth: 2,
                     color: Colors.white,
                   ),

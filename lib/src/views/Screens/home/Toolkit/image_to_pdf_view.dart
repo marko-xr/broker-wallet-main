@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -795,10 +796,12 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
         ] else if (_vm.documents.isEmpty) ...[
           // The library is only called empty once it has really been read.
           if (_vm.isWaitingForAccount)
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.all(40),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: CircularProgressIndicator(
+                  semanticsLabel: loadingSemanticsLabel(context),
+                )),
               ),
             )
           else if (_vm.loadFailed)
@@ -1208,11 +1211,11 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
           gaplessPlayback: true,
         );
       case ImageItemStatus.checking:
-        thumbnail = const Center(
+        thumbnail = Center(
           child: SizedBox(
             width: 22,
             height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context), strokeWidth: 2),
           ),
         );
       case ImageItemStatus.failed:

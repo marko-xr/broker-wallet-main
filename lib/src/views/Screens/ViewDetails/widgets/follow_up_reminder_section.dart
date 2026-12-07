@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/data/models/follow_up_reminder.dart';
 import 'package:broker_wallet/src/repositories/follow_up_reminder_repository.dart';
@@ -69,11 +70,11 @@ class _FollowUpReminderSectionState extends State<FollowUpReminderSection> {
     final theme = Theme.of(context);
     switch (_vm.state) {
       case FollowUpLoadState.loading:
-        return const Align(
+        return Align(
           alignment: AlignmentDirectional.centerStart,
           child: SizedBox.square(
             dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context), strokeWidth: 2),
           ),
         );
       case FollowUpLoadState.offline:

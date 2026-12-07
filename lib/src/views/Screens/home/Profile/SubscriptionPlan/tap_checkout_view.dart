@@ -11,6 +11,7 @@ import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/su
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_presentation.dart';
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -202,7 +203,9 @@ class _TapCheckoutViewState extends State<TapCheckoutView> {
       children: switch (step) {
         TapCheckoutStep.preparing => [
             const SizedBox(height: 32),
-            const Center(child: CircularProgressIndicator()),
+            Center(child: CircularProgressIndicator(
+              semanticsLabel: loadingSemanticsLabel(context),
+            )),
             const SizedBox(height: 12),
             SubBodyText(loc.translate('subCheckoutLoadingCard'), center: true),
           ],
@@ -216,7 +219,9 @@ class _TapCheckoutViewState extends State<TapCheckoutView> {
           ),
         TapCheckoutStep.confirming => [
             const SizedBox(height: 32),
-            const Center(child: CircularProgressIndicator()),
+            Center(child: CircularProgressIndicator(
+              semanticsLabel: loadingSemanticsLabel(context),
+            )),
             SubMessage(
               icon: Icons.verified_user_outlined,
               title: loc.translate('subCheckoutConfirmingTitle'),
@@ -361,8 +366,10 @@ class _TapCheckoutViewState extends State<TapCheckoutView> {
               // Tap draws its own fields inside this element.
               SizedBox(height: 240, child: card.view()),
               if (!_cardReady)
-                const Positioned.fill(
-                  child: Center(child: CircularProgressIndicator()),
+                Positioned.fill(
+                  child: Center(child: CircularProgressIndicator(
+                    semanticsLabel: loadingSemanticsLabel(context),
+                  )),
                 ),
             ],
           ),

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/services/signature/signature_geometry.dart';
 import 'package:broker_wallet/src/services/signature/signature_models.dart';
 import 'package:broker_wallet/src/services/signature/signature_page_renderer.dart';
@@ -216,7 +217,9 @@ class _SignaturePageCanvasState extends State<SignaturePageCanvas> {
   }
 
   Widget _buildZoomButtons() {
-    Widget button(String key, IconData icon, VoidCallback onTap) {
+    final localization = AppLocalizations.of(context);
+    Widget button(
+        String key, IconData icon, String tooltip, VoidCallback onTap) {
       return SizedBox(
         width: 48,
         height: 48,
@@ -224,6 +227,7 @@ class _SignaturePageCanvasState extends State<SignaturePageCanvas> {
           key: ValueKey<String>(key),
           padding: EdgeInsets.zero,
           iconSize: 20,
+          tooltip: tooltip,
           icon: Icon(icon),
           onPressed: onTap,
         ),
@@ -237,9 +241,12 @@ class _SignaturePageCanvasState extends State<SignaturePageCanvas> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          button('zoom-in', Icons.add, () => _zoomTo(_zoom * 1.5)),
-          button('zoom-out', Icons.remove, () => _zoomTo(_zoom / 1.5)),
-          button('zoom-reset', Icons.fit_screen, () => _zoomTo(1)),
+          button('zoom-in', Icons.add, localization.translate('sigZoomIn'),
+              () => _zoomTo(_zoom * 1.5)),
+          button('zoom-out', Icons.remove, localization.translate('sigZoomOut'),
+              () => _zoomTo(_zoom / 1.5)),
+          button('zoom-reset', Icons.fit_screen,
+              localization.translate('sigZoomFit'), () => _zoomTo(1)),
         ],
       ),
     );

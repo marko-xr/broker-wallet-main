@@ -9,6 +9,7 @@ import 'package:broker_wallet/src/services/ScreenServices/request_service.dart';
 import 'package:broker_wallet/src/services/offers_local_cache.dart';
 import 'package:broker_wallet/src/services/requests_local_cache.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 
 /// Looks a record up by id; null when it is not there or cannot be read.
 typedef RecordLookup<T> = Future<T?> Function(String id);
@@ -158,7 +159,9 @@ class _NotificationRecordScreenState<T extends Object>
           key: const ValueKey('notification-record-waiting'),
           appBar: _showSpinner ? AppBar() : null,
           body: _showSpinner
-              ? const Center(child: CircularProgressIndicator())
+              ? Center(child: CircularProgressIndicator(
+                semanticsLabel: loadingSemanticsLabel(context),
+              ))
               : const SizedBox.expand(),
         );
       },

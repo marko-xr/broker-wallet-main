@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
@@ -147,7 +148,7 @@ class _PhoneOtpDialogState extends State<PhoneOtpDialog> {
               ? SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(
+                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                     strokeWidth: 2,
                     color: colors.onPrimary,
                   ),

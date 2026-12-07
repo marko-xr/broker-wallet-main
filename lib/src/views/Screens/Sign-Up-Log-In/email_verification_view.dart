@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/signup_viewmodel.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:flutter/material.dart';
@@ -196,7 +197,7 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
                         SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(
+                          child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                             strokeWidth: 2,
                             color: colors.primary,
                           ),

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -89,7 +90,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  CircularProgressIndicator(color: colors.primary),
+                  CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context), color: colors.primary),
                   const SizedBox(height: 16),
                   Text(
                     loc.translate('loadingPdf'),

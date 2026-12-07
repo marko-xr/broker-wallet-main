@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -1173,7 +1174,7 @@ class _CompactMediaPreviewState extends State<_CompactMediaPreview> {
                         child: SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(
+                          child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                             strokeWidth: 2,
                             color: locationInfo.color,
                           ),

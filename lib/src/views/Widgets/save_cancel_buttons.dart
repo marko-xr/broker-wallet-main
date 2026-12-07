@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/input/form_submit_signal.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
@@ -178,10 +179,10 @@ class SaveCancelButtons extends StatelessWidget {
                     padding: EdgeInsets.zero,
                   ),
                   child: isLoading && showProgress
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: _progressSize,
                           width: _progressSize,
-                          child: CircularProgressIndicator(
+                          child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                             strokeWidth: 2,
                             valueColor:
                                 AlwaysStoppedAnimation<Color>(Colors.white),

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
@@ -137,7 +138,7 @@ class _PasswordResetRequestSheetState extends State<PasswordResetRequestSheet> {
         child: vm.isSubmitting
             ? SizedBox.square(
                 dimension: 20,
-                child: CircularProgressIndicator(
+                child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                   strokeWidth: 2,
                   color: colors.onPrimary,
                 ),

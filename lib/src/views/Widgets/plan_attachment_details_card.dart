@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter/material.dart';
@@ -194,7 +195,7 @@ class _PlanAttachmentDetailsCardState extends State<PlanAttachmentDetailsCard> {
                         ? SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(
+                            child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                               strokeWidth: 2,
                               color: colors.onPrimary,
                             ),
@@ -232,7 +233,7 @@ class _PlanAttachmentDetailsCardState extends State<PlanAttachmentDetailsCard> {
                         ? SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(
+                            child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                               strokeWidth: 2,
                               color: colors.primary,
                             ),

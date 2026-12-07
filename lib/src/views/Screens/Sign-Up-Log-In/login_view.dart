@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -448,7 +449,7 @@ class _SignInViewState extends State<SignInView> {
               SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(
+                child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                   strokeWidth: 2,
                   color: colors.primary,
                 ),
@@ -493,10 +494,10 @@ class _ButtonSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: 20,
       width: 20,
-      child: CircularProgressIndicator(
+      child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
         strokeWidth: 2,
         valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
       ),

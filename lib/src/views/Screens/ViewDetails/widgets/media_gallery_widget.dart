@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_cache_manager.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/full_screen_media_viewer.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_loading_placeholder.dart';
@@ -675,7 +676,7 @@ class _OptimizedMediaGalleryWidgetState
             child: SizedBox(
               width: 24,
               height: 24,
-              child: CircularProgressIndicator(
+              child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                 strokeWidth: 2,
                 valueColor: AlwaysStoppedAnimation<Color>(
                   Theme.of(context).colorScheme.primary,
@@ -775,11 +776,11 @@ class _OptimizedMediaGalleryWidgetState
         if (localFileSnapshot.connectionState == ConnectionState.waiting) {
           return Container(
             color: Colors.black,
-            child: const Center(
+            child: Center(
               child: SizedBox(
                 width: 24,
                 height: 24,
-                child: CircularProgressIndicator(
+                child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                   strokeWidth: 2,
                   valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                 ),
@@ -1315,11 +1316,11 @@ class _OptimizedVideoPlayerWidgetState
         ),
         placeholder: Container(
           color: Colors.black,
-          child: const Center(
+          child: Center(
             child: SizedBox(
               width: 24,
               height: 24,
-              child: CircularProgressIndicator(
+              child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                 strokeWidth: 2,
                 valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
               ),
@@ -1398,11 +1399,11 @@ class _OptimizedVideoPlayerWidgetState
     if (_isLoading) {
       return Container(
         color: Colors.black,
-        child: const Center(
+        child: Center(
           child: SizedBox(
             width: 24,
             height: 24,
-            child: CircularProgressIndicator(
+            child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
               strokeWidth: 2,
               valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
             ),
@@ -1453,11 +1454,11 @@ class _OptimizedVideoPlayerWidgetState
 
     return Container(
       color: Colors.black,
-      child: const Center(
+      child: Center(
         child: SizedBox(
           width: 24,
           height: 24,
-          child: CircularProgressIndicator(
+          child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
             strokeWidth: 2,
             valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
           ),
@@ -1654,10 +1655,10 @@ class _OfferVideoTileState extends State<OfferVideoTile> {
     final Widget centre;
     switch (_state) {
       case _VideoTilePhase.refreshing:
-        centre = const SizedBox(
+        centre = SizedBox(
           width: 28,
           height: 28,
-          child: CircularProgressIndicator(
+          child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
             strokeWidth: 2,
             valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
           ),

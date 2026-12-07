@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/viewmodels/change_password_viewmodel.dart';
 import 'package:broker_wallet/src/views/Widgets/password_form_field.dart';
@@ -136,7 +137,7 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
                         child: vm.isSubmitting
                             ? SizedBox.square(
                                 dimension: 20,
-                                child: CircularProgressIndicator(
+                                child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                                   strokeWidth: 2,
                                   color: colors.onPrimary,
                                 ),

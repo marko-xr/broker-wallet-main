@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -292,7 +293,7 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                         ? SizedBox(
                                             width: 18,
                                             height: 18,
-                                            child: CircularProgressIndicator(
+                                            child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                                               strokeWidth: 2,
                                               color: colors.primary,
                                             ),

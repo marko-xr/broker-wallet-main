@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/views/Widgets/user_screen_header.dart';
 import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:flutter/material.dart' hide SearchBar;
@@ -125,10 +126,12 @@ class SearchView extends StatelessWidget {
     AppLocalizations l,
   ) {
     if (vm.isLoading) {
-      return const [
+      return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: CircularProgressIndicator(
+            semanticsLabel: loadingSemanticsLabel(context),
+          )),
         ),
       ];
     }

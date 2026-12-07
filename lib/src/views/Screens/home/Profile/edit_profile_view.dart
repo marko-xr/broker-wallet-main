@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
@@ -200,7 +201,9 @@ class _EditProfileViewState extends State<EditProfileView> {
                 backgroundColor: colors.surface,
               ),
               body: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? Center(child: CircularProgressIndicator(
+                    semanticsLabel: loadingSemanticsLabel(context),
+                  ))
                   : SafeArea(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
@@ -271,7 +274,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircularProgressIndicator(
+                      CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                         strokeWidth: 4,
                         color: colors.primary,
                       ),

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -235,7 +236,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
               children: [
                 SizedBox.square(
                   dimension: 14,
-                  child: CircularProgressIndicator(
+                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                     strokeWidth: 2,
                     color: colors.error,
                   ),
@@ -259,7 +260,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
             child: vm.isDeleting
                 ? SizedBox.square(
                     dimension: 20,
-                    child: CircularProgressIndicator(
+                    child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                       strokeWidth: 2,
                       color: colors.onError,
                     ),
@@ -332,7 +333,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
             child: vm.isSendingCode
                 ? SizedBox.square(
                     dimension: 18,
-                    child: CircularProgressIndicator(
+                    child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                       strokeWidth: 2,
                       color: colors.primary,
                     ),
@@ -392,7 +393,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
             children: [
               SizedBox.square(
                 dimension: 14,
-                child: CircularProgressIndicator(
+                child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                   strokeWidth: 2,
                   color: colors.error,
                 ),
@@ -416,7 +417,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
           child: vm.isDeleting
               ? SizedBox.square(
                   dimension: 20,
-                  child: CircularProgressIndicator(
+                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                     strokeWidth: 2,
                     color: colors.onError,
                   ),
@@ -514,7 +515,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
             children: [
               SizedBox.square(
                 dimension: 14,
-                child: CircularProgressIndicator(
+                child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                   strokeWidth: 2,
                   color: colors.error,
                 ),
@@ -538,7 +539,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
           child: busy
               ? SizedBox.square(
                   dimension: 20,
-                  child: CircularProgressIndicator(
+                  child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                     strokeWidth: 2,
                     color: colors.onError,
                   ),

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -494,8 +495,10 @@ class UnifiedMediaPreviewGrid extends StatelessWidget {
               fit: BoxFit.cover,
               placeholder: (context, url) => Container(
                 color: colors.surfaceContainerHighest,
-                child: const Center(
-                  child: CircularProgressIndicator(),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: loadingSemanticsLabel(context),
+                  ),
                 ),
               ),
               errorWidget: (context, url, error) {
@@ -790,7 +793,7 @@ class _HeicAwareImageState extends State<HeicAwareImage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  CircularProgressIndicator(
+                  CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: 8),

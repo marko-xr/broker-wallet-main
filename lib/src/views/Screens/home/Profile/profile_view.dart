@@ -1,5 +1,6 @@
 // lib/src/views/profile/profile_view.dart
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
@@ -53,9 +54,11 @@ class ProfileView extends StatelessWidget {
 
           // Show loading state while user data is being fetched
           if (vm.isLoading) {
-            return const Scaffold(
+            return Scaffold(
               body: Center(
-                child: CircularProgressIndicator(),
+                child: CircularProgressIndicator(
+                  semanticsLabel: loadingSemanticsLabel(context),
+                ),
               ),
             );
           }
@@ -317,7 +320,7 @@ class ProfileView extends StatelessWidget {
                                   ? SizedBox(
                                       width: 20,
                                       height: 20,
-                                      child: CircularProgressIndicator(
+                                      child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                                         strokeWidth: 2,
                                         color: colors.primary,
                                       ),

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/input/input_formatters.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
@@ -520,7 +521,9 @@ class _DocumentViewState extends State<DocumentView> {
   Widget _buildBody() {
     final failure = _openFailure;
     if (failure != null) return _buildError(failure);
-    if (!_ready) return const Center(child: CircularProgressIndicator());
+    if (!_ready) return Center(child: CircularProgressIndicator(
+      semanticsLabel: loadingSemanticsLabel(context),
+    ));
     return Column(
       children: [
         Expanded(

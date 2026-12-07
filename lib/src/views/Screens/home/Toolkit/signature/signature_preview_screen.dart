@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
@@ -189,7 +190,9 @@ class _SignaturePreviewScreenState extends State<SignaturePreviewScreen> {
         ),
       );
     }
-    if (!_ready) return const Center(child: CircularProgressIndicator());
+    if (!_ready) return Center(child: CircularProgressIndicator(
+      semanticsLabel: loadingSemanticsLabel(context),
+    ));
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       itemCount: _sizes.length,

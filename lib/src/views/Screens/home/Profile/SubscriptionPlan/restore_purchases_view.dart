@@ -4,6 +4,7 @@ import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/su
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_scope.dart';
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:go_router/go_router.dart';
 
 /// Restore Purchases. No store is connected, so the check action is disabled.
@@ -37,7 +38,9 @@ class RestorePurchasesView extends StatelessWidget {
       children: [
         if (shown == RestorePurchaseState.checking) ...[
           const SizedBox(height: 24),
-          const Center(child: CircularProgressIndicator()),
+          Center(child: CircularProgressIndicator(
+            semanticsLabel: loadingSemanticsLabel(context),
+          )),
           const SizedBox(height: 8),
         ],
         switch (shown) {

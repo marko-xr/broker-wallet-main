@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
@@ -1075,10 +1076,12 @@ class _SignatureScreenState extends State<SignatureScreen> {
               ),
           ] else if (_vm.isWaitingForAccount) ...[
             // The library is called empty only once it has really been read.
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.all(40),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: CircularProgressIndicator(
+                  semanticsLabel: loadingSemanticsLabel(context),
+                )),
               ),
             ),
           ] else if (_vm.loadFailed) ...[

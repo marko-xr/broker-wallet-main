@@ -13,6 +13,7 @@ import 'package:broker_wallet/src/common/localization/localization_delegate.dart
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
@@ -51,7 +52,9 @@ class AddQuotationView extends StatelessWidget {
             body: PopScope(
               canPop: !vm.isLoading,
               child: vm.isLoadingExisting
-                ? const Center(child: CircularProgressIndicator())
+                ? Center(child: CircularProgressIndicator(
+                  semanticsLabel: loadingSemanticsLabel(context),
+                ))
                 : vm.loadFailed
                     ? _LoadFailedBody(onRetry: vm.loadForEdit, loc: loc)
                     : Stack(
@@ -1446,7 +1449,7 @@ class _LogoUploadBox extends StatelessWidget {
           Icon(Icons.image_outlined, color: colors.onSurface.withOpacity(0.55)),
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+        return Center(child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context), strokeWidth: 2));
       },
     );
   }
@@ -1479,10 +1482,10 @@ class _QuotationSaveOverlay extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context), strokeWidth: 2),
                     ),
                     const SizedBox(width: 14),
                     Flexible(
@@ -1547,10 +1550,10 @@ class _LogoBackgroundToggle extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           if (isProcessing)
-            const SizedBox(
+            SizedBox(
               width: 24,
               height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context), strokeWidth: 2),
             )
           else
             Switch(

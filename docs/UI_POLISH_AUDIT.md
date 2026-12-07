@@ -79,6 +79,18 @@ is no control to go back to "follow the phone" after the switch is used.
 **Checked:** analyzer (0 errors, 0 warnings), the full test suite (8934 passed, 13 skipped), a debug APK build, and screens rendered to PNG in dark by temporary test hooks (not
 committed). Stand-in fonts, no Arabic glyphs and no map tiles in those pictures: the real phone check is the owner's.
 
+### Fifth pass: field visibility (2026-12-08, owner screenshots)
+
+The owner chose, for the Quotation form: fields filled and without a border, on white section cards
+(`AppInputStyle.fill` / `filledHint`, `AppFieldStyle.flat` and `compact`; an outline only on focus or error). Date
+text is centred (the calendar mark is outside the decoration). An administrative fee is one column with delete on the
+first label's line, and table numbers start where their labels do. The location field and the UAE Links search gained
+the standard outline.
+
+**Open:** the Add screens still use outlined fields; whether they move to the filled look is the owner's decision.
+
+**Checked:** analyzer with no errors or warnings and the owner's own run. The tests were not run after this pass.
+
 Everything below is the plan as approved in principle; ids refer to it.
 
 

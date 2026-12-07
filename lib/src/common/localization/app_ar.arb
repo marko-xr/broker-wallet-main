@@ -2049,7 +2049,7 @@
   "addAdministrativeFeeHint": "اضغط على زر + لإضافة الرسوم الإدارية",
   "addAdministrativeFee": "إضافة رسوم إدارية",
   "serviceName": "اسم الخدمة",
-  "serviceNameHint": "أدخل اسم الخدمة (مثل: عمولة، رسوم معالجة)",
+  "serviceNameHint": "مثل: عمولة، رسوم معالجة",
   "amount": "المبلغ",
   "smartCalculationAvailable": "الحساب الذكي متاح! سيتم توزيع الدفعات تلقائياً بناءً على المبلغ الإجمالي وعدد الأقساط والتواريخ.",
   "overrideEndDate": "تجاوز تاريخ الانتهاء المحسوب تلقائياً؟",

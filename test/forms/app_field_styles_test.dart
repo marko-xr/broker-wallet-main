@@ -1,8 +1,7 @@
 // The three boxes of the shared text field (AppFieldStyle): the Add screens'
-// outlined field, the Quotation form's flat field and its table cell. Each
-// reproduces a field the app already had, so these tests pin the sizes and the
-// decoration that make them look the same as before; behaviour (caret, direction)
-// is covered by app_text_field_test.dart.
+// outlined field, the Quotation form's flat field and its table cell. These
+// tests pin their sizes, and which is outlined and which is filled; behaviour
+// (caret, direction) is covered by app_text_field_test.dart.
 //
 // Widget tests: drive with `tester.pump()`, never `pumpEventQueue()`.
 
@@ -46,7 +45,8 @@ void main() {
   });
 
   group('flat', () {
-    testWidgets('is at least 52 high and draws no outline', (tester) async {
+    testWidgets('is at least 52 high, filled, and outlined only when focused',
+        (tester) async {
       await tester.pumpWidget(_app(
         AppValueTextField(
           style: AppFieldStyle.flat,
@@ -61,6 +61,10 @@ void main() {
         greaterThanOrEqualTo(52),
       );
       expect(_box(tester).foregroundDecoration, isNull);
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(_box(tester).foregroundDecoration, isNotNull);
     });
 
     testWidgets('the notes box is at least 84 high and grows with its text',
@@ -109,13 +113,10 @@ void main() {
       ));
 
       final decoration = _inner(tester).decoration!;
-      expect(decoration.filled, isTrue);
       expect(decoration.isDense, isTrue);
-      expect(decoration.border, isA<OutlineInputBorder>());
-      expect(
-        (decoration.border! as OutlineInputBorder).borderSide,
-        BorderSide.none,
-      );
+      expect(decoration.border, InputBorder.none);
+      expect((_box(tester).decoration! as BoxDecoration).color, isNotNull);
+      expect(_box(tester).foregroundDecoration, isNull);
       expect(
         tester.getSize(find.byType(AppValueTextField)).height,
         greaterThanOrEqualTo(52),

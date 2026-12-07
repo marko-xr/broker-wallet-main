@@ -2114,7 +2114,7 @@
   "dear": "Dear",
 
   "serviceName": "Service Name", 
-  "serviceNameHint": "Enter service name (e.g., Commission, Processing Fee)",
+  "serviceNameHint": "e.g., Commission, Processing Fee",
   "amount": "Amount",
   "addAdministrativeFeeHint": "Tap the + button to add administrative fees",
   "addAdministrativeFee": "Add Administrative Fee",

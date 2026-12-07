@@ -71,7 +71,7 @@ void main() {
     });
   });
 
-  group('the flat field uses the approved hint colour', () {
+  group('the flat field uses the filled hint colour', () {
     testWidgets('light and dark', (tester) async {
       for (final brightness in Brightness.values) {
         final theme = ThemeData(
@@ -96,7 +96,7 @@ void main() {
         final field = tester.widget<TextField>(find.byType(TextField));
         expect(
           field.decoration?.hintStyle?.color,
-          AppInputStyle.hint(theme.colorScheme),
+          AppInputStyle.filledHint(theme.colorScheme),
         );
       }
     });

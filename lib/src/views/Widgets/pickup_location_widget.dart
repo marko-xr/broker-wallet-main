@@ -73,6 +73,11 @@ class _PickUpInputWidgetState extends State<PickUpInputWidget> {
             ? Border.all(color: colors.primary, width: 1.5)
             : null,
       ),
+      // With no location yet it is outlined like the fields around it, drawn
+      // on top so it adds no height.
+      foregroundDecoration: vm?.hasSelectedLocation == true
+          ? null
+          : AppInputStyle.outline(colors, focused: false),
       child: Column(
         children: [
           // Text input row

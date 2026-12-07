@@ -356,6 +356,20 @@ class _UAELinksViewState extends State<UAELinksView> {
           borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide.none,
         ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(24),
+          borderSide: BorderSide(
+            color: AppInputStyle.border(colors, focused: false),
+            width: AppInputStyle.borderWidth,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(24),
+          borderSide: BorderSide(
+            color: AppInputStyle.border(colors, focused: true),
+            width: AppInputStyle.borderWidth,
+          ),
+        ),
         filled: true,
         fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.5),
       ),

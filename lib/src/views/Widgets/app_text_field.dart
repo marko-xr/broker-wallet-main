@@ -28,11 +28,11 @@ enum AppFieldStyle {
   /// follows focus and error, icon and hint in the approved input colours.
   outlined,
 
-  /// The Quotation form's field: no outline, at least 52 high (84 for notes),
-  /// a fixed grey icon and the plain hint style.
+  /// The Quotation form's field: filled, with an outline only while focused or
+  /// in error; at least 52 high (84 for notes), so it grows with large text.
   flat,
 
-  /// The Quotation tables' cell: filled, dense, 14 pt, no icon.
+  /// The Quotation tables' cell: filled like [flat], dense, 14 pt, no icon.
   compact,
 
   /// Login and Signup's field: the outlined box with their text metrics (line
@@ -261,12 +261,10 @@ class _AppTextFieldState extends State<AppTextField> {
     final TextStyle hintStyle = switch (style) {
       AppFieldStyle.outlined =>
         AppTextStyles.hintText.copyWith(color: AppInputStyle.hint(colors)),
-      // The flat box has no outline to show focus, but its hint and icon use
-      // the same approved colours as every other field (the old grey hint was
-      // 1.7:1 on the field).
-      AppFieldStyle.flat =>
-        AppTextStyles.hintText.copyWith(color: AppInputStyle.hint(colors)),
-      AppFieldStyle.compact => AppTextStyles.hintText.copyWith(fontSize: 14),
+      AppFieldStyle.flat => AppTextStyles.hintText
+          .copyWith(color: AppInputStyle.filledHint(colors)),
+      AppFieldStyle.compact => AppTextStyles.hintText
+          .copyWith(color: AppInputStyle.filledHint(colors), fontSize: 14),
       AppFieldStyle.auth => AppTextStyles.hintText.copyWith(
           color: AppInputStyle.hint(colors),
           height: 1.3,
@@ -274,19 +272,12 @@ class _AppTextFieldState extends State<AppTextField> {
     };
     final InputDecoration decoration;
     if (compact) {
-      const none = OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(10)),
-        borderSide: BorderSide.none,
-      );
+      // 16 above and below one 14 pt line centres it in the 52 dp cell.
       decoration = InputDecoration(
+        border: InputBorder.none,
         hintText: widget.hint,
         hintStyle: hintStyle,
-        filled: true,
-        fillColor: colors.surface,
-        border: none,
-        enabledBorder: none,
-        focusedBorder: none,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
         isDense: true,
       );
     } else if (auth) {
@@ -353,7 +344,7 @@ class _AppTextFieldState extends State<AppTextField> {
 
     final iconColor = AppInputStyle.icon(
       colors,
-      focused: focused && style != AppFieldStyle.flat,
+      focused: focused,
       hasError: widget.hasError,
     );
     final Widget? leading = widget.leadingBuilder != null
@@ -369,15 +360,11 @@ class _AppTextFieldState extends State<AppTextField> {
                 ? Icon(widget.icon, size: 24, color: iconColor)
                 : null;
 
-    if (compact) {
-      return Container(
-        constraints: const BoxConstraints(minHeight: AppControlSizes.fieldHeight),
-        child: field,
-      );
-    }
-
-    final outlined = style == AppFieldStyle.outlined || auth;
-    final outline = outlined
+    // A filled field is shown by its fill, and takes an outline only to say it
+    // is focused or wrong. The others are the page's colour, so they are always
+    // outlined.
+    final filled = style == AppFieldStyle.flat || compact;
+    final outline = !filled || focused || widget.hasError
         ? AppInputStyle.outline(
             colors,
             focused: focused,
@@ -385,9 +372,18 @@ class _AppTextFieldState extends State<AppTextField> {
           )
         : null;
     final box = BoxDecoration(
-      color: colors.surface,
+      color: filled ? AppInputStyle.fill(colors) : colors.surface,
       borderRadius: BorderRadius.circular(AppInputStyle.fieldRadius),
     );
+
+    if (compact) {
+      return Container(
+        constraints: const BoxConstraints(minHeight: AppControlSizes.fieldHeight),
+        decoration: box,
+        foregroundDecoration: outline,
+        child: field,
+      );
+    }
 
     if (_multiline) {
       return Container(
@@ -399,9 +395,10 @@ class _AppTextFieldState extends State<AppTextField> {
       );
     }
 
+    final fixedHeight = style == AppFieldStyle.outlined || auth;
     return Container(
-      height: outlined ? AppControlSizes.fieldHeight : null,
-      constraints: outlined ? null : const BoxConstraints(minHeight: AppControlSizes.fieldHeight),
+      height: fixedHeight ? AppControlSizes.fieldHeight : null,
+      constraints: fixedHeight ? null : const BoxConstraints(minHeight: AppControlSizes.fieldHeight),
       padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
       decoration: box,
       foregroundDecoration: outline,

@@ -77,6 +77,12 @@ class AppColors {
   static const Color inputHintDark = Color(0xFF9AA5A0);
   static const Color inputLabel = Color(0xFF55655F);
   static const Color inputLabelDark = Color(0xFFEBEFEF);
+
+  // The filled field (the Quotation form): no border, a soft green-grey that
+  // reads as a field on a white card, and a hint dark enough on it (4.9:1).
+  static const Color inputFill = card;
+  static const Color inputFillDark = darkSurfaceHighest;
+  static const Color inputFilledHint = Color(0xFF5E6A65);
 }
 
 /// Colour roles the Material [ColorScheme] has no slot for.
@@ -149,6 +155,12 @@ class AppInputStyle {
 
   static Color hint(ColorScheme colors) =>
       _isDark(colors) ? AppColors.inputHintDark : AppColors.inputHint;
+
+  static Color fill(ColorScheme colors) =>
+      _isDark(colors) ? AppColors.inputFillDark : AppColors.inputFill;
+
+  static Color filledHint(ColorScheme colors) =>
+      _isDark(colors) ? AppColors.inputHintDark : AppColors.inputFilledHint;
 
   static Color label(ColorScheme colors) =>
       _isDark(colors) ? AppColors.inputLabelDark : AppColors.inputLabel;

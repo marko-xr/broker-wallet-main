@@ -459,14 +459,8 @@ class AddQuotationView extends StatelessWidget {
                                 width: double.infinity,
                                 constraints: const BoxConstraints(minHeight: 52),
                                 decoration: BoxDecoration(
-                                  color: colors.adaptive(
-                                      Colors.grey[100]!, colors.surfaceContainerHighest),
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: colors.adaptive(
-                                        Colors.grey[300]!, colors.outlineVariant),
-                                    style: BorderStyle.solid,
-                                  ),
+                                  border: Border.all(color: colors.primary),
                                 ),
                                 child: InkWell(
                                   onTap: vm.addAdministrativeFeeRow,
@@ -476,7 +470,7 @@ class AddQuotationView extends StatelessWidget {
                                     children: [
                                       Icon(
                                         Icons.add,
-                                        color: colors.adaptive(Colors.grey[600]!, colors.onSurfaceVariant),
+                                        color: colors.primary,
                                       ),
                                       const SizedBox(width: 8),
                                       Flexible(
@@ -484,7 +478,7 @@ class AddQuotationView extends StatelessWidget {
                                         loc.translate(
                                             'addAdministrativeFee'),
                                         style: TextStyle(
-                                          color: colors.adaptive(Colors.grey[600]!, colors.onSurfaceVariant),
+                                          color: colors.primary,
                                           fontSize: 16,
                                         ),
                                       )),
@@ -670,6 +664,31 @@ class AddQuotationView extends StatelessWidget {
 
 // ==================== UI COMPONENTS ====================
 
+// One look for the whole form: white section cards on the page, filled fields
+// with no border on the cards.
+
+/// The box of this form's own controls (dates, switches, uploads): the same
+/// fill as the text fields beside them.
+BoxDecoration _fieldBox(ColorScheme colors) => BoxDecoration(
+      color: AppInputStyle.fill(colors),
+      borderRadius: BorderRadius.circular(AppInputStyle.fieldRadius),
+    );
+
+/// The hairline around the fields of one table row.
+BoxDecoration _rowGroupBox(ColorScheme colors) => BoxDecoration(
+      borderRadius: BorderRadius.circular(AppInputStyle.fieldRadius),
+      border: Border.all(
+        color: colors.adaptive(AppColors.tilePrimary, colors.outlineVariant),
+      ),
+    );
+
+/// A switch that is off, in light: the theme's own is drawn in black outline.
+Color? _offThumb(ColorScheme colors) =>
+    colors.brightness == Brightness.dark ? null : AppColors.white;
+
+Color? _offTrack(ColorScheme colors) =>
+    colors.brightness == Brightness.dark ? null : AppColors.inputIcon;
+
 /// Shown instead of the form when an existing Quotation could not be loaded.
 class _LoadFailedBody extends StatelessWidget {
   final Future<void> Function() onRetry;
@@ -724,13 +743,10 @@ class _CollapsibleSectionState extends State<_CollapsibleSection>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-            color: Color.fromARGB((0.15 * 255).round(), colors.outline.red,
-                colors.outline.green, colors.outline.blue)),
-      ),
+    // A Material, so the header's ripple is drawn on the card.
+    return Material(
+      color: colors.adaptive(AppColors.white, colors.surface),
+      borderRadius: BorderRadius.circular(14),
       child: Column(
         children: [
           // Header (tap to expand/collapse)
@@ -784,14 +800,9 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      padding: const EdgeInsets.all(2),
       child: child,
     );
   }
@@ -956,10 +967,7 @@ class _DatePickerFieldState extends State<_DatePickerField> {
     final colors = Theme.of(context).colorScheme;
     return Container(
       constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
+      decoration: _fieldBox(colors),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: [
@@ -968,8 +976,8 @@ class _DatePickerFieldState extends State<_DatePickerField> {
               widget.iconAsset!,
               width: 24,
               height: 24,
-              colorFilter: const ColorFilter.mode(
-                Color(0xFF8B959A),
+              colorFilter: ColorFilter.mode(
+                AppInputStyle.icon(colors, focused: false),
                 BlendMode.srcIn,
               ),
             ),
@@ -982,17 +990,42 @@ class _DatePickerFieldState extends State<_DatePickerField> {
               decoration: InputDecoration(
                 border: InputBorder.none,
                 hintText: widget.hint,
-                hintStyle: AppTextStyles.hintText,
-                suffixIcon: const Icon(
-                  Icons.calendar_today,
-                  size: 20,
-                  color: Color(0xFF8B959A),
-                ),
+                hintStyle: AppTextStyles.hintText
+                    .copyWith(color: AppInputStyle.filledHint(colors)),
               ),
               style: AppTextStyles.bodyText,
             ),
           ),
+          _CalendarMark(onTap: _selectDate),
         ],
+      ),
+    );
+  }
+}
+
+/// The calendar at the end of a date field. It sits beside the TextField and not
+/// in its decoration: a `suffixIcon` pushes the text above the field's centre.
+class _CalendarMark extends StatelessWidget {
+  const _CalendarMark({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    // The field beside it is what a screen reader reads and opens.
+    return ExcludeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Icon(
+            Icons.calendar_today,
+            size: 20,
+            color: AppInputStyle.icon(colors, focused: false),
+          ),
+        ),
       ),
     );
   }
@@ -1087,10 +1120,7 @@ class _SmartDatePickerFieldState extends State<_SmartDatePickerField> {
     final colors = Theme.of(context).colorScheme;
     return Container(
       constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
+      decoration: _fieldBox(colors),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: [
@@ -1099,8 +1129,8 @@ class _SmartDatePickerFieldState extends State<_SmartDatePickerField> {
               widget.iconAsset!,
               width: 24,
               height: 24,
-              colorFilter: const ColorFilter.mode(
-                Color(0xFF8B959A),
+              colorFilter: ColorFilter.mode(
+                AppInputStyle.icon(colors, focused: false),
                 BlendMode.srcIn,
               ),
             ),
@@ -1113,22 +1143,13 @@ class _SmartDatePickerFieldState extends State<_SmartDatePickerField> {
               decoration: InputDecoration(
                 border: InputBorder.none,
                 hintText: widget.hint,
-                hintStyle: AppTextStyles.hintText,
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.isStartDate) const SizedBox(width: 14),
-                    const Icon(
-                      Icons.calendar_today,
-                      size: 20,
-                      color: Color(0xFF8B959A),
-                    ),
-                  ],
-                ),
+                hintStyle: AppTextStyles.hintText
+                    .copyWith(color: AppInputStyle.filledHint(colors)),
               ),
               style: AppTextStyles.bodyText,
             ),
           ),
+          _CalendarMark(onTap: _selectDate),
         ],
       ),
     );
@@ -1245,14 +1266,7 @@ class _AutoCalculatedDateFieldState extends State<_AutoCalculatedDateField> {
 
     return Container(
       constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        color:
-            hasValue ? colors.surface : colors.surface.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(10),
-        border: hasValue
-            ? Border.all(color: colors.primary.withValues(alpha: 0.3), width: 1)
-            : null,
-      ),
+      decoration: _fieldBox(colors),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: [
@@ -1261,8 +1275,8 @@ class _AutoCalculatedDateFieldState extends State<_AutoCalculatedDateField> {
               widget.iconAsset!,
               width: 24,
               height: 24,
-              colorFilter: const ColorFilter.mode(
-                Color(0xFF8B959A),
+              colorFilter: ColorFilter.mode(
+                AppInputStyle.icon(colors, focused: false),
                 BlendMode.srcIn,
               ),
             ),
@@ -1276,20 +1290,10 @@ class _AutoCalculatedDateFieldState extends State<_AutoCalculatedDateField> {
                 border: InputBorder.none,
                 hintText: widget.hint,
                 hintStyle: AppTextStyles.hintText.copyWith(
-                  color:
-                      hasValue ? colors.primary.withValues(alpha: 0.7) : null,
+                  color: hasValue
+                      ? colors.primary.withValues(alpha: 0.7)
+                      : AppInputStyle.filledHint(colors),
                   fontSize: hasValue ? 13 : null,
-                ),
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(width: 14),
-                    const Icon(
-                      Icons.calendar_today,
-                      size: 20,
-                      color: Color(0xFF8B959A),
-                    ),
-                  ],
                 ),
               ),
               style: AppTextStyles.bodyText.copyWith(
@@ -1298,6 +1302,7 @@ class _AutoCalculatedDateFieldState extends State<_AutoCalculatedDateField> {
               ),
             ),
           ),
+          _CalendarMark(onTap: _selectDate),
         ],
       ),
     );
@@ -1353,10 +1358,7 @@ class _LogoUploadBox extends StatelessWidget {
         (previewUrl != null && previewUrl!.trim().isNotEmpty);
 
     return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: _fieldBox(colors),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
@@ -1373,10 +1375,10 @@ class _LogoUploadBox extends StatelessWidget {
             child: Row(
               children: [
                 const SizedBox(width: 16),
-                const Icon(
+                Icon(
                   Icons.attach_file,
                   size: 22,
-                  color: Color(0xFF8B959A),
+                  color: AppInputStyle.icon(colors, focused: false),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1386,7 +1388,8 @@ class _LogoUploadBox extends StatelessWidget {
                         : localization.translate('uploadOfficeLogo'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.hintText,
+                    style: AppTextStyles.hintText
+                        .copyWith(color: AppInputStyle.filledHint(colors)),
                   ),
                 ),
                 if (hasFile && onClear != null) ...[
@@ -1531,10 +1534,7 @@ class _LogoBackgroundToggle extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: _fieldBox(colors),
       child: Row(
         children: [
           Expanded(
@@ -1545,7 +1545,8 @@ class _LogoBackgroundToggle extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: AppTextStyles.hintText.copyWith(fontSize: 12),
+                  style: AppTextStyles.hintText.copyWith(
+                      color: AppInputStyle.filledHint(colors), fontSize: 12),
                 ),
               ],
             ),
@@ -1561,6 +1562,10 @@ class _LogoBackgroundToggle extends StatelessWidget {
             Switch(
               value: value,
               onChanged: enabled ? onChanged : null,
+              inactiveThumbColor: enabled ? _offThumb(colors) : null,
+              inactiveTrackColor: enabled ? _offTrack(colors) : null,
+              trackOutlineColor:
+                  const WidgetStatePropertyAll(Colors.transparent),
             ),
         ],
       ),
@@ -1586,10 +1591,7 @@ class _SwitchRow extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Container(
       constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
+      decoration: _fieldBox(colors),
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
@@ -1597,7 +1599,13 @@ class _SwitchRow extends StatelessWidget {
             child:
                 Text(value ? labelOn : labelOff, style: AppTextStyles.bodyText),
           ),
-          Switch(value: value, onChanged: onChanged),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            inactiveThumbColor: _offThumb(colors),
+            inactiveTrackColor: _offTrack(colors),
+            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+          ),
         ],
       ),
     );
@@ -1621,6 +1629,7 @@ class _PaymentTypeChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final options = <String, String>{
       'cash': cashLabel,
       'cheque': chequeLabel,
@@ -1634,6 +1643,12 @@ class _PaymentTypeChips extends StatelessWidget {
           label: Text(e.value),
           selected: selected,
           onSelected: (_) => onChanged(e.key),
+          backgroundColor: AppInputStyle.fill(colors),
+          selectedColor: colors.brandFill,
+          checkmarkColor: colors.onBrandFill,
+          labelStyle: TextStyle(
+              color: selected ? colors.onBrandFill : colors.onSurface),
+          side: BorderSide.none,
         );
       }).toList(),
     );
@@ -1689,10 +1704,7 @@ class _DownpaymentRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
+      decoration: _rowGroupBox(colors),
       padding: const EdgeInsets.all(10),
       child: Column(
         children: [
@@ -1748,7 +1760,8 @@ class _DownpaymentRow extends StatelessWidget {
                     numberField
                   ]);
             }
-            return Row(children: [
+            // The number box lines up with the method box, under its label.
+            return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(flex: 6, child: methodField),
               const SizedBox(width: 8),
               Expanded(flex: 2, child: numberField),
@@ -1830,18 +1843,14 @@ class _SmallTextField extends StatelessWidget {
       // For read-only fields (like auto-numbered fields), use simple text display
       return Container(
         constraints: const BoxConstraints(minHeight: 52),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(10),
-        ),
+        decoration: _fieldBox(colors),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        alignment: keyboardType == TextInputType.number
-            ? Alignment.centerRight
-            : Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: Text(
           value.isEmpty ? hint : value,
           style: value.isEmpty
-              ? AppTextStyles.hintText.copyWith(fontSize: 14)
+              ? AppTextStyles.hintText.copyWith(
+                  color: AppInputStyle.filledHint(colors), fontSize: 14)
               : AppTextStyles.bodyText.copyWith(fontSize: 14),
           overflow: TextOverflow.ellipsis,
           maxLines: 1,
@@ -1855,8 +1864,6 @@ class _SmallTextField extends StatelessWidget {
       value: value,
       onChanged: onChanged,
       keyboardType: keyboardType,
-      textAlign:
-          keyboardType == TextInputType.number ? TextAlign.end : TextAlign.start,
     );
   }
 }
@@ -1944,10 +1951,7 @@ class _SmallDateFieldState extends State<_SmallDateField> {
     final colors = Theme.of(context).colorScheme;
     return Container(
       constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
+      decoration: _fieldBox(colors),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -1961,17 +1965,19 @@ class _SmallDateFieldState extends State<_SmallDateField> {
                   child: Text(
                     _c.text.isEmpty ? widget.hint : _c.text,
                     style: _c.text.isEmpty
-                        ? AppTextStyles.hintText.copyWith(fontSize: 14)
+                        ? AppTextStyles.hintText.copyWith(
+                            color: AppInputStyle.filledHint(colors),
+                            fontSize: 14)
                         : AppTextStyles.bodyText.copyWith(fontSize: 14),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(
+                Icon(
                   Icons.calendar_today,
                   size: 14,
-                  color: Color(0xFF8B959A),
+                  color: AppInputStyle.icon(colors, focused: false),
                 ),
               ],
             ),
@@ -1998,26 +2004,28 @@ class _DropdownField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: AppTextStyles.hintText,
-        filled: true,
-        fillColor: colors.surface,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value.isEmpty ? null : value,
-          isExpanded: true,
-          itemHeight: null,
-          items: items,
-          onChanged: onChanged,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppTextStyles.sectionLabel),
+        const SizedBox(height: 4),
+        Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          decoration: _fieldBox(colors),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: AlignmentDirectional.centerStart,
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value.isEmpty ? null : value,
+              isExpanded: true,
+              itemHeight: null,
+              items: items,
+              onChanged: onChanged,
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -2044,64 +2052,48 @@ class _AdministrativeFeeRow extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final loc = AppLocalizations.of(context);
 
+    // One column, so each field has the card's full width. The delete action
+    // shares the first label's line instead of taking a column of its own.
     return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: colors.outline.withValues(alpha: 0.2)),
-      ),
-      padding: const EdgeInsets.all(12),
+      decoration: _rowGroupBox(colors),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      loc.translate('serviceName'),
-                      style: AppTextStyles.sectionLabel,
-                    ),
-                    const SizedBox(height: 4),
-                    _SmallTextField(
-                      hint: loc.translate('serviceNameHint'),
-                      value: title,
-                      onChanged: (v) => onTitleChanged(index, v),
-                    ),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 2),
+                  child: Text(
+                    loc.translate('serviceName'),
+                    style: AppTextStyles.sectionLabel,
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 1,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      loc.translate('amount'),
-                      style: AppTextStyles.sectionLabel,
-                    ),
-                    const SizedBox(height: 4),
-                    _SmallTextField(
-                      hint: '0.00',
-                      value: amount,
-                      onChanged: (v) => onAmountChanged(index, v),
-                      keyboardType: TextInputType.number,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
               IconButton(
                 tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
                 onPressed: onRemove,
                 icon: const Icon(Icons.delete_outline),
                 color: colors.error,
                 iconSize: 20,
+                padding: EdgeInsets.zero,
+                alignment: AlignmentDirectional.centerEnd,
               ),
             ],
+          ),
+          _SmallTextField(
+            hint: loc.translate('serviceNameHint'),
+            value: title,
+            onChanged: (v) => onTitleChanged(index, v),
+          ),
+          const SizedBox(height: 12),
+          _LabelWithCurrency(loc.translate('amount')),
+          _SmallTextField(
+            hint: '0.00',
+            value: amount,
+            onChanged: (v) => onAmountChanged(index, v),
+            keyboardType: TextInputType.number,
           ),
         ],
       ),
@@ -2184,16 +2176,15 @@ class _WelcomeModeOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
+        // Both states keep the same width, so choosing never moves the row.
         border: Border.all(
-          color: isSelected
-              ? colors.primary
-              : colors.outline.withValues(alpha: 0.3),
-          width: isSelected ? 2 : 1,
+          color: isSelected ? colors.primary : Colors.transparent,
+          width: 2,
         ),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppInputStyle.fieldRadius),
         color: isSelected
             ? colors.primary.withValues(alpha: 0.08)
-            : colors.surface,
+            : AppInputStyle.fill(colors),
       ),
       child: Material(
           color: Colors.transparent,

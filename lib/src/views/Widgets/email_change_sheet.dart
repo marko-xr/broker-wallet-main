@@ -95,24 +95,24 @@ class _EmailChangeSheetState extends State<EmailChangeSheet> {
                       style: texts.labelLarge,
                     ),
                     const SizedBox(height: 6),
-                    ForceDirectionality(
-                      direction: TextDirection.ltr,
-                      child: TextField(
-                        controller: _emailController,
-                        enabled: !vm.isBusy,
-                        autofocus: true,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.done,
-                        autocorrect: false,
-                        autofillHints: const [AutofillHints.email],
-                        style: AppTextStyles.bodyText,
-                        decoration: AppInputDecoration.material(
-                          colors,
-                          hintText: loc.translate('enterNewEmail'),
-                          prefixIcon: const Icon(Icons.alternate_email),
-                        ),
-                        onSubmitted: vm.isBusy ? null : (_) => _submit(),
+                    TextField(
+                      // An address reads left to right.
+                      textDirection: TextDirection.ltr,
+                      textAlign: screenStartAlign(context),
+                      controller: _emailController,
+                      enabled: !vm.isBusy,
+                      autofocus: true,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.done,
+                      autocorrect: false,
+                      autofillHints: const [AutofillHints.email],
+                      style: AppTextStyles.bodyText,
+                      decoration: AppInputDecoration.material(
+                        colors,
+                        hintText: loc.translate('enterNewEmail'),
+                        prefixIcon: const Icon(Icons.alternate_email),
                       ),
+                      onSubmitted: vm.isBusy ? null : (_) => _submit(),
                     ),
                     if (vm.errorKey != null) ...[
                       const SizedBox(height: 10),

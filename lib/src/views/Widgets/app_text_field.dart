@@ -1,4 +1,5 @@
 import 'package:broker_wallet/src/common/input/first_strong_direction.dart';
+import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
@@ -246,12 +247,11 @@ class _AppTextFieldState extends State<AppTextField> {
         fieldDirection = _decided ?? screenDirection;
         pinned = widget.alignToScreenStart;
     }
-    // `start` and `end` are relative to the field's own direction: a field that
-    // reads the other way than the screen needs `end` to sit on the screen's
-    // start side.
+    // A field that reads the other way than the screen is pinned with a
+    // physical side, so its hint and its typed text sit together.
     final textAlign = widget.textAlign ??
         (pinned && fieldDirection != screenDirection
-            ? TextAlign.end
+            ? screenStartAlign(context)
             : TextAlign.start);
 
     final secret = widget.obscureText;

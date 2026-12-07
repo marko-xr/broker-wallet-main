@@ -10,6 +10,7 @@
 import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A screen like Login: the "view model" keeps its own text and gives it back
@@ -93,8 +94,34 @@ void main() {
 
     final field = _inner(tester);
     expect(field.textDirection, TextDirection.ltr);
-    expect(field.textAlign, TextAlign.end);
+    expect(field.textAlign, TextAlign.right);
   });
+
+  for (final screen in TextDirection.values) {
+    testWidgets('the hint of a left-to-right field sits on the start side, '
+        '${screen.name} screen', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) =>
+            Directionality(textDirection: screen, child: child!),
+        home: const _Screen(direction: AppTextDirection.ltr),
+      ));
+
+      final box = tester.getRect(find.byType(AppValueTextField));
+      // The painted words of the hint, not the room the hint is given.
+      final hint = tester.renderObject<RenderParagraph>(find.text('email'));
+      final words = hint
+          .getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 5))
+          .first
+          .toRect()
+          .shift(hint.localToGlobal(Offset.zero));
+      if (screen == TextDirection.rtl) {
+        expect(box.right - words.right, lessThan(16));
+      } else {
+        expect(words.left - box.left, lessThan(16));
+      }
+    });
+  }
 
   testWidgets('the echo of typing keeps the caret and the composing region',
       (tester) async {

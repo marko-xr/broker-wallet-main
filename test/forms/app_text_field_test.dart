@@ -264,8 +264,8 @@ void main() {
 
       var field = _inner(tester);
       expect(field.textDirection, TextDirection.ltr);
-      // `end` of a left-to-right field is its right edge: the Arabic start side.
-      expect(field.textAlign, TextAlign.end);
+      // The Arabic start side, as a physical side so the hint follows too.
+      expect(field.textAlign, TextAlign.right);
 
       await tester.enterText(find.byType(AppTextField), _arabicWord);
       await tester.pump();

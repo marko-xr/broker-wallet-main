@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
 import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
@@ -262,6 +263,7 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
       controller: _emailController,
       keyboardType: TextInputType.emailAddress,
       textDirection: TextDirection.ltr,
+      textAlign: screenStartAlign(context),
       decoration: AppInputDecoration.material(
         colors,
         hintText: loc.translate('enterEmail'),

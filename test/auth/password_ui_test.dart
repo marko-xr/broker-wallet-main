@@ -436,16 +436,11 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      // The password value itself stays left-to-right so a typo is visible.
-      final field = tester.widget<Directionality>(
-        find
-            .ancestor(
-              of: find.byType(TextField).first,
-              matching: find.byType(Directionality),
-            )
-            .first,
-      );
+      // The password value itself stays left-to-right so a typo is visible, and
+      // it sits on the Arabic start side like its hint.
+      final field = tester.widget<TextField>(find.byType(TextField).first);
       expect(field.textDirection, TextDirection.ltr);
+      expect(field.textAlign, TextAlign.right);
     });
   });
 }

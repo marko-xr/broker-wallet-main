@@ -109,24 +109,24 @@ class _PasswordResetRequestSheetState extends State<PasswordResetRequestSheet> {
       const SizedBox(height: 16),
       Text(loc.translate('email'), style: texts.labelLarge),
       const SizedBox(height: 6),
-      ForceDirectionality(
-        direction: TextDirection.ltr,
-        child: TextField(
-          controller: _emailController,
-          enabled: !vm.isSubmitting,
-          autofocus: true,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.done,
-          autocorrect: false,
-          autofillHints: const [AutofillHints.username, AutofillHints.email],
-          style: AppTextStyles.bodyText,
-          decoration: AppInputDecoration.material(
-            colors,
-            hintText: loc.translate('enterEmail'),
-            prefixIcon: const Icon(Icons.alternate_email),
-          ),
-          onSubmitted: vm.isSubmitting ? null : (_) => _submit(),
+      TextField(
+        // An address reads left to right.
+        textDirection: TextDirection.ltr,
+        textAlign: screenStartAlign(context),
+        controller: _emailController,
+        enabled: !vm.isSubmitting,
+        autofocus: true,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.done,
+        autocorrect: false,
+        autofillHints: const [AutofillHints.username, AutofillHints.email],
+        style: AppTextStyles.bodyText,
+        decoration: AppInputDecoration.material(
+          colors,
+          hintText: loc.translate('enterEmail'),
+          prefixIcon: const Icon(Icons.alternate_email),
         ),
+        onSubmitted: vm.isSubmitting ? null : (_) => _submit(),
       ),
       if (vm.errorKey != null) ...[
         const SizedBox(height: 12),

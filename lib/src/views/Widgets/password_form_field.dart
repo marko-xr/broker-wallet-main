@@ -65,39 +65,39 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
       children: [
         Text(widget.label, style: texts.labelLarge),
         const SizedBox(height: 6),
-        ForceDirectionality(
-          direction: TextDirection.ltr,
-          child: TextField(
-            controller: widget.controller,
-            enabled: widget.enabled,
-            autofocus: widget.autofocus,
-            obscureText: _obscured,
-            autocorrect: false,
-            enableSuggestions: false,
-            keyboardType: TextInputType.visiblePassword,
-            textInputAction: widget.textInputAction,
-            autofillHints: widget.enabled ? widget.autofillHints : null,
-            onChanged: widget.onChanged,
-            onSubmitted: widget.onSubmitted,
-            style: AppTextStyles.bodyText,
-            decoration: AppInputDecoration.material(
-              colors,
-              hintText: widget.hint,
-              prefixIcon: const Icon(Icons.lock_outline),
-              suffixIcon: Semantics(
-                button: true,
-                label: loc.translate(
-                  _obscured ? 'showPassword' : 'hidePassword',
-                ),
-                child: IconButton(
-                  onPressed: () => setState(() => _obscured = !_obscured),
-                  icon: Icon(
-                    _obscured
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    color: AppInputStyle.icon(colors, focused: false),
-                    size: 20,
-                  ),
+        TextField(
+          // A password reads left to right.
+          textDirection: TextDirection.ltr,
+          textAlign: screenStartAlign(context),
+          controller: widget.controller,
+          enabled: widget.enabled,
+          autofocus: widget.autofocus,
+          obscureText: _obscured,
+          autocorrect: false,
+          enableSuggestions: false,
+          keyboardType: TextInputType.visiblePassword,
+          textInputAction: widget.textInputAction,
+          autofillHints: widget.enabled ? widget.autofillHints : null,
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          style: AppTextStyles.bodyText,
+          decoration: AppInputDecoration.material(
+            colors,
+            hintText: widget.hint,
+            prefixIcon: const Icon(Icons.lock_outline),
+            suffixIcon: Semantics(
+              button: true,
+              label: loc.translate(
+                _obscured ? 'showPassword' : 'hidePassword',
+              ),
+              child: IconButton(
+                onPressed: () => setState(() => _obscured = !_obscured),
+                icon: Icon(
+                  _obscured
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  color: AppInputStyle.icon(colors, focused: false),
+                  size: 20,
                 ),
               ),
             ),

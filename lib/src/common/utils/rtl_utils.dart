@@ -11,6 +11,17 @@ extension RtlX on BuildContext {
 }
 
 /// Force a subtree’s text direction (useful for phone/email fields in Arabic).
+/// The side the screen starts reading from, as a physical alignment: right in
+/// Arabic, left in English.
+///
+/// For a field that is always left to right (email, password). `start` or `end`
+/// cannot be used there: the typed text resolves them by the field's direction
+/// and the hint by the screen's, so the two end up on opposite sides.
+TextAlign screenStartAlign(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl
+        ? TextAlign.right
+        : TextAlign.left;
+
 class ForceDirectionality extends StatelessWidget {
   final TextDirection direction;
   final Widget child;

@@ -13,7 +13,7 @@ The controller is the single source of truth and nothing writes it while the use
 - New fields use `AppTextField` (you own the controller) or `AppValueTextField` (`value:` / `onChanged:`, owns its controller).
 - Text changed from outside (a draft, a reset, a suggestion) goes through `controller.replaceTextKeepingSelection(text)`: a no-op when the text is identical, caret kept otherwise. Never from `onChanged`.
 - Numeric fields use `AppInputFormatters.decimal()` / `.digits()` or at least `DigitNormalizingFormatter()`: Arabic-Indic digits and the Arabic decimal and thousands marks become `0-9 . ,`, one character for one, so caret and composing stay valid.
-- Direction follows the first strong character (`FirstStrongDirection`); digits and punctuation never flip it. Email, phone and password use `AppTextDirection.ltr`, pinned to the screen's start side.
+- Direction follows the first strong character (`FirstStrongDirection`); digits and punctuation never flip it. Email, phone and password use `AppTextDirection.ltr`, pinned to the screen's start side. Pin with the physical side (`screenStartAlign`), never `TextAlign.end`: the hint resolves it by the screen's direction and ends up opposite the typed text.
 
 ## Where things are
 

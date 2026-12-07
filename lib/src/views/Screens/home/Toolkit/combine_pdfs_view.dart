@@ -186,7 +186,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             child: Text(localization.translate('delete')),
           ),
         ],
@@ -361,7 +361,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
               localization.translate('cannotRestoreItems'),
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.red[700],
+                color: Theme.of(context).colorScheme.error,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -375,8 +375,8 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             child: Text(localization.translate('delete')),
           ),
@@ -598,7 +598,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(error!,
-                          style: const TextStyle(color: Colors.red)),
+                          style: TextStyle(color: Theme.of(context).colorScheme.error)),
                     ),
                 ],
               ),
@@ -1300,7 +1300,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                   value: 'share',
                   child: Row(
                     children: [
-                      Icon(Icons.share, size: 20, color: Colors.blue),
+                      Icon(Icons.share, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 12),
                       Text(localization.translate('share')),
                     ],
@@ -1310,7 +1310,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                   value: 'download',
                   child: Row(
                     children: [
-                      Icon(Icons.download, size: 20, color: Colors.green),
+                      Icon(Icons.download, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 12),
                       Text(localization.translate('download')),
                     ],
@@ -1320,7 +1320,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                   value: 'rename',
                   child: Row(
                     children: [
-                      Icon(Icons.edit, size: 20, color: Colors.grey),
+                      Icon(Icons.edit, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 12),
                       Text(localization.translate('rename')),
                     ],
@@ -1330,7 +1330,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(Icons.delete, size: 20, color: Colors.red),
+                      Icon(Icons.delete, size: 20, color: Theme.of(context).colorScheme.error),
                       const SizedBox(width: 12),
                       Text(localization.translate('delete')),
                     ],
@@ -1460,8 +1460,8 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                           value: 'rename',
                           child: Row(
                             children: [
-                              const Icon(Icons.edit,
-                                  size: 18, color: Colors.grey),
+                              Icon(Icons.edit,
+                                  size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                               const SizedBox(width: 8),
                               Text(localization.translate('rename')),
                             ],
@@ -1471,12 +1471,12 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                           value: 'delete',
                           child: Row(
                             children: [
-                              const Icon(Icons.delete,
-                                  color: Colors.red, size: 18),
+                              Icon(Icons.delete,
+                                  color: Theme.of(context).colorScheme.error, size: 18),
                               const SizedBox(width: 8),
                               Text(
                                 localization.translate('delete'),
-                                style: const TextStyle(color: Colors.red),
+                                style: TextStyle(color: Theme.of(context).colorScheme.error),
                               ),
                             ],
                           ),
@@ -1606,7 +1606,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                       child: _buildGridActionButton(
                         icon: Icons.share,
                         onTap: () => _shareCombinedDocument(document),
-                        color: Colors.blue,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -1615,7 +1615,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
                     child: _buildGridActionButton(
                       icon: Icons.download,
                       onTap: () => _saveToDeviceStorage(document),
-                      color: Colors.green,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

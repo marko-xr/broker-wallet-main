@@ -197,7 +197,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             child: Text(localization.translate('delete')),
           ),
         ],
@@ -334,7 +334,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
               localization.translate('cannotRestoreItems'),
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.red[700],
+                color: Theme.of(context).colorScheme.error,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -348,8 +348,8 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             child: Text(localization.translate('delete')),
           ),
@@ -1305,9 +1305,10 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         localization.translate('i2pDuplicate'),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.orange,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppStatusColors.warning(
+                              Theme.of(context).colorScheme),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1516,7 +1517,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                       value: 'share',
                       child: Row(
                         children: [
-                          const Icon(Icons.share, size: 18, color: Colors.blue),
+                          Icon(Icons.share, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           const SizedBox(width: 8),
                           Text(localization.translate('share')),
                         ],
@@ -1526,8 +1527,8 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                       value: 'download',
                       child: Row(
                         children: [
-                          const Icon(Icons.download,
-                              size: 18, color: Colors.green),
+                          Icon(Icons.download,
+                              size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           const SizedBox(width: 8),
                           Text(localization.translate('download')),
                         ],
@@ -1537,7 +1538,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                       value: 'rename',
                       child: Row(
                         children: [
-                          const Icon(Icons.edit, size: 18, color: Colors.grey),
+                          Icon(Icons.edit, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           const SizedBox(width: 8),
                           Text(localization.translate('rename')),
                         ],
@@ -1547,11 +1548,11 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                       value: 'delete',
                       child: Row(
                         children: [
-                          const Icon(Icons.delete, color: Colors.red, size: 18),
+                          Icon(Icons.delete, color: Theme.of(context).colorScheme.error, size: 18),
                           const SizedBox(width: 8),
                           Text(
                             localization.translate('delete'),
-                            style: const TextStyle(color: Colors.red),
+                            style: TextStyle(color: Theme.of(context).colorScheme.error),
                           ),
                         ],
                       ),
@@ -1680,8 +1681,8 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                           value: 'rename',
                           child: Row(
                             children: [
-                              const Icon(Icons.edit,
-                                  size: 18, color: Colors.grey),
+                              Icon(Icons.edit,
+                                  size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                               const SizedBox(width: 8),
                               Text(localization.translate('rename')),
                             ],
@@ -1691,12 +1692,12 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                           value: 'delete',
                           child: Row(
                             children: [
-                              const Icon(Icons.delete,
-                                  color: Colors.red, size: 18),
+                              Icon(Icons.delete,
+                                  color: Theme.of(context).colorScheme.error, size: 18),
                               const SizedBox(width: 8),
                               Text(
                                 localization.translate('delete'),
-                                style: const TextStyle(color: Colors.red),
+                                style: TextStyle(color: Theme.of(context).colorScheme.error),
                               ),
                             ],
                           ),
@@ -1824,7 +1825,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                       child: _buildGridActionButton(
                         icon: Icons.share,
                         onTap: () => _shareConvertedDocument(document),
-                        color: Colors.blue,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -1833,7 +1834,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                     child: _buildGridActionButton(
                       icon: Icons.download,
                       onTap: () => _saveToDeviceStorage(document),
-                      color: Colors.green,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

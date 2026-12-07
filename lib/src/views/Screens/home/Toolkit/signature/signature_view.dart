@@ -130,8 +130,8 @@ class _SignatureScreenState extends State<SignatureScreen> {
             key: const ValueKey<String>('confirm-delete'),
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             child: Text(localization.translate('delete')),
           ),
@@ -163,7 +163,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
           localization.translate('cannotRestoreItems'),
           style: TextStyle(
             fontSize: 14,
-            color: Colors.red[700],
+            color: Theme.of(context).colorScheme.error,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -420,7 +420,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                 Icon(
                   isMissing ? Icons.warning_amber_rounded : Icons.info_outline,
                   size: 14,
-                  color: isMissing ? Colors.red : colors.onSurfaceVariant,
+                  color: isMissing ? Theme.of(context).colorScheme.error : colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 4),
                 Flexible(
@@ -432,7 +432,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color: isMissing ? Colors.red : colors.onSurfaceVariant,
+                      color: isMissing ? Theme.of(context).colorScheme.error : colors.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -466,7 +466,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                     value: 'share',
                     child: Row(
                       children: [
-                        const Icon(Icons.share, size: 20, color: Colors.blue),
+                        Icon(Icons.share, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         const SizedBox(width: 12),
                         Flexible(
  child: Text(localization.translate('share')),
@@ -478,8 +478,8 @@ class _SignatureScreenState extends State<SignatureScreen> {
                     value: 'download',
                     child: Row(
                       children: [
-                        const Icon(Icons.download,
-                            size: 20, color: Colors.green),
+                        Icon(Icons.download,
+                            size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         const SizedBox(width: 12),
                         Flexible(
  child: Text(localization.translate('download')),
@@ -491,7 +491,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                     value: 'rename',
                     child: Row(
                       children: [
-                        const Icon(Icons.edit, size: 20, color: Colors.grey),
+                        Icon(Icons.edit, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         const SizedBox(width: 12),
                         Flexible(
  child: Text(localization.translate('rename')),
@@ -503,7 +503,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                     value: 'delete',
                     child: Row(
                       children: [
-                        const Icon(Icons.delete, size: 20, color: Colors.red),
+                        Icon(Icons.delete, size: 20, color: Theme.of(context).colorScheme.error),
                         const SizedBox(width: 12),
                         Flexible(
  child: Text(localization.translate('delete')),
@@ -643,8 +643,8 @@ class _SignatureScreenState extends State<SignatureScreen> {
                         value: 'rename',
                         child: Row(
                           children: [
-                            const Icon(Icons.edit,
-                                size: 18, color: Colors.grey),
+                            Icon(Icons.edit,
+                                size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             const SizedBox(width: 8),
                             Flexible(
  child: Text(localization.translate('rename')),
@@ -656,8 +656,8 @@ class _SignatureScreenState extends State<SignatureScreen> {
                         value: 'download',
                         child: Row(
                           children: [
-                            const Icon(Icons.download,
-                                size: 18, color: Colors.green),
+                            Icon(Icons.download,
+                                size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             const SizedBox(width: 8),
                             Flexible(
  child: Text(localization.translate('download')),
@@ -669,13 +669,13 @@ class _SignatureScreenState extends State<SignatureScreen> {
                         value: 'delete',
                         child: Row(
                           children: [
-                            const Icon(Icons.delete,
-                                color: Colors.red, size: 18),
+                            Icon(Icons.delete,
+                                color: Theme.of(context).colorScheme.error, size: 18),
                             const SizedBox(width: 8),
                             Flexible(
  child: Text(
  localization.translate('delete'),
- style: const TextStyle(color: Colors.red),
+ style: TextStyle(color: Theme.of(context).colorScheme.error),
  ),
  ),
                           ],
@@ -752,7 +752,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: isMissing
-                                    ? Colors.red
+                                    ? Theme.of(context).colorScheme.error
                                     : colors.onSurfaceVariant,
                                 fontSize: 10,
                                 height: 1.2,
@@ -812,7 +812,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                         icon: Icons.share,
                         onTap: () => SignedDocumentsHelper.shareDocuments(
                             context, _vm, <SignedDocument>[document]),
-                        color: Colors.blue,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -821,7 +821,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                     child: _buildGridActionButton(
                       icon: Icons.download,
                       onTap: () => _saveToDeviceStorage(document),
-                      color: Colors.green,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

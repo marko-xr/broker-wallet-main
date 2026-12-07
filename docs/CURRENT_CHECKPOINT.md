@@ -359,8 +359,12 @@ branch, on top of `47f6485`. Presentation text only: no auth, verification, busi
 LOCAL_TESTED, not DEVICE_VERIFIED and not built for iOS: one look for fields, large actions, empty states and filter
 chips, 48 dp targets, spoken names, sharp icons and launcher icons, and a deeper green under white words
 (`AppColors.primaryFill`), a Welcome screen that no longer moves on a language switch, Arabic hints on the right,
-and a required terms agreement at Sign up (not recorded on the server). Details: `docs/UI_POLISH_AUDIT.md`, `docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device
-check, then dark mode (deferred by the owner).
+and a required terms agreement at Sign up (not recorded on the server).
+
+Dark mode (2026-12-08): the app follows the phone until the Profile switch is used, with a dark palette derived from
+the brand green, dark Google Maps and matching system bars. Screens were checked as rendered pictures with stand-in
+fonts and no map tiles; the launch splash stays white. Details: `docs/UI_POLISH_AUDIT.md`,
+`docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device check in both appearances.
 
 ## NOW / NEXT
 

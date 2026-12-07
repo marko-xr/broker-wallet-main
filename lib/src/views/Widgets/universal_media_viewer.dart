@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -238,15 +239,19 @@ class MediaThumbnailTile extends StatelessWidget {
         );
 
       case MediaFileType.pdf:
-        return Container(
-          color: Colors.red[50],
-          child: const Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.picture_as_pdf, color: Colors.red, size: 40),
-              SizedBox(height: 8),
-              Text('PDF', style: TextStyle(color: Colors.red)),
-            ],
+        return Builder(
+          builder: (context) => Container(
+            color: Theme.of(context)
+                .colorScheme
+                .wash(Colors.red[50]!, Colors.red),
+            child: const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.picture_as_pdf, color: Colors.red, size: 40),
+                SizedBox(height: 8),
+                Text('PDF', style: TextStyle(color: Colors.red)),
+              ],
+            ),
           ),
         );
 

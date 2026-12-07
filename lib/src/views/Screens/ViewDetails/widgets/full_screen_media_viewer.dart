@@ -705,7 +705,6 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer>
 
   Widget _buildDocumentViewer(MediaItem mediaItem) {
     final loc = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
     final texts = Theme.of(context).textTheme;
     final fileName = mediaItem.fileName ?? loc.translate('document');
 
@@ -742,7 +741,7 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer>
               label: Text(loc.translate('openDocument')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryFill,
-                foregroundColor: colors.onPrimary,
+                foregroundColor: Colors.white,
               ),
             ),
           ],

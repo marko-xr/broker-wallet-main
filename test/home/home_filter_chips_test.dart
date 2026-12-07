@@ -515,11 +515,11 @@ void main() {
             reason: 'the chosen chip');
         expect(decorationOf(1).color, theme.colorScheme.surface,
             reason: 'a chip that is not chosen');
-        expect(labelColorOf(0), theme.colorScheme.onPrimary);
+        expect(labelColorOf(0), AppColors.white);
         expect(labelColorOf(1), theme.colorScheme.onSurface);
         expect(
           tester.widget<Icon>(find.byIcon(Icons.check_rounded)).color,
-          theme.colorScheme.onPrimary,
+          AppColors.white,
           reason: 'the check mark',
         );
         expect(tester.getSize(_chips().first).height,

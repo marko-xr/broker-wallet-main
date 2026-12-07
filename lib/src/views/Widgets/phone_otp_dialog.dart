@@ -43,7 +43,6 @@ class _PhoneOtpDialogState extends State<PhoneOtpDialog> {
   }
 
   Future<void> _resend(PhoneVerificationViewModel vm) async {
-    final colors = Theme.of(context).colorScheme;
     final sentMessage = AppLocalizations.of(context).translate('otpResent');
     final resent = await vm.resendCode();
     if (!resent || !mounted) return;
@@ -52,7 +51,7 @@ class _PhoneOtpDialogState extends State<PhoneOtpDialog> {
     Fluttertoast.showToast(
       msg: sentMessage,
       backgroundColor: AppColors.primaryFill,
-      textColor: colors.onPrimary,
+      textColor: Colors.white,
     );
   }
 
@@ -67,7 +66,6 @@ class _PhoneOtpDialogState extends State<PhoneOtpDialog> {
     final vm = context.watch<PhoneVerificationViewModel>();
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
 
     final awaitingCode = vm.phase == PhoneVerificationPhase.awaitingCode;
     // An abandoned flow (sign-out, account switch) keeps no code on screen.
@@ -151,7 +149,7 @@ class _PhoneOtpDialogState extends State<PhoneOtpDialog> {
                   height: 18,
                   child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                     strokeWidth: 2,
-                    color: colors.onPrimary,
+                    color: Colors.white,
                   ),
                 )
               : Text(loc.translate('verify')),

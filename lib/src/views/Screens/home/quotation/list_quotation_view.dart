@@ -42,7 +42,7 @@ class _QuotationListViewState extends State<QuotationListView> {
       child: Consumer<QuotationListViewModel>(
         builder: (context, vm, _) {
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             appBar: AppBar(
               leading: const BackArrowButton(),
               title: Text(
@@ -51,11 +51,11 @@ class _QuotationListViewState extends State<QuotationListView> {
               ),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             floatingActionButton: FloatingActionButton(
               onPressed: () => context.push('/add-quotation'),
-              backgroundColor: colors.primary,
+              backgroundColor: colors.brandFill,
               shape: const CircleBorder(),
               child: const Icon(Icons.add, color: Colors.white),
             ),
@@ -104,7 +104,8 @@ class _QuotationListViewState extends State<QuotationListView> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFE6E6),
+                color: colors.wash(
+                    const Color(0xFFFFE6E6), const Color(0xFFFF6B6B)),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -117,7 +118,7 @@ class _QuotationListViewState extends State<QuotationListView> {
             Text(
               loc.translate('errorLoading'),
               style: texts.headlineSmall?.copyWith(
-                color: const Color(0xFFE53E3E),
+                color: colors.lifted(const Color(0xFFE53E3E)),
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -269,7 +270,7 @@ class _QuotationListViewState extends State<QuotationListView> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [colors.primary.withValues(alpha: 0.8), colors.primary],
+          colors: [colors.brandFill.withValues(alpha: 0.8), colors.brandFill],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -805,8 +806,10 @@ class _EnhancedQuotationTileState extends State<_EnhancedQuotationTile>
                             constraints: const BoxConstraints(minHeight: 40),
                             decoration: BoxDecoration(
                               color: _pdfReady
-                                  ? const Color(0xFFE3F2FD) // Blue for View PDF
-                                  : const Color(0xFFF5F5F5), // Disabled gray
+                                  ? colors.wash(const Color(0xFFE3F2FD),
+                                      const Color(0xFF1976D2))
+                                  : colors.adaptive(const Color(0xFFF5F5F5),
+                                      colors.surfaceContainerHighest),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Material(
@@ -823,8 +826,7 @@ class _EnhancedQuotationTileState extends State<_EnhancedQuotationTile>
                                       Icons
                                           .visibility_outlined, // Always use view icon
                                       color: _pdfReady
-                                          ? const Color(
-                                              0xFF1976D2) // Blue for view
+                                          ? colors.lifted(const Color(0xFF1976D2))
                                           : Colors.grey, // Grey for disabled
                                       size: 20,
                                     ),
@@ -836,7 +838,7 @@ class _EnhancedQuotationTileState extends State<_EnhancedQuotationTile>
                                               'noPdf'), // Show "No PDF" if not available
                                       style: texts.bodyMedium?.copyWith(
                                         color: _pdfReady
-                                            ? const Color(0xFF1976D2)
+                                            ? colors.lifted(const Color(0xFF1976D2))
                                             : Colors.grey,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -856,8 +858,10 @@ class _EnhancedQuotationTileState extends State<_EnhancedQuotationTile>
                             constraints: const BoxConstraints(minHeight: 40),
                             decoration: BoxDecoration(
                               color: _pdfReady
-                                  ? const Color(0xFFFFF3E0) // Orange for share
-                                  : const Color(0xFFF5F5F5), // Disabled gray
+                                  ? colors.wash(const Color(0xFFFFF3E0),
+                                      const Color(0xFFFF9800))
+                                  : colors.adaptive(const Color(0xFFF5F5F5),
+                                      colors.surfaceContainerHighest),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Material(

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
@@ -42,7 +43,7 @@ class AddOfficesView extends StatelessWidget {
           final colors = Theme.of(context).colorScheme;
 
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             resizeToAvoidBottomInset: false, // Prevent keyboard from moving
             appBar: AppBar(
               leading: const BackArrowButton(),
@@ -53,7 +54,7 @@ class AddOfficesView extends StatelessWidget {
                   style: AppTextStyles.appBarTitle),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             body: LayoutBuilder(
               builder: (context, constraints) {

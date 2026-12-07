@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_section_card.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_section_header.dart';
@@ -22,7 +23,7 @@ class HelpSupportView extends StatelessWidget {
         title: Text(loc.translate('helpSupport'), style: texts.titleLarge),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
       ),
       body: SafeArea(
         child: ListView(

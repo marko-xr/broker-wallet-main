@@ -858,7 +858,7 @@ class _OptimizedMediaGalleryWidgetState
               label: Text(loc.translate('openDocument')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryFill,
-                foregroundColor: colors.onPrimary,
+                foregroundColor: Colors.white,
                 minimumSize: AppButtonStyles.pillMinimumSize,
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 shape: AppButtonStyles.pillShape,
@@ -918,7 +918,7 @@ class _OptimizedMediaGalleryWidgetState
               label: Text(loc.translate('openInBrowser')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryFill,
-                foregroundColor: colors.onPrimary,
+                foregroundColor: Colors.white,
                 minimumSize: AppButtonStyles.pillMinimumSize,
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 shape: AppButtonStyles.pillShape,

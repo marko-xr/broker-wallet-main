@@ -1,4 +1,6 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -199,44 +201,47 @@ class _MyAppState extends State<MyApp> {
           },
           // Centralized Directionality + SafeArea (matches your original intent)
           builder: (context, child) {
-            return Directionality(
-              textDirection: isRTL ? TextDirection.rtl : TextDirection.ltr,
-              child: Selector2<AuthViewModel, PasswordRecoveryViewModel, ({
-                AuthStatus status,
-                bool sessionCheckUnavailable,
-                bool passwordRecoveryActive,
-              })>(
-                selector: (_, auth, recovery) => (
-                  status: auth.status,
-                  sessionCheckUnavailable: auth.isSessionCheckUnavailable,
-                  passwordRecoveryActive:
-                      auth.isPasswordRecoveryActive || recovery.holdsRoute,
-                ),
-                builder: (context, startup, app) => BrandSplashRouteBuilder(
-                  listenable: _router.routerDelegate,
-                  builder: (context, app) {
-                    final loc = AppLocalizations.of(context);
-                    return BrandSplashGate(
-                      stage: startupSplashStage(
-                        _router.routerDelegate.currentConfiguration,
-                        status: startup.status,
-                        sessionCheckUnavailable: startup.sessionCheckUnavailable,
-                        passwordRecoveryActive: startup.passwordRecoveryActive,
-                      ),
-                      title: loc.translate('appName'),
-                      tagline: loc.translate('appTagline'),
-                      child: app!,
-                    );
-                  },
-                  child: app,
-                ),
-                child: SafeArea(
-                  top: false,
-                  bottom: true,
-                  left: false,
-                  right: false,
-                  child: SubscriptionBackendScope(
-                    child: child ?? const SizedBox.shrink(),
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: AppTheme.systemBars(Theme.of(context).brightness),
+              child: Directionality(
+                textDirection: isRTL ? TextDirection.rtl : TextDirection.ltr,
+                child: Selector2<AuthViewModel, PasswordRecoveryViewModel, ({
+                  AuthStatus status,
+                  bool sessionCheckUnavailable,
+                  bool passwordRecoveryActive,
+                })>(
+                  selector: (_, auth, recovery) => (
+                    status: auth.status,
+                    sessionCheckUnavailable: auth.isSessionCheckUnavailable,
+                    passwordRecoveryActive:
+                        auth.isPasswordRecoveryActive || recovery.holdsRoute,
+                  ),
+                  builder: (context, startup, app) => BrandSplashRouteBuilder(
+                    listenable: _router.routerDelegate,
+                    builder: (context, app) {
+                      final loc = AppLocalizations.of(context);
+                      return BrandSplashGate(
+                        stage: startupSplashStage(
+                          _router.routerDelegate.currentConfiguration,
+                          status: startup.status,
+                          sessionCheckUnavailable: startup.sessionCheckUnavailable,
+                          passwordRecoveryActive: startup.passwordRecoveryActive,
+                        ),
+                        title: loc.translate('appName'),
+                        tagline: loc.translate('appTagline'),
+                        child: app!,
+                      );
+                    },
+                    child: app,
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    bottom: true,
+                    left: false,
+                    right: false,
+                    child: SubscriptionBackendScope(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
@@ -1125,8 +1130,8 @@ class _OfferDetailsMetadataLoading extends StatelessWidget {
     final placeholder = colors.surfaceContainerHighest;
 
     return Scaffold(
-      backgroundColor: colors.surface,
-      appBar: AppBar(backgroundColor: colors.surface),
+      backgroundColor: colors.page,
+      appBar: AppBar(backgroundColor: colors.page),
       body: Semantics(
         label: loc.translate('loading'),
         liveRegion: true,

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
@@ -48,11 +49,11 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
     final vm = context.watch<PasswordRecoveryViewModel>();
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         elevation: 0,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
         centerTitle: true,
         title:
             Text(loc.translate('resetPasswordTitle'), style: texts.titleLarge),

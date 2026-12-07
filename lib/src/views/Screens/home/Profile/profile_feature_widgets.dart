@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:flutter/material.dart';
 
@@ -27,7 +28,7 @@ class ProfileFeatureScaffold extends StatelessWidget {
         title: Text(title, style: theme.textTheme.titleLarge),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: theme.colorScheme.surface,
+        backgroundColor: theme.colorScheme.page,
       ),
       body: SafeArea(
         child: ListView(

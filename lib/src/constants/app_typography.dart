@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 
 class AppTypography {
@@ -25,16 +26,16 @@ class AppTypography {
   );
 
   static final TextTheme textThemeDark = TextTheme(
-    titleLarge: heading.copyWith(color: Colors.white),
+    titleLarge: heading.copyWith(color: AppColors.textPrimaryDark),
     bodyLarge: const TextStyle(
       fontFamily: fontFamily,
       fontSize: 16,
-      color: Colors.white,
+      color: AppColors.textPrimaryDark,
     ),
     bodyMedium: const TextStyle(
       fontFamily: fontFamily,
       fontSize: 14,
-      color: Color(0xFFEBEFEF),
+      color: Color(0xFFC6D1CE),
     ),
   );
 }

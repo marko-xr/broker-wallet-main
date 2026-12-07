@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/map_style.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:broker_wallet/src/common/data/room_count.dart';
@@ -1179,6 +1180,7 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: GoogleMap(
+            style: mapStyleOf(context),
             initialCameraPosition: CameraPosition(
               target: LatLng(
                 _currentOffer.pickUpLatitude!,

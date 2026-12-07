@@ -78,11 +78,11 @@ class _SignUpViewState extends State<SignUpView> {
           final colors = theme.colorScheme;
 
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             appBar: AppBar(
               leading: const BackArrowButton(),
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             // SafeArea keeps the last line clear of the Android gesture bar
             // and the iOS home indicator; the extra 32 gives it breathing room.
@@ -326,6 +326,7 @@ class _SignUpViewState extends State<SignUpView> {
                                     : vm.signUp(context),
                               ),
                       style: ElevatedButton.styleFrom(
+                        foregroundColor: Colors.white,
                         backgroundColor: AppColors.primaryFill,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(32),

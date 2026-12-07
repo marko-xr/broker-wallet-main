@@ -1,4 +1,6 @@
 ﻿import 'package:broker_wallet/src/common/utils/list_week_keys.dart';
+import 'package:broker_wallet/src/views/Widgets/avatar_colors.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
@@ -41,7 +43,7 @@ class _OwnersListViewState extends State<OwnersListView> {
       child: Consumer<OwnersListViewModel>(
         builder: (context, vm, _) {
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             resizeToAvoidBottomInset: false,
             appBar: AppBar(
               leading: const BackArrowButton(),
@@ -51,12 +53,12 @@ class _OwnersListViewState extends State<OwnersListView> {
               ),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             // Floating Action Button
             floatingActionButton: FloatingActionButton(
               onPressed: () => context.push('/add-owners'),
-              backgroundColor: colors.primary,
+              backgroundColor: colors.brandFill,
               shape: const CircleBorder(),
               child: const Icon(Icons.add, color: Colors.white),
             ),
@@ -195,7 +197,7 @@ class _OwnersListViewState extends State<OwnersListView> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [colors.primary.withValues(alpha: 0.8), colors.primary],
+          colors: [colors.brandFill.withValues(alpha: 0.8), colors.brandFill],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -607,6 +609,7 @@ class _EnhancedOwnerTile extends StatelessWidget {
                         child: ClipOval(
                           child: SvgPicture.asset(
                             'assets/icons/Owners-Avatar.svg',
+                            colorMapper: avatarColorsOf(context),
                             fit: BoxFit.cover,
                             width: 50,
                             height: 50,
@@ -627,7 +630,7 @@ class _EnhancedOwnerTile extends StatelessWidget {
                                 Icon(
                                   Icons.person,
                                   size: 18,
-                                  color: Colors.black,
+                                  color: Theme.of(context).colorScheme.adaptive(Colors.black, Theme.of(context).colorScheme.onSurface),
                                 ),
                                 const SizedBox(width: 4),
                                 Expanded(

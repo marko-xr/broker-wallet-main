@@ -35,14 +35,33 @@ class AppColors {
   /// and dark mode; white digits on it meet WCAG AA (about 5:1).
   static const Color notificationBadge = Color(0xFFD32F2F);
 
-  // Dark theme variants
-  static const Color darkBackground = Color(0xFF141918);
-  static const Color darkSurface = Color(0xFF22292F);
-  static const Color textPrimaryDark = Color(0xFFFFFFFF);
+  // Dark theme. Neutrals carry a little of the brand's green, so the dark app
+  // is still recognisably Broker Wallet. Depth is lightness, not shadow: the
+  // page is darkest and every layer above it is a step lighter.
+  static const Color darkBackground = Color(0xFF0F1413); // the page
+  static const Color darkSurface = Color(0xFF1B2321); // cards, fields, bars
+  static const Color darkSurfaceLowest = Color(0xFF0B0F0E);
+  static const Color darkSurfaceLow = Color(0xFF161C1B);
+  static const Color darkSurfaceContainer = Color(0xFF1D2523); // menus
+  static const Color darkSurfaceHigh = Color(0xFF232C2A); // dialogs
+  static const Color darkSurfaceHighest = Color(0xFF2B3533); // chips, wells
+
+  // Text on those surfaces, never pure white: 13.8:1 and 8.4:1 on cards.
+  static const Color textPrimaryDark = Color(0xFFE6EDEB);
+  static const Color textSecondaryDark = Color(0xFFAFBCB8);
+
+  // Borders that must be seen (4.2:1) and decorative hairlines.
+  static const Color outlineDark = Color(0xFF76857F);
+  static const Color outlineVariantDark = Color(0xFF313B39);
+
+  // The brand green lifted for words and icons on dark (7.6:1 on cards), and
+  // the ink on it. Fills under white words keep [primaryFill].
+  static const Color primaryOnDark = Color(0xFF4CC3AE);
+  static const Color onPrimaryOnDark = Color(0xFF06231D);
 
   // Box Decoration colors
   static const Color boxDecoration = Color(0xFFF0F0F0);
-  static const Color boxDecorationDark = Color(0xFF22292F);
+  static const Color boxDecorationDark = darkSurface;
 
   // Approved text-field styling, shared by Login / Signup and the entity forms
   // (read through AppInputStyle). Contrast is measured against the field fill
@@ -58,6 +77,39 @@ class AppColors {
   static const Color inputHintDark = Color(0xFF9AA5A0);
   static const Color inputLabel = Color(0xFF55655F);
   static const Color inputLabelDark = Color(0xFFEBEFEF);
+}
+
+/// Colour roles the Material [ColorScheme] has no slot for.
+extension AppColorRoles on ColorScheme {
+  /// Behind a screen's content: a `Scaffold` or `AppBar`. In dark it sits
+  /// below [ColorScheme.surface], so cards on it stand out without shadows.
+  Color get page =>
+      brightness == Brightness.dark ? AppColors.darkBackground : surface;
+
+  /// The brand green as a fill that carries white words or icons. In dark,
+  /// [ColorScheme.primary] is a light tint for text, too pale to sit under
+  /// white.
+  Color get brandFill =>
+      brightness == Brightness.dark ? AppColors.primaryFill : primary;
+
+  /// Words and icons on [brandFill]: white in both themes.
+  Color get onBrandFill => AppColors.white;
+
+  /// For a colour the light theme names itself: [light] there, [dark] in dark.
+  Color adaptive(Color light, Color dark) =>
+      brightness == Brightness.dark ? dark : light;
+
+  /// A pale wash behind an accent icon or word. [light] is the light theme's
+  /// own tint; dark washes the card with the [accent] instead.
+  Color wash(Color light, Color accent) => brightness == Brightness.dark
+      ? Color.alphaBlend(accent.withValues(alpha: 0.18), surface)
+      : light;
+
+  /// A saturated [accent] used for words or icons, lifted to stay readable on
+  /// a dark surface.
+  Color lifted(Color accent) => brightness == Brightness.dark
+      ? Color.lerp(accent, AppColors.white, 0.4)!
+      : accent;
 }
 
 /// Resolves the approved text-field colors and border width for the current
@@ -77,7 +129,9 @@ class AppInputStyle {
     bool hasError = false,
   }) {
     if (hasError) return colors.error;
-    if (focused) return AppColors.inputFocusedBorder;
+    if (focused) {
+      return _isDark(colors) ? colors.primary : AppColors.inputFocusedBorder;
+    }
     return _isDark(colors) ? AppColors.inputBorderDark : AppColors.inputBorder;
   }
 
@@ -87,7 +141,9 @@ class AppInputStyle {
     bool hasError = false,
   }) {
     if (hasError) return colors.error;
-    if (focused) return AppColors.inputFocusedIcon;
+    if (focused) {
+      return _isDark(colors) ? colors.primary : AppColors.inputFocusedIcon;
+    }
     return _isDark(colors) ? AppColors.inputIconDark : AppColors.inputIcon;
   }
 

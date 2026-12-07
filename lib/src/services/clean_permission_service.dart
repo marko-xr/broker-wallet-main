@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -285,9 +286,11 @@ class CleanPermissionService {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.orange[50],
+                  color: Theme.of(context).colorScheme.wash(
+                      Colors.orange[50]!, Colors.orange),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange[200]!),
+                  border: Border.all(color: Theme.of(context).colorScheme.adaptive(Colors.orange[200]!,
+                      Colors.orange.withValues(alpha: 0.5))),
                 ),
                 child: Row(
                   children: [
@@ -299,7 +302,8 @@ class CleanPermissionService {
                         settingsMessage,
                         style: TextStyle(
                           fontSize: 14,
-                          color: Colors.orange[800],
+                          color: Theme.of(context).colorScheme.adaptive(
+                              Colors.orange[800]!, Colors.orange[200]!),
                           fontWeight: FontWeight.w500,
                         ),
                       ),

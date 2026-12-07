@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:broker_wallet/src/views/Widgets/filter_chip_row.dart';
@@ -18,7 +19,7 @@ class HomeView extends StatelessWidget {
         final localization = AppLocalizations.of(context);
 
         return Scaffold(
-          backgroundColor: theme.colorScheme.surface,
+          backgroundColor: theme.colorScheme.page,
           body: SafeArea(
             bottom: false,
             child: RefreshIndicator(

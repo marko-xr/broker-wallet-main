@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:flutter/material.dart';
@@ -624,7 +625,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                       child: Icon(
                         Icons.more_vert,
                         size: 18,
-                        color: Colors.grey[600],
+                        color: colors.adaptive(Colors.grey[600]!, colors.onSurfaceVariant),
                       ),
                     ),
                     onSelected: (value) async {
@@ -913,7 +914,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
     return Scaffold(
       resizeToAvoidBottomInset: false,
       extendBodyBehindAppBar: true,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       appBar: AppBar(
         // BackArrowButton pads itself by 16 px unless told otherwise; with zero
         // padding and a 48 px leading slot the arrow sits on the content edge.
@@ -1114,14 +1115,14 @@ class _SignatureScreenState extends State<SignatureScreen> {
                       localization.translate('noSignedDocuments'),
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: Colors.grey[700],
+                        color: colors.adaptive(Colors.grey[700]!, colors.onSurfaceVariant),
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       localization.translate('uploadAndSignDocuments'),
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey[500],
+                        color: colors.adaptive(Colors.grey[500]!, colors.onSurfaceVariant),
                       ),
                       textAlign: TextAlign.center,
                     ),

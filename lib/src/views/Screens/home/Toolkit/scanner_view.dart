@@ -681,7 +681,7 @@ class _ScannerViewState extends State<ScannerView> {
         return Stack(
           children: [
             Scaffold(
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
               extendBodyBehindAppBar: true,
               resizeToAvoidBottomInset: false,
               appBar: _buildAdvancedAppBar(localization, colors),
@@ -999,14 +999,14 @@ class _ScannerViewState extends State<ScannerView> {
           Text(
             _localization.translate('noDocumentsScannedYet'),
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: Colors.grey[600],
+                  color: Theme.of(context).colorScheme.adaptive(Colors.grey[600]!, Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
           ),
           const SizedBox(height: 8),
           Text(
             _localization.translate('tapScanButtonToStart'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.grey[500],
+                  color: Theme.of(context).colorScheme.adaptive(Colors.grey[500]!, Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
           ),
         ],

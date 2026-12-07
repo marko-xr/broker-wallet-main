@@ -3,6 +3,7 @@
 // Displays only real, already-known app identity information (name,
 // tagline, installed version read from the platform). No company/legal
 // details are invented here.
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
@@ -21,14 +22,14 @@ class AboutBrokerWalletView extends StatelessWidget {
     final texts = theme.textTheme;
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       appBar: AppBar(
         leading: const BackArrowButton(),
         title:
             Text(loc.translate('aboutBrokerWallet'), style: texts.titleLarge),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
       ),
       body: SafeArea(
         child: Center(

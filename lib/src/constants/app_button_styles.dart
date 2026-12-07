@@ -33,6 +33,7 @@ abstract final class AppButtonStyles {
   /// The style of a filled large action built with [ElevatedButton].
   static ButtonStyle primaryElevated(ColorScheme colors) =>
       ElevatedButton.styleFrom(
+        foregroundColor: Colors.white,
         backgroundColor: AppColors.primaryFill,
         shape: _shape,
         padding: EdgeInsets.zero,

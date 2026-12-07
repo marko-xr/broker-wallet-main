@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -123,7 +124,7 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                 gradient: LinearGradient(
                   colors: [
                     colors.primary.withValues(alpha: 0.05),
-                    colors.surface,
+                    colors.page,
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -164,7 +165,7 @@ class _PhoneOtpViewState extends State<PhoneOtpView> {
                                 child: Center(
                                   child: FaIcon(
                                     FontAwesomeIcons.whatsapp,
-                                    color: colors.onPrimary,
+                                    color: Colors.white,
                                     size: 40,
                                   ),
                                 ),

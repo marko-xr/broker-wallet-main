@@ -1108,7 +1108,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                   icon: const Icon(Icons.add, size: 18),
                   label: Text(localization.translate('add')),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.tilePrimary,
+                    backgroundColor: Theme.of(context).colorScheme.adaptive(AppColors.tilePrimary, Theme.of(context).colorScheme.surfaceContainerHighest),
                     foregroundColor: _green,
                     minimumSize: AppButtonStyles.pillMinimumSize,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1125,7 +1125,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
                   label: Text(localization.translate('preview')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: canPreview
-                        ? AppColors.tilePrimary
+                        ? Theme.of(context).colorScheme.adaptive(AppColors.tilePrimary, Theme.of(context).colorScheme.surfaceContainerHighest)
                         : Colors.grey.withValues(alpha: 0.2),
                     foregroundColor: canPreview ? _green : Colors.grey,
                     minimumSize: AppButtonStyles.pillMinimumSize,
@@ -1606,7 +1606,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Colors.white,
+                colors.surface,
                 _green.withValues(alpha: 0.02),
               ],
             ),
@@ -1935,7 +1935,7 @@ class _ImageToPdfViewState extends State<ImageToPdfView> {
             Scaffold(
               resizeToAvoidBottomInset:
                   false, // Prevent keyboard from moving the form
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
               extendBodyBehindAppBar: true,
               appBar: _buildAdvancedAppBar(localization, colors),
               body: _buildBody(localization, colors),

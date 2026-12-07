@@ -1,4 +1,5 @@
 // lib/src/Views/Profile/share_app_view.dart
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter/material.dart';
@@ -129,7 +130,7 @@ class _ShareAppViewState extends State<ShareAppView>
     final items = _shareTargets(loc);
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       body: SafeArea(
         child: FadeTransition(
           opacity: _fadeAnimation,
@@ -188,8 +189,8 @@ class _ShareAppViewState extends State<ShareAppView>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              colors.primary,
-              colors.primary.withValues(alpha: 0.8),
+              colors.brandFill,
+              colors.brandFill.withValues(alpha: 0.8),
             ]),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [

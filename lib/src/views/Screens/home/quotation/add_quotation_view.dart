@@ -37,7 +37,7 @@ class AddQuotationView extends StatelessWidget {
           final colors = Theme.of(context).colorScheme;
 
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             appBar: AppBar(
               leading: IgnorePointer(
                 ignoring: vm.isLoading,
@@ -47,7 +47,7 @@ class AddQuotationView extends StatelessWidget {
                   style: AppTextStyles.appBarTitle),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             body: PopScope(
               canPop: !vm.isLoading,
@@ -459,10 +459,12 @@ class AddQuotationView extends StatelessWidget {
                                 width: double.infinity,
                                 constraints: const BoxConstraints(minHeight: 52),
                                 decoration: BoxDecoration(
-                                  color: Colors.grey[100],
+                                  color: colors.adaptive(
+                                      Colors.grey[100]!, colors.surfaceContainerHighest),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                    color: Colors.grey[300]!,
+                                    color: colors.adaptive(
+                                        Colors.grey[300]!, colors.outlineVariant),
                                     style: BorderStyle.solid,
                                   ),
                                 ),
@@ -474,7 +476,7 @@ class AddQuotationView extends StatelessWidget {
                                     children: [
                                       Icon(
                                         Icons.add,
-                                        color: Colors.grey[600],
+                                        color: colors.adaptive(Colors.grey[600]!, colors.onSurfaceVariant),
                                       ),
                                       const SizedBox(width: 8),
                                       Flexible(
@@ -482,7 +484,7 @@ class AddQuotationView extends StatelessWidget {
                                         loc.translate(
                                             'addAdministrativeFee'),
                                         style: TextStyle(
-                                          color: Colors.grey[600],
+                                          color: colors.adaptive(Colors.grey[600]!, colors.onSurfaceVariant),
                                           fontSize: 16,
                                         ),
                                       )),
@@ -1397,9 +1399,9 @@ class _LogoUploadBox extends StatelessWidget {
                         color: colors.error,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.clear,
-                        color: Colors.white,
+                        color: colors.onError,
                         size: 25,
                       ),
                     ),
@@ -1411,7 +1413,7 @@ class _LogoUploadBox extends StatelessWidget {
                     margin: const EdgeInsets.all(7),
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
-                      color: colors.primary,
+                      color: colors.brandFill,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: SvgPicture.asset(

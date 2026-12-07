@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/images.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +28,7 @@ class ContactActionsRow extends StatelessWidget {
     final activeColor = const Color(0xFF4CAF50);
     final mutedColor = colors.onSurfaceVariant.withValues(alpha: 0.5);
     final background = hasPhone
-        ? const Color(0xFFE8F5E8)
+        ? colors.wash(const Color(0xFFE8F5E8), activeColor)
         : colors.surfaceContainerHighest.withValues(alpha: 0.5);
 
     Widget pill({

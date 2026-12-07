@@ -34,7 +34,7 @@ brand colour. The grey square in the Edit Profile screenshot was the phone's own
 | Contrast (D4) | `AppColors.primaryFill` `#027F6B` under white words (4.9:1). Brand green kept for icons, links, logo, gradients |
 | Settings rows | One icon style; the SVG paths that were never drawn are gone (commit `9c7b5973` explains why Material icons) |
 
-Still open: dark mode; white labels on the tools' own accents (images-to-PDF green `#4CAF50`, combine orange `#FF9800`)
+Still open (dark mode: see the fourth pass): white labels on the tools' own accents (images-to-PDF green `#4CAF50`, combine orange `#FF9800`)
 are below 4.5:1; the owner's device check.
 
 ### Third pass (2026-12-07, owner screenshots: Welcome shakes, Arabic hints, terms checkbox)
@@ -49,6 +49,35 @@ are below 4.5:1; the owner's device check.
 
 Not done, needs the owner: the agreement is not recorded on the server (no time or version is stored with the
 account). The phone sign-up and country-code row stays left to right in Arabic, on purpose.
+
+### Fourth pass: dark mode (2026-12-08)
+
+**Rules for new UI** (light looks as before; only dark differs):
+
+| Need | Use |
+|---|---|
+| `Scaffold` / `AppBar` background | `colors.page` (dark: `#0F1413`, one step below cards) |
+| Card, field, sheet | `colors.surface` (dark: `#1B2321`) |
+| Words and icons | `onSurface` `#E6EDEB`, `onSurfaceVariant` `#AFBCB8`, never pure white |
+| Brand words, icons, links | `colors.primary` (dark: `#4CC3AE`, 7.4:1 on cards) |
+| Green fill under white words | `colors.brandFill` or `AppColors.primaryFill`; white on `#4CC3AE` is 2.2:1 |
+| A colour the light theme names itself | `colors.adaptive(light, dark)`, `colors.wash(lightTint, accent)`, `colors.lifted(accent)` |
+| Google map / avatar artwork | `mapStyleOf(context)` / `avatarColorsOf(context)` |
+
+The dark `ColorScheme` names every role: a missing one falls back to a neighbour (borders and secondary text became
+full white before). The palette is derived from the brand green, not taken from a generic blue dark theme.
+
+**Behaviour:** with no saved choice the app now follows the phone (`ThemeMode.system`); the Profile switch still saves
+Light or Dark. The status and navigation bars follow the theme on screens without an app bar.
+
+**Kept light on purpose:** the paper in the signature screens and its pen preview (it is the document), and the
+generated PDFs.
+
+**Not done:** the launch splash (native and animated) stays white; it needs a dark version of the brand artwork. There
+is no control to go back to "follow the phone" after the switch is used.
+
+**Checked:** analyzer (0 errors, 0 warnings), the full test suite (8934 passed, 13 skipped), a debug APK build, and screens rendered to PNG in dark by temporary test hooks (not
+committed). Stand-in fonts, no Arabic glyphs and no map tiles in those pictures: the real phone check is the owner's.
 
 Everything below is the plan as approved in principle; ids refer to it.
 

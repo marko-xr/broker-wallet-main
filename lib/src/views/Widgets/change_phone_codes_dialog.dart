@@ -53,7 +53,6 @@ class _ChangePhoneCodesDialogState extends State<ChangePhoneCodesDialog> {
   }
 
   Future<void> _resend(ChangePhoneViewModel vm) async {
-    final colors = Theme.of(context).colorScheme;
     final sentMessage = AppLocalizations.of(context).translate('otpResent');
     final resent = await vm.resendCodes();
     if (!resent || !mounted) return;
@@ -63,7 +62,7 @@ class _ChangePhoneCodesDialogState extends State<ChangePhoneCodesDialog> {
     Fluttertoast.showToast(
       msg: sentMessage,
       backgroundColor: AppColors.primaryFill,
-      textColor: colors.onPrimary,
+      textColor: Colors.white,
     );
   }
 
@@ -214,7 +213,7 @@ class _ChangePhoneCodesDialogState extends State<ChangePhoneCodesDialog> {
                   height: 18,
                   child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                     strokeWidth: 2,
-                    color: colors.onPrimary,
+                    color: Colors.white,
                   ),
                 )
               : Text(loc.translate('verify')),

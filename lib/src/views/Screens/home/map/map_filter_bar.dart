@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Screens/home/map/map_viewmodel.dart';
 import 'package:broker_wallet/src/common/data/uae_area_catalog.dart';
 import 'package:broker_wallet/src/common/input/input_formatters.dart';
@@ -644,6 +645,8 @@ class _MapFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final foreground = active ? Colors.white : color;
+    // The brand green is a pale tint in dark: chosen chips keep the fill.
+    final fill = color == colors.primary ? colors.brandFill : color;
 
     return Semantics(
       button: true,
@@ -655,15 +658,15 @@ class _MapFilterChip extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: active ? color : colors.surface,
+            color: active ? fill : colors.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: active ? color : colors.outline.withValues(alpha: 0.3),
+              color: active ? fill : colors.outline.withValues(alpha: 0.3),
               width: 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: (active ? color : colors.shadow).withValues(alpha: 0.25),
+                color: (active ? fill : colors.shadow).withValues(alpha: 0.25),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),

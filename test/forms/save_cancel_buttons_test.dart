@@ -493,7 +493,7 @@ void main() {
           '${entry.key}: Cancel is filled with the page colour and '
           'Save is never translucent', (tester) async {
         final theme = entry.value;
-        final surface = theme.colorScheme.surface;
+        final page = theme.colorScheme.page;
         final primary = theme.colorScheme.primary;
 
         for (final enabled in [true, false]) {
@@ -509,14 +509,14 @@ void main() {
             find.byType(ElevatedButton),
           );
 
-          expect(_background(cancel), surface, reason: '${entry.key} Cancel');
+          expect(_background(cancel), page, reason: '${entry.key} Cancel');
           expect(_background(save).a, 1.0,
               reason: '${entry.key} Save (enabled: $enabled) is opaque');
           expect(
             _background(save),
             enabled
                 ? AppColors.primaryFill
-                : Color.alphaBlend(primary.withAlpha(77), surface),
+                : Color.alphaBlend(primary.withAlpha(77), page),
             reason: 'the deeper green under white words, the tint when off',
           );
         }
@@ -530,7 +530,7 @@ void main() {
       expect(source.contains('BoxDecoration'), isFalse);
       expect(source.contains('BoxShadow'), isFalse);
       expect(source.contains('Container('), isFalse);
-      expect(source.contains('colors.surface'), isTrue);
+      expect(source.contains('colors.page'), isTrue);
     });
   });
 
@@ -861,10 +861,10 @@ void main() {
       }
 
       test(
-          '$name: the page is painted with the surface colour the buttons '
+          '$name: the page is painted with the page colour the buttons '
           'are filled with', () {
         expect(
-          RegExp(r'return Scaffold\(\s*backgroundColor: colors\.surface')
+          RegExp(r'return Scaffold\(\s*backgroundColor: colors\.page')
               .hasMatch(_read(path)),
           isTrue,
         );

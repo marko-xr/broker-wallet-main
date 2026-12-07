@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -101,7 +102,7 @@ class _ToolkitViewState extends State<ToolkitView>
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       appBar: AppBar(
         leading: const BackArrowButton(),
         title: Column(
@@ -125,7 +126,7 @@ class _ToolkitViewState extends State<ToolkitView>
         ),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
         toolbarHeight: 80,
       ),
       body: Container(
@@ -134,8 +135,8 @@ class _ToolkitViewState extends State<ToolkitView>
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              colors.surface,
-              colors.surface.withValues(alpha: 0.95),
+              colors.page,
+              colors.page.withValues(alpha: 0.95),
             ],
           ),
         ),
@@ -334,12 +335,13 @@ class _ToolkitListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final localization = AppLocalizations.of(context);
-    final iconColor = item.backgroundColor == null
+    final accent = item.backgroundColor == null
         ? const Color(0xFF02957D)
         : HSLColor.fromColor(item.backgroundColor!)
             .withLightness(0.4)
             .withSaturation(0.65)
             .toColor();
+    final iconColor = colors.lifted(accent);
 
     return Semantics(
       label: localization.translate(item.titleKey),
@@ -374,7 +376,9 @@ class _ToolkitListTile extends StatelessWidget {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: item.backgroundColor ?? const Color(0xFFF0F9F7),
+                      color: colors.wash(
+                          item.backgroundColor ?? const Color(0xFFF0F9F7),
+                          accent),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Center(
@@ -493,7 +497,8 @@ class _ToolkitCardState extends State<_ToolkitCard>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final localization = AppLocalizations.of(context);
-    final iconColor = _getDarkColorFromBackground(widget.item.backgroundColor);
+    final accent = _getDarkColorFromBackground(widget.item.backgroundColor);
+    final iconColor = colors.lifted(accent);
 
     return Semantics(
       label: localization.translate(widget.item.titleKey),
@@ -549,8 +554,10 @@ class _ToolkitCardState extends State<_ToolkitCard>
                           width: 52,
                           height: 52,
                           decoration: BoxDecoration(
-                            color: widget.item.backgroundColor ??
-                                const Color(0xFFF0F9F7),
+                            color: colors.wash(
+                                widget.item.backgroundColor ??
+                                    const Color(0xFFF0F9F7),
+                                accent),
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(

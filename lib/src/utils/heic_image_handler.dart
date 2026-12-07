@@ -91,7 +91,7 @@ class HEICImageHandler extends StatelessWidget {
               label: Text(loc.translate('reuploadAsJPEG')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryFill,
-                foregroundColor: colors.onPrimary,
+                foregroundColor: Colors.white,
               ),
             ),
           ],

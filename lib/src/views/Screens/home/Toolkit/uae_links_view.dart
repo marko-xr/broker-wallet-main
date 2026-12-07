@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -198,7 +199,7 @@ class _UAELinksViewState extends State<UAELinksView> {
     final topInset = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         // BackArrowButton pads itself by 16 px unless told otherwise; with zero

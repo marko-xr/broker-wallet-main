@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -230,8 +231,8 @@ class MediaUploadWidget extends StatelessWidget {
         padding: const EdgeInsets.all(7),
         decoration: BoxDecoration(
           color: isUploading
-              ? colors.primary.withValues(alpha: 0.6)
-              : colors.primary,
+              ? colors.brandFill.withValues(alpha: 0.6)
+              : colors.brandFill,
           borderRadius: BorderRadius.circular(12),
         ),
         child: SvgPicture.asset(

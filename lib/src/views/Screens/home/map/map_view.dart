@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/map_style.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -227,7 +228,7 @@ class _MapViewScreenState extends State<MapViewScreen> {
           final filterExtra = MapFilterBar.heightOf(context) - 48;
           final statusTop = _statusLineTop + searchExtra + filterExtra;
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             resizeToAvoidBottomInset:
                 false, // Prevent keyboard from moving the map
             body: Stack(
@@ -274,6 +275,7 @@ class _MapViewScreenState extends State<MapViewScreen> {
                           builder: (context, constraints) =>
                               widget.mapSurface ??
                               GoogleMap(
+                                style: mapStyleOf(context),
                                 mapType: vm.mapType,
                                 initialCameraPosition: vm.initialCameraFor(
                                   MapViewport(

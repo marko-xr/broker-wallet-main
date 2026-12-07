@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -235,7 +236,7 @@ class _SignaturePreviewScreenState extends State<SignaturePreviewScreen> {
           child: Stack(
             children: [
               Scaffold(
-                backgroundColor: Colors.grey[200],
+                backgroundColor: Theme.of(context).colorScheme.adaptive(Colors.grey[200]!, Theme.of(context).colorScheme.page),
                 appBar: AppBar(
                   title: Text(
                     localization.translate('sigPreviewTitle'),
@@ -261,7 +262,7 @@ class _SignaturePreviewScreenState extends State<SignaturePreviewScreen> {
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Theme.of(context).colorScheme.adaptive(Colors.white, Theme.of(context).colorScheme.surface),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.08),

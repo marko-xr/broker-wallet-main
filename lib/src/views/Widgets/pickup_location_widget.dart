@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -211,7 +212,7 @@ class _PickUpInputWidgetState extends State<PickUpInputWidget> {
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: colors.primary,
+                        color: colors.brandFill,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: const Icon(

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/map_style.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
@@ -336,7 +337,7 @@ class _MapPickerViewState extends State<MapPickerView> {
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       resizeToAvoidBottomInset: false, // Prevent keyboard from moving the map
       appBar: AppBar(
         title: Text(
@@ -344,7 +345,7 @@ class _MapPickerViewState extends State<MapPickerView> {
           style: AppTextStyles.appBarTitle,
         ),
         centerTitle: true,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
         elevation: 0,
         leading: IconButton(
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -357,6 +358,7 @@ class _MapPickerViewState extends State<MapPickerView> {
           children: [
             // Full Screen Map - Takes entire available space
             GoogleMap(
+              style: mapStyleOf(context),
               onMapCreated: _onMapCreated,
               initialCameraPosition: initialCameraPosition,
               onTap: _onMapTapped,
@@ -570,7 +572,7 @@ class _MapPickerViewState extends State<MapPickerView> {
                                   Container(
                                     padding: const EdgeInsets.all(3),
                                     decoration: BoxDecoration(
-                                      color: colors.primary,
+                                      color: colors.brandFill,
                                       borderRadius: BorderRadius.circular(3),
                                     ),
                                     child: const Icon(
@@ -664,9 +666,10 @@ class _MapPickerViewState extends State<MapPickerView> {
                                     ? _confirmSelection
                                     : null,
                                 style: ElevatedButton.styleFrom(
+                                  foregroundColor: Colors.white,
                                   backgroundColor: _selectedLocation != null
-                                      ? colors.primary
-                                      : colors.primary.withValues(alpha: 0.3),
+                                      ? colors.brandFill
+                                      : colors.brandFill.withValues(alpha: 0.3),
                                 ),
                                 child: Text(
                                   localization.translate('confirm'),

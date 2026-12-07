@@ -4,6 +4,7 @@
 // Profile/Settings rows that exist in the information architecture but
 // whose real implementation is deferred to a later checkpoint. This screen
 // never invents policy or legal content; Contact Us has its own real route.
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter/material.dart';
@@ -24,13 +25,13 @@ class InfoPlaceholderView extends StatelessWidget {
     final texts = theme.textTheme;
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       appBar: AppBar(
         leading: const BackArrowButton(),
         title: Text(args.title, style: texts.titleLarge),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
       ),
       body: SafeArea(
         child: Center(

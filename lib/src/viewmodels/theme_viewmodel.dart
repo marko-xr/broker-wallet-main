@@ -6,8 +6,8 @@ class ThemeViewModel extends ChangeNotifier {
   // Key for storing the theme preference
   static const String _themeKey = 'themeMode';
 
-  // Default to light mode
-  ThemeMode _themeMode = ThemeMode.light;
+  // Until the person uses the switch, the app follows the phone's setting.
+  ThemeMode _themeMode = ThemeMode.system;
 
   ThemeMode get themeMode => _themeMode;
   bool get isDark => _themeMode == ThemeMode.dark;
@@ -20,11 +20,12 @@ class ThemeViewModel extends ChangeNotifier {
   /// Loads the saved theme from SharedPreferences.
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    // Read the saved theme string, default to 'light' if not found
-    final savedTheme = prefs.getString(_themeKey) ?? 'light';
-
-    // Convert the string back to a ThemeMode enum
-    _themeMode = savedTheme == 'dark' ? ThemeMode.dark : ThemeMode.light;
+    // Nothing saved: the phone decides.
+    _themeMode = switch (prefs.getString(_themeKey)) {
+      'dark' => ThemeMode.dark,
+      'light' => ThemeMode.light,
+      _ => ThemeMode.system,
+    };
     notifyListeners();
   }
 

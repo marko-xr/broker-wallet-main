@@ -86,6 +86,7 @@ class FeedbackSuccessBottomSheet extends StatelessWidget {
             height: AppControlSizes.standardButtonHeight,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
+                foregroundColor: Colors.white,
                 backgroundColor: AppColors.primaryFill,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
@@ -102,7 +103,7 @@ class FeedbackSuccessBottomSheet extends StatelessWidget {
               child: Text(
                 loc.translate('done'),
                 style: texts.labelLarge?.copyWith(
-                  color: colors.onPrimary,
+                  color: Colors.white,
                 ),
               ),
             ),

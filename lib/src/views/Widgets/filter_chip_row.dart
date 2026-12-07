@@ -185,7 +185,7 @@ class _Chip extends StatelessWidget {
                         duration: FilterChipRow.transition,
                         curve: FilterChipRow.curve,
                         style: TextStyle(
-                          color: selected ? colors.onPrimary : colors.onSurface,
+                          color: selected ? colors.onBrandFill : colors.onSurface,
                           // One weight for both states: a weight change makes
                           // the label wider, and that is a second jump.
                           fontWeight: FontWeight.w500,
@@ -196,7 +196,7 @@ class _Chip extends StatelessWidget {
                         ),
                         child: Text(label, maxLines: 1, softWrap: false),
                       ),
-                      _CheckMark(visible: selected, color: colors.onPrimary),
+                      _CheckMark(visible: selected, color: colors.onBrandFill),
                     ],
                   ),
                 ),

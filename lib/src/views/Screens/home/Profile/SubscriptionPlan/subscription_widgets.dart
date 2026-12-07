@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_section_header.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_tile.dart';
@@ -43,7 +44,7 @@ class SubscriptionPage extends StatelessWidget {
         ),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: theme.colorScheme.surface,
+        backgroundColor: theme.colorScheme.page,
       ),
       body: SafeArea(
         // On a wide browser window the module keeps its phone-width column.

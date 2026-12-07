@@ -55,7 +55,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       appBar: AppBar(
         title: Text(
           widget.title,
@@ -65,7 +65,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
           ),
         ),
         centerTitle: true,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
         elevation: 0,
         leading: IconButton(
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
@@ -191,7 +191,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
               label: Text(localization.translate('goBack')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryFill,
-                foregroundColor: colors.onPrimary,
+                foregroundColor: Colors.white,
               ),
             ),
           ],

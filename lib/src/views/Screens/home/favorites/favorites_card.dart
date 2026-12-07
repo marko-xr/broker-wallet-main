@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -248,10 +249,9 @@ class _FavoriteCardState extends State<FavoriteCard>
                                     child: _TypeBadge(
                                       label: typeLabel,
                                       secondaryLabel: dealLabel,
-                                      color: _badgeColorForType(
-                                          widget.favorite.type),
-                                      labelColor: _badgeLabelColorForType(
-                                          widget.favorite.type),
+                                      color: Theme.of(context).colorScheme.wash(_badgeColorForType(widget.favorite.type),
+                                          _badgeLabelColorForType(widget.favorite.type)),
+                                      labelColor: Theme.of(context).colorScheme.lifted(_badgeLabelColorForType(widget.favorite.type)),
                                     ),
                                   ),
 

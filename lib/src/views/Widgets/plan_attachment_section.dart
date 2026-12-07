@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'dart:io';
@@ -362,10 +363,10 @@ class _EmptyField extends StatelessWidget {
                 margin: const EdgeInsets.all(7),
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: colors.primary,
+                  color: colors.brandFill,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.add, color: colors.onPrimary, size: 24),
+                child: const Icon(Icons.add, color: Colors.white, size: 24),
               ),
             ],
           ),

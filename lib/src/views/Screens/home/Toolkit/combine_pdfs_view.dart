@@ -674,7 +674,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
       builder: (context, _) => Stack(
         children: [
           Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             extendBodyBehindAppBar: true,
             resizeToAvoidBottomInset: false,
             appBar: _buildAdvancedAppBar(localization, colors),
@@ -1134,7 +1134,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
           Text(
             localization.translate('noCombinedDocuments'),
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: Colors.grey[600],
+                  color: colors.adaptive(Colors.grey[600]!, colors.onSurfaceVariant),
                   fontWeight: FontWeight.w600,
                 ),
           ),
@@ -1142,7 +1142,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
           Text(
             localization.translate('createFirstCombinedPdf'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.grey[500],
+                  color: colors.adaptive(Colors.grey[500]!, colors.onSurfaceVariant),
                 ),
             textAlign: TextAlign.center,
           ),
@@ -1386,7 +1386,7 @@ class _CombinePdfsViewState extends State<CombinePdfsView> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Colors.white,
+                colors.surface,
                 const Color(0xFFFF9800).withValues(alpha: 0.02),
               ],
             ),

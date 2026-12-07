@@ -350,14 +350,14 @@ class _ShareOptionsDialogState extends State<ShareOptionsDialog> {
                     style: FilledButton.styleFrom(
                       padding: EdgeInsets.zero,
                       backgroundColor: AppColors.primaryFill,
-                      foregroundColor: colors.onPrimary,
+                      foregroundColor: Colors.white,
                       // While a share is under way the button cannot be pressed
                       // but keeps its look, so the spinner is drawn on the
                       // button's own colour and a share that is ready at once
                       // goes from Share to the sheet with no flash of grey.
                       disabledBackgroundColor:
                           busy ? AppColors.primaryFill : null,
-                      disabledForegroundColor: busy ? colors.onPrimary : null,
+                      disabledForegroundColor: busy ? Colors.white : null,
                       shape: RoundedRectangleBorder(
                         borderRadius:
                             BorderRadius.circular(AppButtonStyles.radius),
@@ -380,7 +380,7 @@ class _ShareOptionsDialogState extends State<ShareOptionsDialog> {
                                   child: CircularProgressIndicator(
                                     key: const ValueKey('share-preparing'),
                                     strokeWidth: 2,
-                                    color: colors.onPrimary,
+                                    color: Colors.white,
                                     semanticsLabel:
                                         loc.translate('preparingFiles'),
                                   ),

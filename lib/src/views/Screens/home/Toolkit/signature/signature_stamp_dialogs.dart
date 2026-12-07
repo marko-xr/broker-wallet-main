@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -53,7 +54,7 @@ Future<AddStampSelection?> showAddStampSheet(
   return showModalBottomSheet<AddStampSelection>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: Theme.of(context).colorScheme.adaptive(Colors.white, Theme.of(context).colorScheme.surface),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -86,9 +87,9 @@ class _AddStampSheet extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.grey[50],
+          color: Theme.of(context).colorScheme.adaptive(Colors.grey[50]!, Theme.of(context).colorScheme.surfaceContainerHighest),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.grey[200]!, width: 1),
+          border: Border.all(color: Theme.of(context).colorScheme.adaptive(Colors.grey[200]!, Theme.of(context).colorScheme.outlineVariant), width: 1),
         ),
         child: Row(
           children: [
@@ -108,21 +109,21 @@ class _AddStampSheet extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333),
+                      color: Theme.of(context).colorScheme.adaptive(const Color(0xFF333333), Theme.of(context).colorScheme.onSurface),
                     ),
                   ),
                   const SizedBox(height: 1),
                   Text(
                     subtitle,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.adaptive(Colors.grey[600]!, Theme.of(context).colorScheme.onSurfaceVariant)),
                   ),
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey[400]),
+            Icon(Icons.arrow_forward_ios, size: 14, color: Theme.of(context).colorScheme.adaptive(Colors.grey[400]!, Theme.of(context).colorScheme.outline)),
           ],
         ),
       ),
@@ -144,7 +145,7 @@ class _AddStampSheet extends StatelessWidget {
         children: [
           Text(
             localization.translate('sigUseAgain'),
-            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.adaptive(Colors.grey[600]!, Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
           const SizedBox(height: 6),
           SizedBox(
@@ -199,7 +200,7 @@ class _AddStampSheet extends StatelessWidget {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: Colors.grey[300],
+                  color: Theme.of(context).colorScheme.adaptive(Colors.grey[300]!, Theme.of(context).colorScheme.outlineVariant),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -207,10 +208,10 @@ class _AddStampSheet extends StatelessWidget {
             Text(
               localization.translate('sigAddItem'),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF333333),
+                color: Theme.of(context).colorScheme.adaptive(const Color(0xFF333333), Theme.of(context).colorScheme.onSurface),
               ),
             ),
             const SizedBox(height: 16),
@@ -272,15 +273,15 @@ class _AddStampSheet extends StatelessWidget {
               onPressed: () => Navigator.of(context).pop(),
               style: OutlinedButton.styleFrom(
                 minimumSize: AppButtonStyles.pillMinimumSize,
-                side: BorderSide(color: Colors.grey[300]!, width: 1.5),
+                side: BorderSide(color: Theme.of(context).colorScheme.adaptive(Colors.grey[300]!, Theme.of(context).colorScheme.outlineVariant), width: 1.5),
                 shape: AppButtonStyles.pillShape,
               ),
               child: Text(
                 localization.translate('cancel'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF666666),
+                  color: Theme.of(context).colorScheme.adaptive(const Color(0xFF666666), Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ),
             ),
@@ -416,8 +417,8 @@ class _TypedStampDialogState extends State<_TypedStampDialog> {
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: color.toARGB32() == _color
-                                ? Colors.grey[800]!
-                                : Colors.grey[300]!,
+                                ? Theme.of(context).colorScheme.adaptive(Colors.grey[800]!, Theme.of(context).colorScheme.onSurface)
+                                : Theme.of(context).colorScheme.adaptive(Colors.grey[300]!, Theme.of(context).colorScheme.outline),
                             width: color.toARGB32() == _color ? 3 : 1,
                           ),
                         ),
@@ -562,8 +563,8 @@ class _DateStampDialogState extends State<_DateStampDialog> {
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: color.toARGB32() == _color
-                                ? Colors.grey[800]!
-                                : Colors.grey[300]!,
+                                ? Theme.of(context).colorScheme.adaptive(Colors.grey[800]!, Theme.of(context).colorScheme.onSurface)
+                                : Theme.of(context).colorScheme.adaptive(Colors.grey[300]!, Theme.of(context).colorScheme.outline),
                             width: color.toARGB32() == _color ? 3 : 1,
                           ),
                         ),

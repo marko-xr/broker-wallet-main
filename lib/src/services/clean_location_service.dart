@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:geolocator/geolocator.dart';
@@ -206,9 +207,11 @@ class CleanLocationService {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.blue[50],
+                  color: Theme.of(context).colorScheme.wash(
+                      Colors.blue[50]!, Colors.blue),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue[200]!),
+                  border: Border.all(color: Theme.of(context).colorScheme.adaptive(Colors.blue[200]!,
+                      Colors.blue.withValues(alpha: 0.5))),
                 ),
                 child: Row(
                   children: [
@@ -219,7 +222,8 @@ class CleanLocationService {
                         loc.translate('enableLocationServiceInstruction'),
                         style: TextStyle(
                           fontSize: 14,
-                          color: Colors.blue[800],
+                          color: Theme.of(context).colorScheme.adaptive(
+                              Colors.blue[800]!, Colors.blue[200]!),
                         ),
                       ),
                     ),

@@ -32,7 +32,7 @@ import 'package:broker_wallet/src/common/localization/localization_delegate.dart
 /// it to `bottom: keyboardHeight` and end their scroll view [heightOf] above
 /// the keyboard, so Save stays in reach while typing; the Quotation form
 /// leaves it out instead. The buttons assume the page is painted with the theme's
-/// `colorScheme.surface`, which every form screen uses for its `Scaffold`.
+/// `AppColorRoles.page`, which every form screen uses for its `Scaffold`.
 class SaveCancelButtons extends StatelessWidget {
   /// Whether the save operation is currently in progress. Both buttons are
   /// disabled while it is.
@@ -143,7 +143,9 @@ class SaveCancelButtons extends StatelessWidget {
     final localization = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final buttonHeight = buttonHeightOf(context);
-    final cancelTint = colors.primary.withAlpha(_cancelAlpha);
+    // At half strength it fades into a dark surface, so dark keeps it whole.
+    final cancelTint = colors.adaptive(
+        colors.primary.withAlpha(_cancelAlpha), colors.primary);
 
     // Only the bottom inset, as the app's own SafeArea does (app.dart).
     return SafeArea(
@@ -169,11 +171,12 @@ class SaveCancelButtons extends StatelessWidget {
                           onSave!();
                         },
                   style: ElevatedButton.styleFrom(
+                    foregroundColor: Colors.white,
                     backgroundColor: isEnabled
                         ? AppColors.primaryFill
                         : Color.alphaBlend(
                             colors.primary.withAlpha(_nothingToSaveAlpha),
-                            colors.surface),
+                            colors.page),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(32),
                     ),
@@ -209,7 +212,7 @@ class SaveCancelButtons extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: isLoading ? null : onCancel,
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: colors.surface,
+                    backgroundColor: colors.page,
                     foregroundColor: cancelTint,
                     side: BorderSide(color: cancelTint, width: 2),
                     shape: RoundedRectangleBorder(

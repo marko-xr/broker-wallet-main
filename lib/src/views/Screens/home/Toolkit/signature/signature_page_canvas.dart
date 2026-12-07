@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -235,7 +236,7 @@ class _SignaturePageCanvasState extends State<SignaturePageCanvas> {
     }
 
     return Material(
-      color: Colors.white.withValues(alpha: 0.92),
+      color: Theme.of(context).colorScheme.adaptive(Colors.white, Theme.of(context).colorScheme.surface).withValues(alpha: 0.92),
       elevation: 2,
       borderRadius: BorderRadius.circular(24),
       child: Column(

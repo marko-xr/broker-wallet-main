@@ -198,7 +198,7 @@ class _PlanAttachmentDetailsCardState extends State<PlanAttachmentDetailsCard> {
                             height: 18,
                             child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                               strokeWidth: 2,
-                              color: colors.onPrimary,
+                              color: Colors.white,
                             ),
                           )
                         : Icon(
@@ -215,7 +215,7 @@ class _PlanAttachmentDetailsCardState extends State<PlanAttachmentDetailsCard> {
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryFill,
-                      foregroundColor: colors.onPrimary,
+                      foregroundColor: Colors.white,
                       minimumSize:
                           const Size(0, AppControlSizes.minTouchTarget),
                       shape: RoundedRectangleBorder(

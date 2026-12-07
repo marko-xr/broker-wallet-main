@@ -139,7 +139,7 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
                                 dimension: 20,
                                 child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                                   strokeWidth: 2,
-                                  color: colors.onPrimary,
+                                  color: Colors.white,
                                 ),
                               )
                             : Text(loc.translate('updatePassword')),

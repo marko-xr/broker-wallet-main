@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/delete_account_sheet.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_section_card.dart';
@@ -33,7 +34,7 @@ class SecurityView extends StatelessWidget {
         title: Text(loc.translate('securityCenter'), style: texts.titleLarge),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
       ),
       body: SafeArea(
         child: ListView(

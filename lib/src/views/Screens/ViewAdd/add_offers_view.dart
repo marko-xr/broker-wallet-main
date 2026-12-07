@@ -50,7 +50,7 @@ class AddOffersView extends StatelessWidget {
           final colors = theme.colorScheme;
 
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             resizeToAvoidBottomInset: false, // Prevent keyboard from moving
             appBar: AppBar(
               leading: const BackArrowButton(),
@@ -61,7 +61,7 @@ class AddOffersView extends StatelessWidget {
                   style: AppTextStyles.appBarTitle),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             body: LayoutBuilder(
               builder: (context, constraints) {
@@ -341,7 +341,7 @@ class _RentSellTabs extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: tab == OffersTab.rent
-                      ? colors.primary
+                      ? colors.brandFill
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(26), // Adjusted to match
                 ),
@@ -362,7 +362,7 @@ class _RentSellTabs extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: tab == OffersTab.sell
-                      ? colors.primary
+                      ? colors.brandFill
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(26), // Adjusted to match
                 ),
@@ -594,7 +594,7 @@ class _TypeChips extends StatelessWidget {
           selected: sel,
           showCheckmark: false,
           onSelected: (_) => onSelect(e.key),
-          selectedColor: Theme.of(context).colorScheme.primary,
+          selectedColor: Theme.of(context).colorScheme.brandFill,
           labelStyle: TextStyle(
             color: sel ? Colors.white : Theme.of(context).colorScheme.onSurface,
             fontWeight: sel ? FontWeight.bold : FontWeight.normal,
@@ -628,7 +628,7 @@ class _SpecificPropertyTypeChips extends StatelessWidget {
           selected: sel,
           showCheckmark: false,
           onSelected: (_) => onSelect(t),
-          selectedColor: Theme.of(context).colorScheme.primary,
+          selectedColor: Theme.of(context).colorScheme.brandFill,
           labelStyle: TextStyle(
             color: sel ? Colors.white : Theme.of(context).colorScheme.onSurface,
             fontWeight: sel ? FontWeight.bold : FontWeight.normal,
@@ -672,11 +672,11 @@ class _NumbersRow extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: sel
-                  ? Theme.of(context).colorScheme.primary
+                  ? Theme.of(context).colorScheme.brandFill
                   : Colors.transparent,
               border: Border.all(
                 color: sel
-                    ? Theme.of(context).colorScheme.primary
+                    ? Theme.of(context).colorScheme.brandFill
                     : AppInputStyle.border(Theme.of(context).colorScheme,
                         focused: false),
                 width: 1.5,

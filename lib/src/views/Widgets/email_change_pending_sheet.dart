@@ -140,7 +140,7 @@ class _EmailChangePendingSheetState extends State<EmailChangePendingSheet> {
                             dimension: 20,
                             child: CircularProgressIndicator(semanticsLabel: loadingSemanticsLabel(context),
                               strokeWidth: 2,
-                              color: colors.onPrimary,
+                              color: Colors.white,
                             ),
                           )
                         : Text(loc.translate('emailChangeCheckStatus')),

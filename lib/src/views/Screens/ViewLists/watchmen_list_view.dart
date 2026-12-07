@@ -1,3 +1,5 @@
+import 'package:broker_wallet/src/views/Widgets/avatar_colors.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/common/utils/list_week_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -40,7 +42,7 @@ class _WatchmenListViewState extends State<WatchmenListView> {
       child: Consumer<WatchmenListViewModel>(
         builder: (context, vm, _) {
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             resizeToAvoidBottomInset: false,
             appBar: AppBar(
               leading: const BackArrowButton(),
@@ -50,11 +52,11 @@ class _WatchmenListViewState extends State<WatchmenListView> {
               ),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             floatingActionButton: FloatingActionButton(
               onPressed: () => context.push('/add-watchmen'),
-              backgroundColor: colors.primary,
+              backgroundColor: colors.brandFill,
               shape: const CircleBorder(),
               child: const Icon(Icons.add, color: Colors.white),
             ),
@@ -200,7 +202,7 @@ class _WatchmenListViewState extends State<WatchmenListView> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [colors.primary.withValues(alpha: 0.8), colors.primary],
+          colors: [colors.brandFill.withValues(alpha: 0.8), colors.brandFill],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -608,6 +610,7 @@ class _EnhancedWatchmenTile extends StatelessWidget {
                         child: ClipOval(
                           child: SvgPicture.asset(
                             'assets/icons/WatchMen-Avatar.svg',
+                            colorMapper: avatarColorsOf(context),
                             fit: BoxFit.cover,
                             width: 50,
                             height: 50,
@@ -625,10 +628,10 @@ class _EnhancedWatchmenTile extends StatelessWidget {
                             // Watchmen Name
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.person,
                                   size: 18,
-                                  color: Colors.black,
+                                  color: Theme.of(context).colorScheme.adaptive(Colors.black, Theme.of(context).colorScheme.onSurface),
                                 ),
                                 const SizedBox(width: 4),
                                 Expanded(

@@ -152,7 +152,7 @@ class _ScannerReviewScreenState extends State<ScannerReviewScreen> {
       builder: (context, _) {
         final draft = _vm.draft;
         if (draft == null) {
-          return Scaffold(backgroundColor: colors.surface);
+          return Scaffold(backgroundColor: colors.page);
         }
         final saving = _vm.isSaving;
         return PopScope(
@@ -163,11 +163,11 @@ class _ScannerReviewScreenState extends State<ScannerReviewScreen> {
           child: Stack(
             children: [
               Scaffold(
-                backgroundColor: colors.surface,
+                backgroundColor: colors.page,
                 appBar: AppBar(
                   title: Text(loc.translate('scannerReviewTitle')),
                   centerTitle: true,
-                  backgroundColor: colors.surface,
+                  backgroundColor: colors.page,
                   elevation: 0,
                   leading: IconButton(
                     icon: const Icon(Icons.close),

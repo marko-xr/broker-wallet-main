@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/map_style.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_gallery_widget.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/media_loading_placeholder.dart';
 import 'package:broker_wallet/src/views/Widgets/plan_attachment_details_card.dart';
@@ -599,6 +600,7 @@ class _OwnersDetailsViewState extends State<OwnersDetailsView>
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: GoogleMap(
+            style: mapStyleOf(context),
             initialCameraPosition: CameraPosition(
               target: LatLng(
                 _currentOwner.pickUpLatitude!,

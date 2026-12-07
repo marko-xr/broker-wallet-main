@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
@@ -289,7 +290,7 @@ class UnifiedMediaPreviewGrid extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: colors.primary,
+                color: colors.brandFill,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ class ScannerImageViewer extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       appBar: AppBar(
         title: Text(
           title,
@@ -35,7 +36,7 @@ class ScannerImageViewer extends StatelessWidget {
               ),
         ),
         centerTitle: true,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
         elevation: 0,
         iconTheme: IconThemeData(color: colors.onSurface),
       ),

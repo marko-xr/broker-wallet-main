@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:signature/signature.dart';
@@ -192,8 +193,9 @@ class _SignaturePadViewState extends State<SignaturePadView> {
 
   Widget _buildColorRow(AppLocalizations localization, ThemeData theme) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 10),
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.adaptive(Colors.white, Theme.of(context).colorScheme.surface),
       // A line that is too long for a narrow screen, a large text size or a long
       // translation goes on to the next line instead of running off the edge.
       child: Wrap(
@@ -226,7 +228,7 @@ class _SignaturePadViewState extends State<SignaturePadView> {
                       shape: BoxShape.circle,
                       border: Border.all(
                         color:
-                            isSelected ? Colors.grey[800]! : Colors.grey[300]!,
+                            isSelected ? Theme.of(context).colorScheme.adaptive(Colors.grey[800]!, Theme.of(context).colorScheme.onSurface) : Theme.of(context).colorScheme.adaptive(Colors.grey[300]!, Theme.of(context).colorScheme.outline),
                         width: isSelected ? 3 : 1,
                       ),
                     ),
@@ -250,8 +252,9 @@ class _SignaturePadViewState extends State<SignaturePadView> {
       localization.translate('sigBold'),
     ];
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.only(bottom: 10),
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.adaptive(Colors.white, Theme.of(context).colorScheme.surface),
       // A line that is too long for a narrow screen, a large text size or a long
       // translation goes on to the next line instead of running off the edge.
       child: Wrap(
@@ -288,7 +291,7 @@ class _SignaturePadViewState extends State<SignaturePadView> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: Theme.of(context).colorScheme.adaptive(Colors.grey[50]!, Theme.of(context).colorScheme.page),
       appBar: AppBar(
         title: Text(
           localization.translate(
@@ -312,13 +315,13 @@ class _SignaturePadViewState extends State<SignaturePadView> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.adaptive(Colors.white, Theme.of(context).colorScheme.surface),
             child: Text(
               localization.translate(widget.isInitials
                   ? 'sigInitialsInstructions'
                   : 'signatureInstructions'),
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: Colors.grey[700],
+                color: Theme.of(context).colorScheme.adaptive(Colors.grey[700]!, Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               textAlign: TextAlign.center,
             ),
@@ -372,7 +375,7 @@ class _SignaturePadViewState extends State<SignaturePadView> {
           ),
           Container(
             padding: const EdgeInsets.all(16),
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.adaptive(Colors.white, Theme.of(context).colorScheme.surface),
             child: Row(
               children: [
                 IconButton(
@@ -399,7 +402,7 @@ class _SignaturePadViewState extends State<SignaturePadView> {
                       side: BorderSide(
                         color: _hasInk
                             ? Theme.of(context).colorScheme.error
-                            : Colors.grey[300]!,
+                            : Theme.of(context).colorScheme.adaptive(Colors.grey[300]!, Theme.of(context).colorScheme.outlineVariant),
                       ),
                       foregroundColor: Theme.of(context).colorScheme.error,
                       shape: AppButtonStyles.pillShape,
@@ -417,8 +420,8 @@ class _SignaturePadViewState extends State<SignaturePadView> {
                       minimumSize: AppButtonStyles.pillMinimumSize,
                       backgroundColor: SignatureColors.redDark,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.grey[300],
-                      disabledForegroundColor: Colors.grey[500],
+                      disabledBackgroundColor: Theme.of(context).colorScheme.adaptive(Colors.grey[300]!, Theme.of(context).colorScheme.surfaceContainerHighest),
+                      disabledForegroundColor: Theme.of(context).colorScheme.adaptive(Colors.grey[500]!, Theme.of(context).colorScheme.outline),
                       elevation: _hasInk ? 4 : 0,
                       shape: AppButtonStyles.pillShape,
                     ),

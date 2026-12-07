@@ -1,4 +1,5 @@
 ﻿import 'package:broker_wallet/src/common/utils/images.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/data/models/ScreensModel/offers_model.dart';
@@ -117,7 +118,7 @@ class FilteredOfferTile extends StatelessWidget {
                               Icon(
                                 _getPropertyIcon(offer.propertyType),
                                 size: 18,
-                                color: Colors.black,
+                                color: Theme.of(context).colorScheme.adaptive(Colors.black, Theme.of(context).colorScheme.onSurface),
                               ),
                               const SizedBox(width: 4),
                               Expanded(
@@ -200,8 +201,8 @@ class FilteredOfferTile extends StatelessWidget {
                                   gradient: LinearGradient(
                                     colors: isRent
                                         ? [
-                                            colors.primary,
-                                            colors.primary
+                                            colors.brandFill,
+                                            colors.brandFill
                                                 .withValues(alpha: 0.8)
                                           ]
                                         : [
@@ -214,7 +215,7 @@ class FilteredOfferTile extends StatelessWidget {
                                   boxShadow: [
                                     BoxShadow(
                                       color: isRent
-                                          ? colors.primary
+                                          ? colors.brandFill
                                               .withValues(alpha: 0.3)
                                           : colors.secondary
                                               .withValues(alpha: 0.3),
@@ -594,7 +595,7 @@ class FilteredRequestTile extends StatelessWidget {
                               Icon(
                                 _getPropertyIcon(request.propertyType),
                                 size: 18,
-                                color: Colors.black,
+                                color: Theme.of(context).colorScheme.adaptive(Colors.black, Theme.of(context).colorScheme.onSurface),
                               ),
                               const SizedBox(width: 4),
                               Expanded(
@@ -677,8 +678,8 @@ class FilteredRequestTile extends StatelessWidget {
                                   gradient: LinearGradient(
                                     colors: isRent
                                         ? [
-                                            colors.primary,
-                                            colors.primary
+                                            colors.brandFill,
+                                            colors.brandFill
                                                 .withValues(alpha: 0.8)
                                           ]
                                         : [
@@ -691,7 +692,7 @@ class FilteredRequestTile extends StatelessWidget {
                                   boxShadow: [
                                     BoxShadow(
                                       color: isRent
-                                          ? colors.primary
+                                          ? colors.brandFill
                                               .withValues(alpha: 0.3)
                                           : colors.secondary
                                               .withValues(alpha: 0.3),
@@ -1069,7 +1070,7 @@ class FilteredOwnerTile extends StatelessWidget {
                               Icon(
                                 Icons.person,
                                 size: 18,
-                                color: Colors.black,
+                                color: Theme.of(context).colorScheme.adaptive(Colors.black, Theme.of(context).colorScheme.onSurface),
                               ),
                               const SizedBox(width: 4),
                               Expanded(
@@ -1175,7 +1176,8 @@ class FilteredOwnerTile extends StatelessWidget {
                       child: Container(
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E8),
+                          color: colors.wash(
+                              const Color(0xFFE8F5E8), const Color(0xFF4CAF50)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Material(
@@ -1215,7 +1217,8 @@ class FilteredOwnerTile extends StatelessWidget {
                       child: Container(
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E8),
+                          color: colors.wash(
+                              const Color(0xFFE8F5E8), const Color(0xFF4CAF50)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Material(
@@ -1462,7 +1465,8 @@ class FilteredOfficeTile extends StatelessWidget {
                       child: Container(
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E8),
+                          color: colors.wash(
+                              const Color(0xFFE8F5E8), const Color(0xFF4CAF50)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Material(
@@ -1502,7 +1506,8 @@ class FilteredOfficeTile extends StatelessWidget {
                       child: Container(
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E8),
+                          color: colors.wash(
+                              const Color(0xFFE8F5E8), const Color(0xFF4CAF50)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Material(
@@ -1641,10 +1646,10 @@ class FilteredBrokerTile extends StatelessWidget {
                           // Broker Name
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.person,
                                 size: 18,
-                                color: Colors.black,
+                                color: Theme.of(context).colorScheme.adaptive(Colors.black, Theme.of(context).colorScheme.onSurface),
                               ),
                               const SizedBox(width: 4),
                               Expanded(
@@ -1712,7 +1717,8 @@ class FilteredBrokerTile extends StatelessWidget {
                       child: Container(
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E8),
+                          color: colors.wash(
+                              const Color(0xFFE8F5E8), const Color(0xFF4CAF50)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Material(
@@ -1752,7 +1758,8 @@ class FilteredBrokerTile extends StatelessWidget {
                       child: Container(
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E8),
+                          color: colors.wash(
+                              const Color(0xFFE8F5E8), const Color(0xFF4CAF50)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Material(
@@ -1892,10 +1899,10 @@ class FilteredWatchmenTile extends StatelessWidget {
                           // Watchmen Name
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.person,
                                 size: 18,
-                                color: Colors.black,
+                                color: Theme.of(context).colorScheme.adaptive(Colors.black, Theme.of(context).colorScheme.onSurface),
                               ),
                               const SizedBox(width: 4),
                               Expanded(
@@ -2001,7 +2008,8 @@ class FilteredWatchmenTile extends StatelessWidget {
                       child: Container(
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E8),
+                          color: colors.wash(
+                              const Color(0xFFE8F5E8), const Color(0xFF4CAF50)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Material(
@@ -2041,7 +2049,8 @@ class FilteredWatchmenTile extends StatelessWidget {
                       child: Container(
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E8),
+                          color: colors.wash(
+                              const Color(0xFFE8F5E8), const Color(0xFF4CAF50)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Material(

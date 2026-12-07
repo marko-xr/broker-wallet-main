@@ -198,7 +198,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                     Text(loc.translate('editProfile'), style: texts.titleLarge),
                 centerTitle: true,
                 elevation: 0,
-                backgroundColor: colors.surface,
+                backgroundColor: colors.page,
               ),
               body: _isLoading
                   ? Center(child: CircularProgressIndicator(
@@ -357,7 +357,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                   onTap: _pickImage,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: colors.primary,
+                      color: colors.brandFill,
                       shape: BoxShape.circle,
                       border: Border.all(color: colors.surface, width: 2),
                     ),
@@ -496,7 +496,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                                 loc.translate('takeNewPhoto'),
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: Colors.grey[600],
+                                  color: colors.adaptive(Colors.grey[600]!, colors.onSurfaceVariant),
                                 ),
                               ),
                             ],
@@ -550,7 +550,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                                 loc.translate('chooseFromGallery'),
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: Colors.grey[600],
+                                  color: colors.adaptive(Colors.grey[600]!, colors.onSurfaceVariant),
                                 ),
                               ),
                             ],
@@ -573,7 +573,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                 child: Text(
                   loc.translate('cancel'),
                   style: TextStyle(
-                    color: Colors.grey[600],
+                    color: colors.adaptive(Colors.grey[600]!, colors.onSurfaceVariant),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1404,8 +1404,8 @@ class _ProfileSaveFeedback {
         ])
           key: loc.translate(key),
       },
-      successBackground: colors.primary,
-      successForeground: colors.onPrimary,
+      successBackground: colors.brandFill,
+      successForeground: Colors.white,
       failureBackground: colors.error,
       failureForeground: colors.onError,
     );

@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -26,7 +27,7 @@ class CombinePagesScreen extends StatelessWidget {
         final plan = viewModel.plan;
         final pages = plan.pages;
         return Scaffold(
-          backgroundColor: colors.surface,
+          backgroundColor: colors.page,
           appBar: AppBar(
             title: Column(
               children: [
@@ -49,7 +50,7 @@ class CombinePagesScreen extends StatelessWidget {
               ],
             ),
             centerTitle: true,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             elevation: 0,
           ),
           body: Column(

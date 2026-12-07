@@ -1,3 +1,5 @@
+import 'package:broker_wallet/src/views/Widgets/avatar_colors.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/common/utils/list_week_keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -40,7 +42,7 @@ class _OfficesListViewState extends State<OfficesListView> {
       child: Consumer<OfficesListViewModel>(
         builder: (context, vm, _) {
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             resizeToAvoidBottomInset: false,
             appBar: AppBar(
               leading: const BackArrowButton(),
@@ -50,12 +52,12 @@ class _OfficesListViewState extends State<OfficesListView> {
               ),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             // Floating Action Button
             floatingActionButton: FloatingActionButton(
               onPressed: () => context.push('/add-offices'),
-              backgroundColor: colors.primary,
+              backgroundColor: colors.brandFill,
               shape: const CircleBorder(),
               child: const Icon(Icons.add, color: Colors.white),
             ),
@@ -191,7 +193,7 @@ class _OfficesListViewState extends State<OfficesListView> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [colors.primary.withValues(alpha: 0.8), colors.primary],
+          colors: [colors.brandFill.withValues(alpha: 0.8), colors.brandFill],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -604,6 +606,7 @@ class _EnhancedOfficeTile extends StatelessWidget {
                         child: ClipOval(
                           child: SvgPicture.asset(
                             'assets/icons/Offices-Avatar.svg',
+                            colorMapper: avatarColorsOf(context),
                             fit: BoxFit.cover,
                             width: 50,
                             height: 50,

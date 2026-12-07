@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/signup_viewmodel.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -108,11 +109,11 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
       child: Consumer<SignUpViewModel>(
         builder: (context, vm, _) {
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             appBar: AppBar(
               leading: const BackArrowButton(),
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             body: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(

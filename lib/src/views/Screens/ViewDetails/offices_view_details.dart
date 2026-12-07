@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/map_style.dart';
 import 'package:broker_wallet/src/views/Widgets/favorite_button.dart';
 import 'package:broker_wallet/src/services/optimistic_favorites_service.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -312,6 +313,7 @@ class _OfficesDetailsViewState extends State<OfficesDetailsView>
           borderRadius: BorderRadius.circular(12),
           child: widget.mapPreview ??
               GoogleMap(
+                style: mapStyleOf(context),
                 initialCameraPosition: CameraPosition(
                   target: LatLng(
                     _currentOffice.pickUpLatitude!,

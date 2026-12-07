@@ -448,7 +448,7 @@ class _DocumentViewState extends State<DocumentView> {
       margin: const EdgeInsets.only(top: 6, left: 8, right: 8),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.adaptive(Colors.white, Theme.of(context).colorScheme.surfaceContainerHigh),
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
@@ -506,7 +506,7 @@ class _DocumentViewState extends State<DocumentView> {
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
-                  ?.copyWith(color: Colors.grey[700]),
+                  ?.copyWith(color: Theme.of(context).colorScheme.adaptive(Colors.grey[700]!, Theme.of(context).colorScheme.onSurfaceVariant)),
             ),
             const SizedBox(height: 16),
             OutlinedButton(
@@ -531,7 +531,7 @@ class _DocumentViewState extends State<DocumentView> {
           child: Container(
             margin: const EdgeInsets.only(left: 8, right: 8, top: 8),
             decoration: BoxDecoration(
-              color: Colors.grey[100],
+              color: Theme.of(context).colorScheme.adaptive(Colors.grey[100]!, Theme.of(context).colorScheme.surfaceContainerLow),
               borderRadius: BorderRadius.circular(8),
               boxShadow: [
                 BoxShadow(
@@ -630,7 +630,7 @@ class _DocumentViewState extends State<DocumentView> {
             if (!didPop) _confirmLeave();
           },
           child: Scaffold(
-            backgroundColor: Colors.grey[200],
+            backgroundColor: Theme.of(context).colorScheme.adaptive(Colors.grey[200]!, Theme.of(context).colorScheme.page),
             appBar: AppBar(
               title: Text(
                 localization.translate('signDocument'),

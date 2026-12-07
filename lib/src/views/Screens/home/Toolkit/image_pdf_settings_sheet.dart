@@ -346,8 +346,8 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
                         icon: const Icon(Icons.cancel),
                         label: Text(loc.translate('cancel')),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.card,
-                          foregroundColor: AppColors.textSecondary,
+                          backgroundColor: colors.adaptive(AppColors.card, colors.surfaceContainerHighest),
+                          foregroundColor: colors.adaptive(AppColors.textSecondary, colors.onSurfaceVariant),
                           minimumSize: AppButtonStyles.pillMinimumSize,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           shape: AppButtonStyles.pillShape,
@@ -570,7 +570,7 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: AppColors.tilePrimary,
+            color: Theme.of(context).colorScheme.adaptive(AppColors.tilePrimary, Theme.of(context).colorScheme.surfaceContainerHighest),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(icon, color: _green, size: 20),
@@ -582,7 +582,7 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: Theme.of(context).colorScheme.adaptive(AppColors.textPrimary, Theme.of(context).colorScheme.onSurface),
             ),
           ),
         ),
@@ -607,7 +607,7 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.card),
+            border: Border.all(color: Theme.of(context).colorScheme.adaptive(AppColors.card, Theme.of(context).colorScheme.surfaceContainerHighest)),
             borderRadius: BorderRadius.circular(8),
             color: AppColors.surface,
           ),
@@ -626,7 +626,7 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
                   child: Text(
                     text(option),
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: AppColors.textPrimary),
+                    style: TextStyle(color: Theme.of(context).colorScheme.adaptive(AppColors.textPrimary, Theme.of(context).colorScheme.onSurface)),
                   ),
                 ),
             ],
@@ -665,7 +665,7 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: _green,
-            inactiveTrackColor: AppColors.card,
+            inactiveTrackColor: Theme.of(context).colorScheme.adaptive(AppColors.card, Theme.of(context).colorScheme.surfaceContainerHighest),
             thumbColor: _green,
           ),
           child: Slider(
@@ -687,7 +687,9 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         border: Border.all(
-            color: value ? _green.withValues(alpha: 0.3) : AppColors.card),
+            color: value ? _green.withValues(alpha: 0.3)
+                : Theme.of(context).colorScheme.adaptive(AppColors.card,
+                    Theme.of(context).colorScheme.surfaceContainerHighest)),
         borderRadius: BorderRadius.circular(12),
         color: value ? _green.withValues(alpha: 0.05) : AppColors.surface,
       ),
@@ -696,11 +698,11 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: value ? _green.withValues(alpha: 0.1) : AppColors.card,
+              color: value ? _green.withValues(alpha: 0.1) : Theme.of(context).colorScheme.adaptive(AppColors.card, Theme.of(context).colorScheme.surfaceContainerHighest),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon,
-                color: value ? _green : AppColors.textSecondary, size: 20),
+                color: value ? _green : Theme.of(context).colorScheme.adaptive(AppColors.textSecondary, Theme.of(context).colorScheme.onSurfaceVariant), size: 20),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -713,7 +715,7 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
                 const SizedBox(height: 4),
                 Text(subtitle,
                     style:
-                        TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                        TextStyle(color: Theme.of(context).colorScheme.adaptive(Colors.grey.shade600, Theme.of(context).colorScheme.onSurfaceVariant), fontSize: 13)),
               ],
             ),
           ),
@@ -725,7 +727,7 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
               if (states.contains(WidgetState.selected)) {
                 return _green.withValues(alpha: 0.8);
               }
-              return Colors.grey.shade400;
+              return Theme.of(context).colorScheme.adaptive(Colors.grey.shade400, Theme.of(context).colorScheme.outline);
             }),
           ),
         ],

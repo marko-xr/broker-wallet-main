@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/views/Widgets/avatar_colors.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/utils/list_week_keys.dart';
@@ -40,7 +41,7 @@ class _OffersListViewState extends State<OffersListView> {
           final archivedCount = vm.archivedCount;
 
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             resizeToAvoidBottomInset: false,
             appBar: AppBar(
               leading: const BackArrowButton(),
@@ -51,7 +52,7 @@ class _OffersListViewState extends State<OffersListView> {
               ),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
               actions: [
                 IconButton(
                   icon: Badge(
@@ -62,7 +63,7 @@ class _OffersListViewState extends State<OffersListView> {
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     textStyle: texts.labelSmall?.apply(fontSizeFactor: 0.9),
                     backgroundColor: AppColors.primaryFill,
-                    textColor: colors.onPrimary,
+                    textColor: Colors.white,
                     label: Text(
                       NumberFormat.decimalPattern(loc.locale.languageCode)
                           .format(archivedCount),
@@ -85,7 +86,7 @@ class _OffersListViewState extends State<OffersListView> {
             ),
             floatingActionButton: FloatingActionButton(
               onPressed: () => context.push('/add-offers'),
-              backgroundColor: colors.primary,
+              backgroundColor: colors.brandFill,
               shape: const CircleBorder(),
               child: const Icon(Icons.add, color: Colors.white),
             ),
@@ -529,8 +530,8 @@ class _OffersListViewState extends State<OffersListView> {
             title: loc.translate('rentOffers'),
             count: rentCount,
             icon: Icons.home_outlined,
-            color: colors.primary,
-            gradient: [colors.primary.withValues(alpha: 0.8), colors.primary],
+            color: colors.brandFill,
+            gradient: [colors.brandFill.withValues(alpha: 0.8), colors.brandFill],
             isSelected: vm.selectedFilter == 'rent',
             onTap: () => vm.toggleFilter('rent'),
           ),
@@ -786,6 +787,7 @@ class _EnhancedOfferTile extends StatelessWidget {
                         child: ClipOval(
                           child: SvgPicture.asset(
                             'assets/icons/Offers-Avatar.svg',
+                            colorMapper: avatarColorsOf(context),
                             fit: BoxFit.cover,
                             width: 50,
                             height: 50,
@@ -805,7 +807,7 @@ class _EnhancedOfferTile extends StatelessWidget {
                                 Icon(
                                   _getPropertyIcon(offer.propertyType),
                                   size: 18,
-                                  color: Colors.black,
+                                  color: Theme.of(context).colorScheme.adaptive(Colors.black, Theme.of(context).colorScheme.onSurface),
                                 ),
                                 const SizedBox(width: 4),
                                 Expanded(
@@ -889,8 +891,8 @@ class _EnhancedOfferTile extends StatelessWidget {
                                     gradient: LinearGradient(
                                       colors: isRent
                                           ? [
-                                              colors.primary,
-                                              colors.primary
+                                              colors.brandFill,
+                                              colors.brandFill
                                                   .withValues(alpha: 0.8)
                                             ]
                                           : [

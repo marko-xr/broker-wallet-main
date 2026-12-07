@@ -59,11 +59,11 @@ class _SignInViewState extends State<SignInView> {
           final colors = Theme.of(context).colorScheme;
 
           return Scaffold(
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
             appBar: AppBar(
               leading: const BackArrowButton(),
               elevation: 0,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.page,
             ),
             // SafeArea keeps the last line clear of the Android gesture bar
             // and the iOS home indicator; the extra 32 gives it breathing room.
@@ -132,6 +132,7 @@ class _SignInViewState extends State<SignInView> {
                         onPressed:
                             vm.isLoading ? null : () => vm.sendOTP(context),
                         style: ElevatedButton.styleFrom(
+                          foregroundColor: Colors.white,
                           backgroundColor: AppColors.primaryFill,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(32)),
@@ -268,6 +269,7 @@ class _SignInViewState extends State<SignInView> {
                         onPressed:
                             vm.isLoading ? null : () => vm.signIn(context),
                         style: ElevatedButton.styleFrom(
+                          foregroundColor: Colors.white,
                           backgroundColor: AppColors.primaryFill,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(32)),

@@ -59,13 +59,13 @@ class ContactUsView extends StatelessWidget {
     final texts = theme.textTheme;
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.page,
       appBar: AppBar(
         leading: const BackArrowButton(),
         title: Text(loc.translate('contactUs'), style: texts.titleLarge),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.page,
       ),
       body: SafeArea(
         child: SingleChildScrollView(

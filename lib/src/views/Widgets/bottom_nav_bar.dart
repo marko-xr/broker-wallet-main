@@ -241,7 +241,7 @@ class _NavItem extends StatelessWidget {
 
     final selectedColor = theme.colorScheme.primary;
     final unselectedColor = isDark
-        ? AppColors.textSecondary.withValues(alpha: 0.7)
+        ? theme.colorScheme.onSurfaceVariant
         : AppColors.textSecondary;
 
     return Expanded(
@@ -266,7 +266,10 @@ class _NavItem extends StatelessWidget {
                   width: 24,
                   height: 24,
                   colorFilter: ColorFilter.mode(
-                    isSelected ? selectedColor : AppColors.navIconInactive,
+                    isSelected
+                        ? selectedColor
+                        : theme.colorScheme.adaptive(AppColors.navIconInactive,
+                            theme.colorScheme.onSurfaceVariant),
                     BlendMode.srcIn,
                   ),
                 ),

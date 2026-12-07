@@ -142,9 +142,11 @@ class ProfileView extends StatelessWidget {
                               materialIcon: Icons.dark_mode_outlined,
                               title: localization.translate('theme'),
                               hasSwitch: true,
-                              switchValue: themeVM.themeMode == ThemeMode.dark,
+                              // What is on screen, which also answers
+                              // while the app follows the phone.
+                              switchValue: theme.brightness == Brightness.dark,
                               onSwitch: vm.toggleTheme,
-                              switchLabel: themeVM.themeMode == ThemeMode.dark
+                              switchLabel: theme.brightness == Brightness.dark
                                   ? localization.translate('dark')
                                   : localization.translate('light'),
                             ),

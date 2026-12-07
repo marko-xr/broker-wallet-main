@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -306,8 +307,9 @@ class _SearchResultCardState extends State<SearchResultCard>
                           child: _TypeBadge(
                             label: typeLabel,
                             secondaryLabel: dealLabel,
-                            color: _badgeColorForType(typeString),
-                            labelColor: _badgeLabelColorForType(typeString),
+                            color: Theme.of(context).colorScheme.wash(_badgeColorForType(typeString),
+                                _badgeLabelColorForType(typeString)),
+                            labelColor: Theme.of(context).colorScheme.lifted(_badgeLabelColorForType(typeString)),
                           ),
                         ),
                         // Favorite button (top-right) — same visuals as FavoriteCard

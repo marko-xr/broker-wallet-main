@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -343,12 +344,12 @@ class _ShareMediaPickerState extends State<ShareMediaPicker> {
                 child: CircleAvatar(
                   radius: 14,
                   backgroundColor: selected
-                      ? colors.primary
+                      ? colors.brandFill
                       : colors.surface.withValues(alpha: 0.9),
                   child: Icon(
                     selected ? Icons.check_rounded : Icons.circle_outlined,
                     size: 18,
-                    color: selected ? colors.onPrimary : colors.onSurface,
+                    color: selected ? Colors.white : colors.onSurface,
                   ),
                 ),
               ),

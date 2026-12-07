@@ -1,4 +1,5 @@
 // lib/src/views/feedback/feedback_view.dart
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/services/offline_media_service.dart';
@@ -46,7 +47,7 @@ class FeedbackView extends StatelessWidget {
                 Text(loc.translate('feedBackScreen'), style: texts.titleLarge),
             centerTitle: true,
             elevation: 0,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.page,
           ),
           body: SafeArea(
             child: SingleChildScrollView(

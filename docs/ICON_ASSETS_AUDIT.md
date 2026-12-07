@@ -23,17 +23,21 @@ Icons were rendered at 3x in widget tests; nothing was checked on a device.
 - `google-icon.svg` uses Google's four brand colours.
 - Correction: the flags were already round on screen (`LanguageOptionTile` clips them). Nothing to change.
 
-## Still to export from Figma
+## Done from Figma (`Real Estate Full`)
 
-The file is `Real Estate Full`; exporting needs a signed-in Figma session.
+Copied with "Copy as SVG" (the Figma file was not modified).
 
-| Asset | Today | Export as |
-|---|---|---|
-| Notification bell (`notification.png`) | 24 px | SVG 24x24, filled bell only, `#02957D`, no circle |
-| `sharing-feedback.svg` | uses `<filter>`; shadows and white cards disappear | SVG without effects, or PNG 750x600 |
-| Share icons (`*-Share.png`) | 72 px drawn at 48 dp | SVG, or PNG 144x144 |
-| `whatsapp.png` | 32 px drawn at 22 dp | SVG, or PNG 96x96 |
-| `links.svg` (optional) | auto-traced thin lines, unlike the other Toolkit icons | SVG in the same style as the other Toolkit icons |
+- `assets/icons/notification-bell.svg`: `vuesax/bold/notification-bing`, tinted primary, 24 dp as before.
+- `assets/images/3.0x/`: WhatsApp button (96 px) and the share icons for WhatsApp, Facebook, Instagram, AirDrop and
+  LinkedIn (216 px), composed from the original images inside the design at the same position and size.
+- `assets/images/feedback-success.png` (+ 3.0x): the same artwork as the old SVG, rendered with its shadows.
+- `assets/icons/links.svg`: `vuesax/bold/link-square`, the filled family of the other Toolkit icons (the design has no
+  UAE Links tile).
+
+## Not in the Figma file (still 72 px PNG)
+
+`X-Share.png`, `Telegram-Share.png` and `Email-Share.png`. The design has no X or Telegram, and its email icon is an
+outlined envelope while the app shows a filled one, so it was not replaced.
 
 ## Leave as is
 
@@ -47,7 +51,6 @@ Home category icons, list avatars, field and label icons, language radio icons, 
   `subscription.svg`, which would render blank). `help_support_view` and `security_view` mix SVG and Material icons.
 - `avatar-placeholder.jpg` is 1920x1920 for an avatar of about 48 dp.
 - Paths that point to no file: `listdots.png`, `assets/icons/placeholder.png`.
-- The old navigation PNGs, `MainApp-Icon.png` and many other assets have no use in `lib/` (among them the social SVGs
+- The old navigation PNGs, `MainApp-Icon.png`, `notification.png`, `sharing-feedback.svg` and many other assets have no use in `lib/` (among them the social SVGs
   with embedded rasters, up to 225 KB). Nothing was deleted; check tests before removing any.
-- `Combine-PDFs-icon.svg` renders as a plain document without lines: confirm that is intended.
 - macOS (not a shipped platform) still has the default Flutter app icon.

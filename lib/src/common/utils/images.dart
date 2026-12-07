@@ -8,8 +8,8 @@ class AppImages {
   static const String whatsAppDisable = "assets/images/whatsApp-disabled.png";
   static const String calling = "assets/images/calling.png";
 
-  // Notification images
-  static const String notification = "assets/images/notification.png";
+  // Illustrations
+  static const String feedbackSuccess = "assets/images/feedback-success.png";
 
   // Social media icons (PNG)
   static const String appleIcons = "assets/images/apple-icons.png";

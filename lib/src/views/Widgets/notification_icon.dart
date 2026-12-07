@@ -1,9 +1,10 @@
 // lib/src/widgets/notification_icon.dart
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
-import 'package:broker_wallet/src/common/utils/images.dart';
+import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/viewmodels/notification_viewmodel.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -47,10 +48,14 @@ class NotificationIcon extends StatelessWidget {
                   clipBehavior: Clip.none,
                   children: [
                     Center(
-                      child: Image.asset(
-                        AppImages.notification,
-                        width: 28,
-                        height: 28,
+                      child: SvgPicture.asset(
+                        SvgIcon.notificationBell,
+                        width: 24,
+                        height: 24,
+                        colorFilter: const ColorFilter.mode(
+                          AppColors.primary,
+                          BlendMode.srcIn,
+                        ),
                       ),
                     ),
                     if (showBadge)

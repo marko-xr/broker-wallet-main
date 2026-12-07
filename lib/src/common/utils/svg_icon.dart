@@ -3,6 +3,10 @@ class SvgIcon {
   // (brand_logo_data.dart).
   static const String appLogo = "assets/icons/app-logo.svg";
 
+  // The bell of the header button, tinted in code.
+  static const String notificationBell =
+      "assets/icons/notification-bell.svg";
+
   // Navigation icons. The bottom bar tints these for both states.
   static const String home = "assets/icons/home.svg";
   static const String navSearch = "assets/icons/search_active.svg";
@@ -103,7 +107,6 @@ class SvgIcon {
   static const String premium = "assets/icons/Premium.svg";
   static const String premiumIcon = "assets/icons/Premium-icon.svg";
   static const String feedback = "assets/icons/Feedback.svg";
-  static const String sharingFeedback = "assets/icons/sharing-feedback.svg";
   static const String shareApp = "assets/icons/Share-app.svg";
   static const String socialMedial1 = "assets/icons/Social-Medial-1.svg";
   static const String socialMedial2 = "assets/icons/Social-Medial-2.svg";

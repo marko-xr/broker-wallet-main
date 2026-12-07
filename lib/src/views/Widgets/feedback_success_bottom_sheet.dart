@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:broker_wallet/src/common/utils/svg_icon.dart';
+import 'package:broker_wallet/src/common/utils/images.dart';
 import 'package:go_router/go_router.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
@@ -58,9 +57,10 @@ class FeedbackSuccessBottomSheet extends StatelessWidget {
 
           const SizedBox(height: 25), // Reduced from 20
 
-          // SVG Illustration
-          SvgPicture.asset(
-            SvgIcon.sharingFeedback,
+          // A raster export: the artwork has soft shadows that flutter_svg
+          // cannot draw.
+          Image.asset(
+            AppImages.feedbackSuccess,
             width: 250,
             height: 200,
           ),

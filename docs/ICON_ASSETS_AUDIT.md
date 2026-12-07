@@ -34,10 +34,11 @@ Copied with "Copy as SVG" (the Figma file was not modified).
 - `assets/icons/links.svg`: `vuesax/bold/link-square`, the filled family of the other Toolkit icons (the design has no
   UAE Links tile).
 
-## Not in the Figma file (still 72 px PNG)
+## Not in the Figma file (redrawn)
 
-`X-Share.png`, `Telegram-Share.png` and `Email-Share.png`. The design has no X or Telegram, and its email icon is an
-outlined envelope while the app shows a filled one, so it was not replaced.
+`3.0x/X-Share.png`, `3.0x/Telegram-Share.png` and `3.0x/Email-Share.png` (216 px) were redrawn from the 72 px
+originals: same shapes, colours and position. The design has no X or Telegram, and its email icon is an outlined
+envelope while the app shows a filled one.
 
 ## Leave as is
 
@@ -45,12 +46,13 @@ Home category icons, list avatars, field and label icons, language radio icons, 
 `search.svg`, `confirm-logout.svg`, map marker PNGs (48 px, drawn at 46 px or less), `UAE_Dirham.png`,
 `whatsApp-disabled.png` (always tinted).
 
-## Other findings (owner decision)
+## Other findings
 
-- `profile_view.dart` passes `isSvg: false` to every `SettingsTile`, so its SVG paths are never drawn (including
-  `subscription.svg`, which would render blank). `help_support_view` and `security_view` mix SVG and Material icons.
-- `avatar-placeholder.jpg` is 1920x1920 for an avatar of about 48 dp.
-- Paths that point to no file: `listdots.png`, `assets/icons/placeholder.png`.
-- The old navigation PNGs, `MainApp-Icon.png`, `notification.png`, `sharing-feedback.svg` and many other assets have no use in `lib/` (among them the social SVGs
-  with embedded rasters, up to 225 KB). Nothing was deleted; check tests before removing any.
-- macOS (not a shipped platform) still has the default Flutter app icon.
+- Done: settings rows draw one outlined Material style and no longer carry unused SVG paths.
+- Done: 63 asset files nothing referred to were removed (about 1 MB), with their constants. Kept: the artwork of
+  tools not built yet (`pdf-annotate`, `pdf-compress`, `pdf-split`, `qr-generator`, `mortgage-roi`,
+  `commission-calc`, `unit-price-calc`, `image-watermark`).
+- Open: `assets/icons/placeholder.png` is used as a fallback image in `offline_media_service.dart` and
+  `media_cache_manager.dart` but no such file exists.
+- Open: `avatar-placeholder.jpg` is 1920x1920 for an avatar of about 48 dp.
+- Open: macOS (not a shipped platform) still has the default Flutter app icon.

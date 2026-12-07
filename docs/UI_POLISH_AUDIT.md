@@ -22,6 +22,21 @@ brand colour. The grey square in the Edit Profile screenshot was the phone's own
 | Filter chips (owner request) | CODE, analyzer clean, tests for home/search/favorites/responsive passed | Search had its own copy of the chip row: the check mark appeared in one frame and the chosen label turned bold, so the chips after it jumped; Home and Favorites used the smooth version, which in turn borrowed its sizes from Search's class. Now one widget, `Widgets/filter_chip_row.dart` (`FilterChipRow`: sizes, touch target, smooth selection), used by Home, Favorites and Search. Deleted `home_filter_chips.dart`, `favorites_filter_chips.dart`, `search_filter_chips.dart`. Tests renamed to it; the Home-against-Search comparison tests were removed because there is one widget now |
 | U9 layout sweep | CODE, analyze clean (0 errors, 0 warnings; infos are old deprecations), full suite run | new permanent `test/responsive/u9_polish_sweep_test.dart`: 12 audited screens/dialogs/sheets x 320x568 and 360x740 x text 1x and 2x x en/ar (96 cases). It found two real overflows, both fixed: Add Phone dialog (content did not scroll: `scrollable: true`) and the e-mail addition notice header (`Expanded`). Full suite: 8923 passed, 4 failed at first run. 2 were mine/flaky (list-state source guard too strict: fixed; `image_pdf_viewmodel_test` passes alone, a load flake in code I did not touch); 2 are in code this branch does not touch and fail on their own: `offer_media_cache_identity_test` (gallery widget built without the localization delegate) and `scanner_source_guards_test` (iOS deployment target string). Device check (real phone, real fonts, dark mode) is still the owner's |
 
+### Second pass (2026-12-07, owner: fix every leftover; dark mode after everything else)
+
+| Item | State |
+|---|---|
+| Margins | Login and Sign Up share the top margin; Reset password uses the auth side margin (24) |
+| Large actions | Signature, scanner, images-to-PDF, PDF settings, media viewer, Welcome, subscription and Profile "Edit profile" use the pill corner and at least 48 dp. Colours kept, except signature Save (theme primary) and the signature red buttons (darker red) |
+| Fields and map | Map back/layers/location and the card's WhatsApp/Call are 48 dp; map, place picker and UAE Links search boxes use the Search pill; PDF settings and signature name fields use `AppInputDecoration` |
+| Tool colours | Menu share/download/rename neutral, delete and destructive dialogs use the theme error colour. Tool accents and toasts unchanged |
+| Spoken names | Every progress indicator is announced as "Loading"; the signature zoom buttons have tooltips |
+| Contrast (D4) | `AppColors.primaryFill` `#027F6B` under white words (4.9:1). Brand green kept for icons, links, logo, gradients |
+| Settings rows | One icon style; the SVG paths that were never drawn are gone (commit `9c7b5973` explains why Material icons) |
+
+Still open: dark mode; white labels on the tools' own accents (images-to-PDF green `#4CAF50`, combine orange `#FF9800`)
+are below 4.5:1; the owner's device check.
+
 Everything below is the plan as approved in principle; ids refer to it.
 
 

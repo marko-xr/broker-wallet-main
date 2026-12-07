@@ -354,6 +354,13 @@ branch, on top of `47f6485`. Presentation text only: no auth, verification, busi
 - **Not run** (owner's instruction: no tests, analyze or builds). **Not device-verified:** the owner checks both
   languages on the device.
 
+## UI polish and icon assets (2026-12-07, branch `fix/ui-polish-audit`)
+
+LOCAL_TESTED, not DEVICE_VERIFIED and not built for iOS: one look for fields, large actions, empty states and filter
+chips, 48 dp targets, spoken names, sharp icons and launcher icons, and a deeper green under white words
+(`AppColors.primaryFill`). Details: `docs/UI_POLISH_AUDIT.md`, `docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device
+check, then dark mode (deferred by the owner).
+
 ## NOW / NEXT
 
 The current NOW and NEXT are the last two paragraphs of this section.

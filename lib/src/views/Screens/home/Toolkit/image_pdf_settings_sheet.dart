@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:flutter/services.dart';
 
@@ -420,11 +421,11 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
               LengthLimitingTextInputFormatter(7),
             ],
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
+            decoration:
+                AppInputDecoration.material(Theme.of(context).colorScheme)
+                    .copyWith(
               labelText: label,
               suffixText: _inches ? 'in' : 'mm',
-              border: const OutlineInputBorder(),
-              isDense: true,
             ),
           ),
         );
@@ -467,14 +468,14 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
         controller: _watermark,
         maxLength: ImagePdfLimits.maxWatermarkLength,
         onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          labelText: loc.translate('i2pWatermarkText'),
+        decoration: AppInputDecoration.material(
+          Theme.of(context).colorScheme,
           hintText: loc.translate('i2pWatermarkHint'),
+        ).copyWith(
+          labelText: loc.translate('i2pWatermarkText'),
           errorText:
               _watermarkValid ? null : loc.translate('i2pWatermarkInvalid'),
-          border: const OutlineInputBorder(),
           counterText: '',
-          isDense: true,
         ),
       ),
     );
@@ -511,12 +512,12 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
           autocorrect: false,
           maxLength: ImagePdfLimits.maxPasswordLength,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
+          decoration:
+              AppInputDecoration.material(Theme.of(context).colorScheme)
+                  .copyWith(
             labelText: loc.translate('i2pPassword'),
             errorText: weak ? loc.translate('i2pErrPassword') : null,
-            border: const OutlineInputBorder(),
             counterText: '',
-            isDense: true,
             suffixIcon: IconButton(
               tooltip: AppLocalizations.of(context).translate(
                   _showPassword ? 'hidePassword' : 'showPassword',
@@ -535,10 +536,11 @@ class _ImagePdfSettingsSheetState extends State<ImagePdfSettingsSheet> {
           autocorrect: false,
           maxLength: ImagePdfLimits.maxPasswordLength,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
+          decoration:
+              AppInputDecoration.material(Theme.of(context).colorScheme)
+                  .copyWith(
             labelText: loc.translate('i2pPasswordConfirm'),
             errorText: mismatch ? loc.translate('i2pPasswordMismatch') : null,
-            border: const OutlineInputBorder(),
             counterText: '',
             isDense: true,
           ),

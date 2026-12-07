@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/services/signature/signature_models.dart';
@@ -276,11 +277,12 @@ class _SignaturePreviewScreenState extends State<SignaturePreviewScreen> {
                               controller: _name,
                               enabled: !saving,
                               maxLength: 80,
-                              decoration: InputDecoration(
-                                labelText: localization.translate('documentName'),
-                                border: const OutlineInputBorder(),
+                              decoration: AppInputDecoration.material(
+                                Theme.of(context).colorScheme,
+                              ).copyWith(
+                                labelText:
+                                    localization.translate('documentName'),
                                 counterText: '',
-                                isDense: true,
                               ),
                             ),
                             const SizedBox(height: 10),

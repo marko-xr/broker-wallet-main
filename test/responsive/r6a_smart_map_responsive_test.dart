@@ -152,8 +152,11 @@ void main() {
               reason: 'selected card must not cover map filters');
           for (var page = 1; page < count; page++) {
             final width = tester.getSize(find.byType(PageView)).width;
-            await tester.drag(
-                find.byType(PageView),
+            // From the visible top of the card: on a short landscape screen
+            // the card is taller than the panel, so its middle is off screen.
+            await tester.dragFrom(
+                tester.getRect(find.byType(PageView)).topCenter +
+                    const Offset(0, 24),
                 Offset(
                     (locale.languageCode == 'ar' ? 1 : -1) * width * .85, 0));
             await tester.pumpAndSettle();

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
@@ -375,7 +377,7 @@ class _MapPickerViewState extends State<MapPickerView> {
               child: Container(
                 decoration: BoxDecoration(
                   color: colors.surface,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
                       color: colors.shadow.withValues(alpha: 0.2),
@@ -388,7 +390,9 @@ class _MapPickerViewState extends State<MapPickerView> {
                   controller: _searchController,
                   decoration: InputDecoration(
                     hintText: localization.translate('searchLocation'),
-                    hintStyle: AppTextStyles.hintText,
+                    hintStyle: AppTextStyles.hintText.copyWith(
+                      color: AppInputStyle.hint(colors),
+                    ),
                     prefixIcon: Icon(Icons.search, color: colors.primary),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
@@ -403,7 +407,7 @@ class _MapPickerViewState extends State<MapPickerView> {
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
-                      vertical: 16,
+                      vertical: AppControlSizes.searchFieldVerticalPadding,
                     ),
                   ),
                   style: AppTextStyles.bodyText,

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
+import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
@@ -342,8 +344,8 @@ class _MapViewScreenState extends State<MapViewScreen> {
                       iconSize: 24,
                       padding: const EdgeInsets.all(8),
                       constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
+                        minWidth: AppControlSizes.minTouchTarget,
+                        minHeight: AppControlSizes.minTouchTarget,
                       ),
                     ),
                   ),
@@ -352,8 +354,8 @@ class _MapViewScreenState extends State<MapViewScreen> {
                 // Floating Search Bar (space for buttons on both sides)
                 Positioned(
                   top: MediaQuery.of(context).padding.top + 16,
-                  left: 72, // Space for back button (16 + 40 + 16)
-                  right: 72, // Space for map toggle button (16 + 40 + 16)
+                  left: 72, // Space for back button (16 + 48 + 8)
+                  right: 72, // Space for map toggle button (16 + 48 + 8)
                   child: _FloatingSearchBar(
                     controller: _searchController,
                     onSearchSubmitted: (query) => _searchLocation(query, vm),
@@ -396,8 +398,8 @@ class _MapViewScreenState extends State<MapViewScreen> {
                       iconSize: 24,
                       padding: const EdgeInsets.all(8),
                       constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
+                        minWidth: AppControlSizes.minTouchTarget,
+                        minHeight: AppControlSizes.minTouchTarget,
                       ),
                     ),
                   ),
@@ -459,8 +461,8 @@ class _MapViewScreenState extends State<MapViewScreen> {
                         iconSize: 24,
                         padding: const EdgeInsets.all(8),
                         constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
+                          minWidth: AppControlSizes.minTouchTarget,
+                          minHeight: AppControlSizes.minTouchTarget,
                         ),
                       ),
                     ),
@@ -521,7 +523,7 @@ class _FloatingSearchBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.surface.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
             color: colors.shadow.withValues(alpha: 0.2),
@@ -534,7 +536,9 @@ class _FloatingSearchBar extends StatelessWidget {
         controller: controller,
         decoration: InputDecoration(
           hintText: localization.translate('mapSearchHint'),
-          hintStyle: AppTextStyles.hintText,
+          hintStyle: AppTextStyles.hintText.copyWith(
+            color: AppInputStyle.hint(colors),
+          ),
           prefixIcon: Icon(Icons.search, color: colors.primary),
           suffixIcon: controller.text.isNotEmpty
               ? IconButton(
@@ -1269,7 +1273,9 @@ class _CompactActionButtons extends StatelessWidget {
         // WhatsApp button
         Expanded(
           child: Container(
-            constraints: const BoxConstraints(minHeight: 36),
+            constraints: const BoxConstraints(
+              minHeight: AppControlSizes.minTouchTarget,
+            ),
             decoration: BoxDecoration(
               color: hasPhone
                   ? const Color(0xFF25D366).withValues(alpha: 0.1)
@@ -1320,7 +1326,9 @@ class _CompactActionButtons extends StatelessWidget {
         // Phone button
         Expanded(
           child: Container(
-            constraints: const BoxConstraints(minHeight: 36),
+            constraints: const BoxConstraints(
+              minHeight: AppControlSizes.minTouchTarget,
+            ),
             decoration: BoxDecoration(
               color: hasPhone
                   ? colors.primary.withValues(alpha: 0.1)

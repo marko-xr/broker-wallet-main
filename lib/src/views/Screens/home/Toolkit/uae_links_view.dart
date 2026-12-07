@@ -352,7 +352,7 @@ class _UAELinksViewState extends State<UAELinksView> {
                 },
               ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide.none,
         ),
         filled: true,

@@ -287,7 +287,7 @@ void main() {
       ));
       for (final pinned in [
         'controller: controller,',
-        'hintStyle: AppTextStyles.hintText,',
+        'hintStyle: AppTextStyles.hintText.copyWith(',
         'prefixIcon: Icon(Icons.search, color: colors.primary),',
         "controller.clear(); FocusScope.of(context).unfocus(); onSearchChanged('');",
         'style: AppTextStyles.bodyText,',
@@ -321,7 +321,7 @@ void main() {
       final screen = _squash(_read(_view));
       expect(
         screen.contains(
-          'left: 72, // Space for back button (16 + 40 + 16) right: 72, // Space for map toggle button (16 + 40 + 16) child: _FloatingSearchBar(',
+          'left: 72, // Space for back button (16 + 48 + 8) right: 72, // Space for map toggle button (16 + 48 + 8) child: _FloatingSearchBar(',
         ),
         isTrue,
       );

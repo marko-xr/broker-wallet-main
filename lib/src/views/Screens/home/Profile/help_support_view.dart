@@ -3,7 +3,6 @@ import 'package:broker_wallet/src/views/Widgets/settings_section_card.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_section_header.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_tile.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
-import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -37,15 +36,13 @@ class HelpSupportView extends StatelessWidget {
               children: [
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.profilePerson,
-                  isSvg: true,
+                  materialIcon: Icons.person_outline_rounded,
                   title: loc.translate('editProfile'),
                   subtitle: loc.translate('helpEditProfileHint'),
                   onTap: () => context.push('/edit-profile'),
                 ),
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.lockPassword,
                   materialIcon: Icons.shield_outlined,
                   title: loc.translate('security'),
                   subtitle: loc.translate('securityHint'),
@@ -59,15 +56,13 @@ class HelpSupportView extends StatelessWidget {
               children: [
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.feedback,
-                  isSvg: true,
+                  materialIcon: Icons.star_outline_rounded,
                   title: loc.translate('sendFeedback'),
                   subtitle: loc.translate('sendFeedbackHint'),
                   onTap: () => context.push('/feedback'),
                 ),
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.email,
                   materialIcon: Icons.mail_outline_rounded,
                   title: loc.translate('contactUs'),
                   subtitle: loc.translate('contactUsHint'),
@@ -83,21 +78,18 @@ class HelpSupportView extends StatelessWidget {
               children: [
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.lockPassword,
                   materialIcon: Icons.privacy_tip_outlined,
                   title: loc.translate('privacyPolicy'),
                   onTap: () => context.push('/privacy-policy'),
                 ),
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.lockPassword,
                   materialIcon: Icons.description_outlined,
                   title: loc.translate('termsConditions'),
                   onTap: () => context.push('/terms-conditions'),
                 ),
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.subscription,
                   materialIcon: Icons.info_outline_rounded,
                   title: loc.translate('aboutBrokerWallet'),
                   onTap: () => context.push('/about'),

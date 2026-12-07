@@ -13,7 +13,6 @@ import 'package:broker_wallet/src/viewmodels/locale_viewmodel.dart';
 import 'package:broker_wallet/src/views/Widgets/current_user_avatar.dart';
 import 'package:broker_wallet/src/viewmodels/profile_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/theme_viewmodel.dart';
-import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:broker_wallet/src/repositories/user_repository.dart';
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_labels.dart';
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_scope.dart';
@@ -126,10 +125,6 @@ class ProfileView extends StatelessWidget {
                         ),
                         const SizedBox(height: 24),
 
-                        // Every row uses an outlined Material icon, so all
-                        // are one size and style. The SVG files carry their
-                        // own background circle and a small glyph (and
-                        // subscription.svg only an embedded PNG).
                         // ===== Category 1: General Settings =====
                         SettingsSectionHeader(
                           title: localization.translate('generalSettings'),
@@ -138,16 +133,12 @@ class ProfileView extends StatelessWidget {
                           children: [
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.language,
-                              isSvg: false,
                               materialIcon: Icons.language_outlined,
                               title: localization.translate('language'),
                               onTap: () => context.push('/language'),
                             ),
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.theme,
-                              isSvg: false,
                               materialIcon: Icons.dark_mode_outlined,
                               title: localization.translate('theme'),
                               hasSwitch: true,
@@ -159,8 +150,6 @@ class ProfileView extends StatelessWidget {
                             ),
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.notifications,
-                              isSvg: false,
                               materialIcon: Icons.notifications_outlined,
                               title: localization.translate('notifications'),
                               onTap: () =>
@@ -177,8 +166,6 @@ class ProfileView extends StatelessWidget {
                           children: [
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.premiumPlan,
-                              isSvg: false,
                               materialIcon: Icons.workspace_premium_outlined,
                               title: localization.translate('myPlan'),
                               subtitle: localization.planLine(
@@ -188,8 +175,6 @@ class ProfileView extends StatelessWidget {
                             ),
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.subscription,
-                              isSvg: false,
                               materialIcon: Icons.card_membership_outlined,
                               title: localization.translate('subscriptions'),
                               subtitle:
@@ -198,8 +183,6 @@ class ProfileView extends StatelessWidget {
                             ),
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.subscription,
-                              isSvg: false,
                               materialIcon: Icons.receipt_long_outlined,
                               title: localization.translate('billingPayments'),
                               subtitle: localization.billingLine(
@@ -218,8 +201,6 @@ class ProfileView extends StatelessWidget {
                           children: [
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.lockPassword,
-                              isSvg: false,
                               materialIcon: Icons.shield_outlined,
                               title: localization.translate('security'),
                               subtitle: localization.translate('securityHint'),
@@ -227,8 +208,6 @@ class ProfileView extends StatelessWidget {
                             ),
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.uploadMedia,
-                              isSvg: false,
                               materialIcon: Icons.download_outlined,
                               title: localization.translate('exportData'),
                               onTap: () => context.push('/export-data'),
@@ -244,24 +223,18 @@ class ProfileView extends StatelessWidget {
                           children: [
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.email,
-                              isSvg: false,
                               materialIcon: Icons.mail_outlined,
                               title: localization.translate('contactUs'),
                               onTap: () => context.push('/contact-us'),
                             ),
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.feedback,
-                              isSvg: false,
                               materialIcon: Icons.star_outline,
                               title: localization.translate('sendFeedback'),
                               onTap: () => context.push('/feedback'),
                             ),
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.shareApp,
-                              isSvg: false,
                               materialIcon: Icons.share_outlined,
                               title: localization.translate('shareApp'),
                               onTap: vm.shareApp,
@@ -277,24 +250,18 @@ class ProfileView extends StatelessWidget {
                           children: [
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.lockPassword,
-                              isSvg: false,
                               materialIcon: Icons.description_outlined,
                               title: localization.translate('termsConditions'),
                               onTap: () => context.push('/terms-conditions'),
                             ),
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.lockPassword,
-                              isSvg: false,
                               materialIcon: Icons.privacy_tip_outlined,
                               title: localization.translate('privacyPolicy'),
                               onTap: () => context.push('/privacy-policy'),
                             ),
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.subscription,
-                              isSvg: false,
                               materialIcon: Icons.info_outline,
                               title:
                                   localization.translate('aboutBrokerWallet'),
@@ -308,8 +275,6 @@ class ProfileView extends StatelessWidget {
                           children: [
                             SettingsTile(
                               grouped: true,
-                              iconAsset: SvgIcon.logOut,
-                              isSvg: false,
                               materialIcon: Icons.logout_outlined,
                               title: localization.translate('logout'),
                               subtitle: vm.isLoggingOut

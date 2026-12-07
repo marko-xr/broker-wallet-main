@@ -104,7 +104,6 @@ void main() {
       _app(
         const Scaffold(
           body: SettingsTile(
-            iconAsset: 'unused',
             materialIcon: Icons.shield_outlined,
             title: 'Security',
           ),
@@ -119,7 +118,6 @@ void main() {
       _app(
         const Scaffold(
           body: SettingsTile(
-            iconAsset: 'unused',
             materialIcon: Icons.shield_outlined,
             title: 'الأمان',
           ),

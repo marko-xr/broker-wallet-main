@@ -1,15 +1,10 @@
 // lib/src/widgets/settings_tile.dart
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class SettingsTile extends StatelessWidget {
-  final String iconAsset;
-  final bool isSvg;
-
-  /// Used when [isSvg] is false and a Material icon should be shown instead
-  /// (e.g. for rows that don't have a dedicated SVG asset yet). Falls back
-  /// to a generic icon when omitted.
-  final IconData? materialIcon;
+  /// The row's glyph: an outlined Material icon, so every row has one size and
+  /// style inside the tile's own tinted square.
+  final IconData materialIcon;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
@@ -34,9 +29,7 @@ class SettingsTile extends StatelessWidget {
 
   const SettingsTile({
     super.key,
-    required this.iconAsset,
-    this.isSvg = false,
-    this.materialIcon,
+    required this.materialIcon,
     required this.title,
     this.subtitle,
     this.onTap,
@@ -104,21 +97,7 @@ class SettingsTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Center(
-                child: isSvg
-                    ? SvgPicture.asset(
-                        iconAsset,
-                        width: 24,
-                        height: 24,
-                        colorFilter: ColorFilter.mode(
-                          accentColor,
-                          BlendMode.srcIn,
-                        ),
-                      )
-                    : Icon(
-                        materialIcon ?? Icons.error,
-                        color: accentColor,
-                        size: 24,
-                      ),
+                child: Icon(materialIcon, color: accentColor, size: 24),
               ),
             ),
             const SizedBox(width: 16),

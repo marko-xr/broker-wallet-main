@@ -2,7 +2,6 @@ import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_section_header.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_tile.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
-import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_labels.dart';
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_presentation.dart';
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_scope.dart';
@@ -481,7 +480,6 @@ class SubNavTile extends StatelessWidget {
       maxScaleFactor: 1.3,
       child: SettingsTile(
         grouped: true,
-        iconAsset: SvgIcon.subscription,
         materialIcon: icon,
         title: title,
         subtitle: subtitle,

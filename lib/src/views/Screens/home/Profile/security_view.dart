@@ -4,7 +4,6 @@ import 'package:broker_wallet/src/views/Widgets/settings_section_card.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_section_header.dart';
 import 'package:broker_wallet/src/views/Widgets/settings_tile.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
-import 'package:broker_wallet/src/common/utils/svg_icon.dart';
 import 'package:broker_wallet/src/data/models/user_model.dart';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/auth_viewmodel.dart';
 import 'package:flutter/material.dart';
@@ -46,7 +45,6 @@ class SecurityView extends StatelessWidget {
               children: [
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.email,
                   materialIcon: Icons.alternate_email_rounded,
                   title: loc.translate('email'),
                   subtitle: email.isNotEmpty
@@ -56,7 +54,6 @@ class SecurityView extends StatelessWidget {
                 ),
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.profilePerson,
                   materialIcon: Icons.phone_outlined,
                   title: loc.translate('phoneNumber'),
                   subtitle:
@@ -65,8 +62,7 @@ class SecurityView extends StatelessWidget {
                 ),
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.lockPassword,
-                  isSvg: true,
+                  materialIcon: Icons.lock_outline_rounded,
                   title: loc.translate('password'),
                   subtitle: loc.translate('securityPasswordHint'),
                   onTap: () => context.push('/edit-profile'),
@@ -79,7 +75,6 @@ class SecurityView extends StatelessWidget {
               children: [
                 SettingsTile(
                   grouped: true,
-                  iconAsset: SvgIcon.closeIcon,
                   materialIcon: Icons.delete_outline_rounded,
                   destructive: true,
                   title: loc.translate('deleteAccount'),

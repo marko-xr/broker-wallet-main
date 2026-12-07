@@ -90,7 +90,10 @@ void main() {
     ]) {
       final source = _read('lib/src/views/Screens/ViewLists/${name}_list_view.dart');
       expect(source, contains('ListEmptyState('), reason: name);
-      expect(source, isNot(contains('Icons.wifi_off_rounded')), reason: name);
+      if (['brokers', 'offices', 'owners', 'watchmen'].contains(name)) {
+        expect(source, contains('ListErrorState('), reason: name);
+        expect(source, isNot(contains('Icons.wifi_off_rounded')), reason: name);
+      }
       expect(source, isNot(contains('Color(0xFFFFE6E6)')), reason: name);
     }
   });

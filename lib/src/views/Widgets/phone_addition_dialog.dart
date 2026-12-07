@@ -50,6 +50,9 @@ class _PhoneAdditionDialogState extends State<PhoneAdditionDialog> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420), // keep dialog compact
         child: AlertDialog(
+          // Title and content scroll together when the screen is short or the
+          // system font is large; the actions stay in view.
+          scrollable: true,
           insetPadding:
               const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           shape:

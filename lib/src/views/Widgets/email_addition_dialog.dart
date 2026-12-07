@@ -136,11 +136,13 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
                                             color: AppStatusColors.warning(colors),
                                             size: 20),
                                         const SizedBox(width: 8),
-                                        Text(
-                                          loc.translate('importantNotice'),
-                                          style: texts.labelLarge?.copyWith(
-                                            color: colors.onSurface,
-                                            fontWeight: FontWeight.bold,
+                                        Expanded(
+                                          child: Text(
+                                            loc.translate('importantNotice'),
+                                            style: texts.labelLarge?.copyWith(
+                                              color: colors.onSurface,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
                                         ),
                                       ],

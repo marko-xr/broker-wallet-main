@@ -55,7 +55,7 @@ class _PhoneAdditionDialogState extends State<PhoneAdditionDialog> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
           contentPadding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-          actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
           title: Row(
             children: [
               Icon(Icons.phone_outlined, color: colors.primary),
@@ -134,38 +134,49 @@ class _PhoneAdditionDialogState extends State<PhoneAdditionDialog> {
             ),
           ),
           actions: [
-            // Cancel is the quiet action, the confirm is the filled one, both
-            // the app's large-action size and shape.
-            Row(
+            // Stacked, confirm first: a long label ("Send OTP Verification")
+            // or a larger system font never has to share a row, and the
+            // filled action is the one the thumb reaches first.
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: SizedBox(
-                    height: AppControlSizes.standardButtonHeight,
-                    child: OutlinedButton(
-                      onPressed:
-                          _isLoading ? null : () => Navigator.of(context).pop(),
-                      style: AppButtonStyles.primaryOutlined(colors),
-                      child: Text(
-                        loc.translate('cancel'),
-                        style: AppButtonStyles.outlinedLabel(colors),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppControlSizes.standardButtonHeight,
+                  ),
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _handleSubmit,
+                    style: AppButtonStyles.primaryElevated(colors).copyWith(
+                      padding: const WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       ),
                     ),
+                    child: _isLoading
+                        ? const AppButtonSpinner()
+                        : Text(
+                            loc.translate('sendOTPVerification'),
+                            style: AppButtonStyles.filledLabel,
+                            textAlign: TextAlign.center,
+                          ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: SizedBox(
-                    height: AppControlSizes.standardButtonHeight,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _handleSubmit,
-                      style: AppButtonStyles.primaryElevated(colors),
-                      child: _isLoading
-                          ? const AppButtonSpinner()
-                          : Text(
-                              loc.translate('sendOTPVerification'),
-                              style: AppButtonStyles.filledLabel,
-                              textAlign: TextAlign.center,
-                            ),
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppControlSizes.standardButtonHeight,
+                  ),
+                  child: OutlinedButton(
+                    onPressed:
+                        _isLoading ? null : () => Navigator.of(context).pop(),
+                    style: AppButtonStyles.primaryOutlined(colors).copyWith(
+                      padding: const WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      ),
+                    ),
+                    child: Text(
+                      loc.translate('cancel'),
+                      style: AppButtonStyles.outlinedLabel(colors),
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),

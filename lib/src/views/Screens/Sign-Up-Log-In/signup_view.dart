@@ -217,7 +217,7 @@ class _SignUpViewState extends State<SignUpView> {
                           width: 24,
                           height: 24,
                           colorFilter: ColorFilter.mode(
-                            colors.primary,
+                            AppInputStyle.icon(colors, focused: false),
                             BlendMode.srcIn,
                           ),
                         ),
@@ -254,7 +254,7 @@ class _SignUpViewState extends State<SignUpView> {
                           width: 24,
                           height: 24,
                           colorFilter: ColorFilter.mode(
-                            colors.primary,
+                            AppInputStyle.icon(colors, focused: false),
                             BlendMode.srcIn,
                           ),
                         ),

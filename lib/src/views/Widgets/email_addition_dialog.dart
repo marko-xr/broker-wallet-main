@@ -90,12 +90,14 @@ class _EmailAdditionDialogState extends State<EmailAdditionDialog> {
                         children: [
                           Icon(Icons.email_outlined, color: colors.primary),
                           const SizedBox(width: 10),
-                          Text(
-                            loc.translate('addEmail'),
-                            style: texts.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
+                          Expanded(
+                            child: Text(
+                              loc.translate('addEmail'),
+                              style: texts.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          const Spacer(),
                           TextButton(
                             onPressed: _isLoading
                                 ? null

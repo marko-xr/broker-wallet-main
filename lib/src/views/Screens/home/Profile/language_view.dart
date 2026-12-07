@@ -12,8 +12,8 @@ import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 class LanguageView extends StatelessWidget {
   const LanguageView({super.key});
 
-  static const double kHorizontalPadding =
-      32; // <<-- Adjust for WIDER tiles and button
+  /// The same 16 dp side margin as the other settings and form screens.
+  static const double kHorizontalPadding = 16;
 
   @override
   Widget build(BuildContext context) {

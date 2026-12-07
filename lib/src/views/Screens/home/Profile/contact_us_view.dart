@@ -1,4 +1,5 @@
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
+import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -115,9 +116,19 @@ class ContactUsView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
+              // A bordered box like every other field/row, with no outer
+              // margin, so its edges line up with the text above and below.
               Card(
                 color: colors.surfaceContainerLow,
                 elevation: 0,
+                margin: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppInputStyle.fieldRadius),
+                  side: BorderSide(
+                    color: AppInputStyle.border(colors, focused: false),
+                    width: AppInputStyle.borderWidth,
+                  ),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(

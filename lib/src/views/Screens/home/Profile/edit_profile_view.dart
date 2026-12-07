@@ -502,7 +502,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                         Icon(
                           Icons.chevron_right_rounded,
                           size: _rowActionIconSize,
-                          color: colors.onSurfaceVariant,
+                          color: AppInputStyle.icon(colors, focused: false),
                         ),
                       ],
                     ),
@@ -556,7 +556,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                         Icon(
                           Icons.chevron_right_rounded,
                           size: _rowActionIconSize,
-                          color: colors.onSurfaceVariant,
+                          color: AppInputStyle.icon(colors, focused: false),
                         ),
                       ],
                     ),
@@ -1586,7 +1586,10 @@ class _RowChevron extends StatelessWidget {
     return Icon(
       Icons.chevron_right_rounded,
       size: _rowActionIconSize,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      color: AppInputStyle.icon(
+        Theme.of(context).colorScheme,
+        focused: false,
+      ),
     );
   }
 }
@@ -1600,7 +1603,10 @@ class _RowLock extends StatelessWidget {
     return Icon(
       Icons.lock_outline,
       size: _rowActionIconSize,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      color: AppInputStyle.icon(
+        Theme.of(context).colorScheme,
+        focused: false,
+      ),
     );
   }
 }

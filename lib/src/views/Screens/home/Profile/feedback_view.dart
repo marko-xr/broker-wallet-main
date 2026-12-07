@@ -93,12 +93,12 @@ class FeedbackView extends StatelessWidget {
                     ),
                   ),
 
-                  const SizedBox(height: 50),
+                  const SizedBox(height: 32),
 
                   // Rating stars
                   RatingBar(rating: vm.rating, onRatingChanged: vm.setRating),
 
-                  const SizedBox(height: 50),
+                  const SizedBox(height: 32),
 
                   // Comment label
                   Text(loc.translate('comment'), style: texts.titleMedium),
@@ -114,7 +114,7 @@ class FeedbackView extends StatelessWidget {
                     textCapitalization: TextCapitalization.sentences,
                   ),
 
-                  const SizedBox(height: 140), // Reduced from 120
+                  const SizedBox(height: 28),
 
                   // Error message if any
                   if (vm.errorKey != null)

@@ -218,7 +218,7 @@ class _SignInViewState extends State<SignInView> {
                           width: 24,
                           height: 24,
                           colorFilter: ColorFilter.mode(
-                            colors.primary,
+                            AppInputStyle.icon(colors, focused: false),
                             BlendMode.srcIn,
                           ),
                         ),

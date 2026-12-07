@@ -85,4 +85,32 @@ void main() {
       expect(source, isNot(contains('Size(0, 36)')), reason: file);
     }
   });
+
+  test('password visibility toggles use the field icon colour, not green', () {
+    for (final file in [
+      'lib/src/views/Screens/Sign-Up-Log-In/login_view.dart',
+      'lib/src/views/Screens/Sign-Up-Log-In/signup_view.dart',
+    ]) {
+      final source = _read(file);
+      expect(
+        RegExp(r'hide-password\.svg.{0,120}?colors\.primary', dotAll: true)
+            .hasMatch(source),
+        isFalse,
+        reason: file,
+      );
+    }
+  });
+
+  test('Contact Us card is a bordered box without an outer margin', () {
+    final source =
+        _read('lib/src/views/Screens/home/Profile/contact_us_view.dart');
+    expect(source, contains('margin: EdgeInsets.zero'));
+    expect(source, contains('AppInputStyle.border('));
+  });
+
+  test('the Language screen uses the same 16 dp side margin', () {
+    final source =
+        _read('lib/src/views/Screens/home/Profile/language_view.dart');
+    expect(source, contains('kHorizontalPadding = 16'));
+  });
 }

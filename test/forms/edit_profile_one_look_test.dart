@@ -51,6 +51,21 @@ void main() {
       expect(source, contains('AppControlSizes.standardButtonHeight'));
     });
 
+    test('row icons use the field icon colour, not the text colour', () {
+      final source = _source();
+      expect(
+        source,
+        isNot(contains('Theme.of(context).colorScheme.onSurfaceVariant')),
+      );
+      expect(
+        RegExp(
+          r'chevron_right_rounded,\s+size: _rowActionIconSize,\s+'
+          r'color: colors\.onSurfaceVariant',
+        ).hasMatch(source),
+        isFalse,
+      );
+    });
+
     test('section labels have no upper-casing or letter spacing', () {
       final source = _source();
       expect(source, isNot(contains('toUpperCase')));

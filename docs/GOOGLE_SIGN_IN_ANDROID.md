@@ -101,8 +101,15 @@ Guards: `test/auth/google_sign_in_test.dart` D4 (7.2.x and AGP 8.13.2) and D5 (o
 
 Done by the owner on 2026-11-28 in Google Cloud project `broker-wallet` (number 285578142613) and the Supabase
 project: Web client, Android client for the debug SHA-1 below, Google provider enabled. The OAuth app is in
-**Testing** (only listed test users can sign in). Clients for the release/upload key and the Play App Signing key do
-not exist yet.
+**Testing**. Clients for the release/upload key and the Play App Signing keys do not exist yet.
+
+**Correction, 2026-12-09:** this section used to add "(only listed test users can sign in)". That is the general rule
+for Testing, but Google's Audience documentation exempts an app that requests only name, email and user profile, and
+this app requests exactly `openid`, `email` and `profile` and nothing else (verified from source: `authenticate()`
+with no `scopeHint`, no `requestScopes` in `lib/`). For such an app the test-user list, the unverified-app warning and
+the seven-day authorization expiry do not apply. Adding any other scope re-imposes all three. Details and the release
+consequences: `docs/ANDROID_RELEASE_SIGNING.md` §7. The Play App Signing certificate inventory and the Android OAuth
+clients each signing certificate needs are in §5 and §6 of the same document.
 
 1. **Google Cloud** (the project that will own sign-in): OAuth consent screen (app name, support email, privacy policy
    URL, scopes `openid`, `email`, `profile`).

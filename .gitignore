@@ -21,7 +21,12 @@ coverage/
 *.log
 
 # Editor files
-.vscode/
+# `.vscode/launch.json` is tracked on purpose (docs/AUTH_BUILD_CONFIGURATION.md):
+# it carries only public, non-secret build settings. Git cannot re-include a file
+# inside an excluded directory, so the directory's contents are excluded one by
+# one instead of the directory itself. Everything else under `.vscode/` stays out.
+.vscode/*
+!.vscode/launch.json
 .idea/
 
 # Environment variables
@@ -50,6 +55,18 @@ supabase/.branches/
 AuthKey_*
 *.pem
 *.p12
+
+# Android release signing: the upload/release keystore and the passwords that
+# unlock it never enter Git (docs/ANDROID_RELEASE_SIGNING.md). The keystore file
+# lives outside the repository; `android/key.properties` points at it.
+#
+# `key.properties` has no slash, so it matches that file at any depth. The
+# Flutter template's android/.gitignore only governs paths under android/, which
+# left a copy at the repository root unignored. `key.properties.example`, the
+# tracked placeholder template, is a different file name and is not matched.
+key.properties
+*.jks
+*.keystore
 
 # Dart / Codex analysis cache
 .codex_dart_data/

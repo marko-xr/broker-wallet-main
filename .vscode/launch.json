@@ -1,0 +1,64 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Broker Wallet (email only)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "debug"
+    },
+    {
+      "name": "Broker Wallet (all sign-in methods)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
+        "--dart-define=GOOGLE_SIGN_IN_IOS=true",
+        "--dart-define=APPLE_SIGN_IN_IOS=true",
+        "--dart-define=PHONE_AUTH_ENABLED=true"
+      ]
+    },
+    {
+      "name": "Broker Wallet (all sign-in methods, profile)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "profile",
+      "toolArgs": [
+        "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
+        "--dart-define=GOOGLE_SIGN_IN_IOS=true",
+        "--dart-define=APPLE_SIGN_IN_IOS=true",
+        "--dart-define=PHONE_AUTH_ENABLED=true"
+      ]
+    },
+    {
+      "name": "Broker Wallet (all sign-in methods, release)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "release",
+      "toolArgs": [
+        "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
+        "--dart-define=GOOGLE_SIGN_IN_IOS=true",
+        "--dart-define=APPLE_SIGN_IN_IOS=true",
+        "--dart-define=PHONE_AUTH_ENABLED=true"
+      ]
+    },
+    {
+      "name": "Broker Wallet (web, Google, localhost:5000)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--web-hostname=localhost",
+        "--web-port=5000",
+        "--dart-define=GOOGLE_SIGN_IN_WEB=true"
+      ]
+    }
+  ]
+}

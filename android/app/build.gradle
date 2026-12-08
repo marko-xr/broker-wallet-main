@@ -5,23 +5,78 @@ plugins {
     id 'com.google.gms.google-services'
 }
 
+// Release signing. The upload keystore and its passwords never enter Git: the
+// keystore lives outside the repository and `android/key.properties`
+// (git-ignored) names it. See docs/ANDROID_RELEASE_SIGNING.md.
+//
+// FAIL-CLOSED. An earlier version of this file fell back to the debug key
+// whenever that configuration was missing, which is how both earlier "release
+// APK" builds ended up debug-key signed and not uploadable
+// (docs/INTEGRATION_01F_2026-11-28.md, docs/ANDROID_AGP_UPGRADE.md). There is
+// now NO path, property, environment variable or command-line switch that signs
+// a release artifact with the debug key: the build fails instead. Debug and
+// profile builds are untouched: they keep the debug keystore, so `flutter run`
+// and the production-acceptance build class behave exactly as before.
 def keystorePropertiesFile = rootProject.file("key.properties")
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    keystorePropertiesFile.withInputStream { stream -> keystoreProperties.load(stream) }
 }
-// Release signing needs android/key.properties (git-ignored) naming the
-// upload keystore; see https://docs.flutter.dev/deployment/android#signing-the-app.
-// Without it, AGP fails `validateSigningRelease`. Fall back to the debug key so
-// local release builds still work, and say so loudly: such an APK or bundle
-// must never be uploaded to a store.
-def hasReleaseKeystore = keystoreProperties['storeFile'] != null
-if (!hasReleaseKeystore) {
-    // logger.quiet: flutter runs Gradle with -q, which hides warn-level output.
-    logger.quiet("WARNING: android/key.properties with storeFile not found. " +
-        "Release builds are signed with the DEBUG key for local testing only " +
-        "and must not be uploaded to a store.")
+
+// Passwords are read raw: a password may legitimately end in a space, and
+// Properties.load already strips the leading whitespace of a value. Only the
+// path and the alias are trimmed.
+def keystoreRaw = { String key ->
+    def value = keystoreProperties[key]
+    return value == null ? null : value.toString()
 }
+def keystoreTrimmed = { String key ->
+    def value = keystoreRaw(key)
+    return value == null ? null : value.trim()
+}
+
+// Why the release signing configuration cannot be used, in words. Empty means
+// it is complete. A message names a missing entry, never its content, so a
+// build log can be shared.
+def releaseSigningProblems = []
+if (!keystorePropertiesFile.exists()) {
+    releaseSigningProblems << "android/key.properties does not exist"
+} else {
+    ["storeFile", "storePassword", "keyAlias", "keyPassword"].each { key ->
+        if (!keystoreTrimmed(key)) {
+            releaseSigningProblems << "android/key.properties has no ${key}"
+        }
+    }
+    // Resolved exactly as signingConfigs below resolves it (relative to
+    // android/app), so the check and the build can never disagree.
+    def storeFileName = keystoreTrimmed("storeFile")
+    if (storeFileName && !file(storeFileName).exists()) {
+        releaseSigningProblems <<
+            ("the keystore that storeFile names does not exist: " +
+                file(storeFileName).absolutePath)
+    }
+
+    // A debug key dressed up as a release key. The Android debug keystore is
+    // published with a known alias and a known password, so anyone could sign
+    // an "update" to this app with it: it must never sign a store artifact,
+    // however it was configured. These three markers catch the realistic
+    // mistake before anything is signed; the authoritative check is the
+    // certificate of the finished artifact, which
+    // tool/verify_android_signing.ps1 reads and the store build script runs.
+    if (storeFileName && file(storeFileName).name.equalsIgnoreCase("debug.keystore")) {
+        releaseSigningProblems <<
+            "storeFile names a debug keystore (debug.keystore); a release is never signed with it"
+    }
+    if (keystoreTrimmed("keyAlias")?.equalsIgnoreCase("androiddebugkey")) {
+        releaseSigningProblems <<
+            "keyAlias is the Android debug alias (androiddebugkey); a release is never signed with it"
+    }
+    if (keystoreRaw("storePassword") == "android" || keystoreRaw("keyPassword") == "android") {
+        releaseSigningProblems <<
+            "the configured password is the published Android debug keystore password"
+    }
+}
+def releaseSigningReady = releaseSigningProblems.isEmpty()
 
 android {
     namespace = "com.nmodigital.brokerwallet"
@@ -60,19 +115,29 @@ android {
     }
 
     signingConfigs {
-        release {
-            if (keystoreProperties['storeFile'] != null) {
-                storeFile file(keystoreProperties['storeFile'])
-                storePassword keystoreProperties['storePassword']
-                keyAlias keystoreProperties['keyAlias']
-                keyPassword keystoreProperties['keyPassword']
+        // Created only when it is complete. A half-configured signing config is
+        // worse than none: AGP would fail deep inside packaging instead of at
+        // the gate below.
+        if (releaseSigningReady) {
+            release {
+                storeFile file(keystoreTrimmed("storeFile"))
+                storePassword keystoreRaw("storePassword")
+                keyAlias keystoreTrimmed("keyAlias")
+                keyPassword keystoreRaw("keyPassword")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
+            // When the configuration is unusable the release variant is left
+            // unsigned on purpose, and the gate below has already failed the
+            // build. An unsigned artifact is rejected by every installer and by
+            // Play, so it cannot be mistaken for a store build; a debug-signed
+            // one can.
+            if (releaseSigningReady) {
+                signingConfig signingConfigs.getByName("release")
+            }
             minifyEnabled false
             shrinkResources false
         }
@@ -83,6 +148,45 @@ android {
         pickFirst '/libc++_shared.so'
         pickFirst '/libjsc.so'
     }
+}
+
+// The gate. It runs on the real task graph, so only a build that actually
+// produces or installs a release artifact is judged: `flutter run`,
+// `flutter build apk --debug` (the production-acceptance class) and profile
+// builds never reach it. logger.quiet is used because Flutter runs Gradle with
+// -q, which hides warn-level output.
+gradle.taskGraph.whenReady { graph ->
+    def releaseArtifactTask = graph.allTasks.find { task ->
+        task.project == project &&
+            task.name ==~ /(?i)(assemble|bundle|package|install)Release.*/
+    }
+    if (releaseArtifactTask == null) {
+        return
+    }
+    if (releaseSigningReady) {
+        logger.quiet("Broker Wallet: release signing uses the key that " +
+            "android/key.properties names. Verify the certificate of the " +
+            "artifact before uploading it.")
+        return
+    }
+    def reasons = "  - " + releaseSigningProblems.join("\n  - ")
+    throw new GradleException("""
+Broker Wallet: release signing is not usable, so this build was stopped instead
+of producing an artifact. It is never signed with the Android debug key.
+${reasons}
+
+Create the upload keystore outside the repository, then copy
+android/key.properties.example to android/key.properties (git-ignored) and fill
+in storeFile, storePassword, keyAlias and keyPassword:
+  pwsh -File tool/create_upload_keystore.ps1 -WhatIf
+  pwsh -File tool/verify_android_signing.ps1
+See docs/ANDROID_RELEASE_SIGNING.md.
+
+To compile or run the app without the upload key, build debug or profile
+(`flutter run`, or tool/build_android_production_apk.ps1 for a
+production-configured debug APK). There is deliberately no property, variable or
+switch that signs a release with the debug key.
+""")
 }
 
 flutter {

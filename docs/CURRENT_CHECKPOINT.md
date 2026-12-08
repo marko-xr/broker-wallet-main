@@ -257,6 +257,38 @@ them).
   metadata in library modules, so four plugins compile against SDK 34 through a scoped `finalizeDsl` floor. Not
   installed on any device. `docs/ANDROID_AGP_UPGRADE.md`. Merged into the development baseline (merge `0e67110`);
   the merged tree equals `f1c8973`'s, so this build evidence covers it and was not repeated.
+- **Android release signing (2026-12-09, `chore/auth-build-configuration`, CODE + LOCAL_TESTED, uncommitted):** the
+  Play Console app is a **draft** under the NMO DIGITAL organization account (owner `info@nmodigital.com`), free
+  download with paid in-app subscriptions, **Play App Signing enabled** with Google-generated quantum-ready hybrid
+  keys; all six public fingerprints collected, no AAB knowingly uploaded, **upload key registration unverified**. The
+  owner created the **three Android OAuth clients** for the Play certificates (accepted by Google Cloud; six clients
+  now), with Web, iOS and debug preserved; OAuth branding, logo, homepage, privacy and terms saved (texts not final),
+  publishing status Testing, brand verification pending; `brokerwallet.ae` verified in Search Console; **corporate
+  billing closed**, verification pending with Google Support. In the repository a release build can no longer be
+  signed with the debug key by any route: `android/app/build.gradle` **fails** when the signing configuration is
+  missing, incomplete, or is the debug keystore in disguise; the earlier command-line override was removed.
+  Store-readiness is decided by **fingerprint equality**, not by names: `android/signing_certificates.properties`
+  (tracked, public fingerprints only) holds the approved `upload.sha256` and the three `play.sha256` values, and the
+  verifier refuses any artifact whose signer is not the approved one — **including a refusal to pass while no approved
+  fingerprint is recorded**, which is the state today. The debug certificate cannot be declared approved either.
+  Added: `android/key.properties.example`, `android/signing_certificates.properties`,
+  `tool/create_upload_keystore.ps1`, `tool/verify_android_signing.ps1`
+  (15 checks pass, 3 informational, none failed; it rejects the existing debug-signed release APK), a guard test
+  (`test/android`, 13 tests pass), and a widened `key.properties` ignore rule. **Verified by running Gradle**
+  (`--dry-run`: the task graph is built and the gate judged, nothing is compiled or signed): `assembleRelease` and
+  `bundleRelease` both fail for a missing configuration, a missing keystore file and a debug keystore in disguise,
+  `installRelease` does not exist while signing is unconfigured, and `assembleDebug` / `assembleProfile` succeed with
+  the gate silent. `flutter analyze` 67 issues, all informational and all pre-existing, no error or warning;
+  `test/auth` 829 tests pass. **Still no upload key and no release-signed artifact**, so no store build exists.
+  `docs/ANDROID_RELEASE_SIGNING.md`, `docs/NMO_DIGITAL_SIGNING_STANDARD.md`.
+- **Google Maps (2026-12-09, read-only finding, no change made):** one **hardcoded** Maps key is shared by
+  `AndroidManifest.xml` and `ios/Runner/AppDelegate.swift` (identical literals); the web build injects its own key at
+  build time. That key is **not** in the production project `broker-wallet`, where Maps SDKs are not enabled and
+  billing is closed, so some other Google Cloud project serves the maps — **which one is UNVERIFIED** and is not
+  assumed to be external. Identifying it is the first step of the Maps task. Places API and
+  Geocoding API are neither used nor needed (`geocoding`/`geolocator` use the platform's own services). A
+  Play-distributed build will show blank maps unless the three Play SHA-1 values are added to the Android key's
+  restriction. Remediation is a separate task, blocked on billing: `docs/GOOGLE_MAPS_KEYS.md`.
 - **Store gates open:** Apple has no identified basis for the no-IAP iPhone model (UAE); Google Play UAE billing choice
   for Tap; Sign in with Apple (DEVICE_VERIFIED for the tested scenarios but off by default; Apple-only deletion and
   token revocation pass staging acceptance, production Worker not deployed, task 02D); export-compliance answer; R8; App Links; store privacy answers; release signing. The

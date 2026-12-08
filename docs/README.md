@@ -22,6 +22,10 @@ One topic, one source of truth. When two documents disagree, the one named here 
 | `docs/GOOGLE_SIGN_IN_IOS.md` | Google sign-in on iOS: native client ID / URL scheme setup, 7.x nonce design, owner actions, iPhone acceptance |
 | `docs/GOOGLE_SIGN_IN_WEB.md` | Google sign-in on Flutter Web: OAuth/PKCE redirect design, return address, owner hosted checks, browser acceptance |
 | `docs/APPLE_SIGN_IN_IOS.md` | Sign in with Apple on iOS (task 02B): nonce and Supabase design, private relay and linking, owner setup, Mac and iPhone validation, release blockers |
+| `docs/AUTH_BUILD_CONFIGURATION.md` | Which build settings each sign-in method needs: the compile-time switches, the VS Code launch configurations, the Android build script, the three build classes, and the owner's external-console actions (Google Cloud, Play, Apple, Supabase, WhatsApp) |
+| `docs/ANDROID_RELEASE_SIGNING.md` | Android release signing: what signs each build class, the fail-closed Gradle gate, `key.properties`, the upload key, the Play App Signing certificate inventory and where each fingerprint is registered, the Samsung migration plan |
+| `docs/NMO_DIGITAL_SIGNING_STANDARD.md` | The company-wide signing and credential standard for every NMO DIGITAL application: key parameters, storage, repository rules, build rules, console rules, rotation, new-app checklist |
+| `docs/GOOGLE_MAPS_KEYS.md` | Google Maps and location services: which provider and API each platform uses, the shared hardcoded key, which project serves maps, required restrictions per signing certificate, the key-separation migration plan and its billing dependency |
 | `docs/ACCOUNT_DELETION_02D.md` | Delete Account for every sign-in method (task 02D): recent reauthentication, Apple token revocation, Storage/R2/auth cleanup, partial failures, retention, hosted rollout steps |
 | `docs/TEXT_INPUT_RTL.md` | The shared text input (`AppTextField`): why Arabic typing broke, the rule, styles, what was migrated and left, guards |
 | `docs/UI_POLISH_AUDIT.md` | Production UI polish audit: per-screen inventory, sources, the phone-error design, Edit Profile row spec, checkpoint status |

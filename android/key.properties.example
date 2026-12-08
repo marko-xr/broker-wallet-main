@@ -1,0 +1,29 @@
+# Template for android/key.properties, which configures Android release
+# signing. Copy this file to android/key.properties and replace every value.
+#
+#   Copy-Item android/key.properties.example android/key.properties
+#
+# android/key.properties is git-ignored (android/.gitignore and .gitignore), and
+# so is every *.jks and *.keystore. This template holds placeholders only and is
+# the only one of the three that belongs in Git. Never put a real password here.
+#
+# storeFile      Absolute path to the upload keystore, with forward slashes, in
+#                the secure signing directory OUTSIDE this repository. A
+#                relative path is resolved against android/app, which is easy
+#                to get wrong, so always write an absolute one.
+# storePassword  The keystore password.
+# keyAlias       The key's alias inside the keystore. The NMO DIGITAL standard
+#                is "upload".
+# keyPassword    The key password. For a PKCS12 keystore, which
+#                tool/create_upload_keystore.ps1 creates, this is the same
+#                value as storePassword: the format keeps one password.
+#
+# android/app/build.gradle refuses to build a release artifact when any of the
+# four entries is missing or when storeFile names a file that does not exist.
+# It never falls back to the debug key on its own.
+# See docs/ANDROID_RELEASE_SIGNING.md.
+
+storeFile=C:/NMO-DIGITAL/signing/broker-wallet/REPLACE_WITH_KEYSTORE_FILE.jks
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyAlias=upload
+keyPassword=REPLACE_WITH_KEY_PASSWORD

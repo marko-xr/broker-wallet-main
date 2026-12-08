@@ -38,6 +38,10 @@ import '../../common/localization/localization_delegate.dart';
 import '../../data/models/ScreensModel/offers_model.dart';
 import '../../services/ScreenServices/offer_service.dart';
 import 'package:broker_wallet/src/common/routes/leave_form.dart';
+import 'package:broker_wallet/src/data/models/follow_up_reminder.dart';
+import 'package:broker_wallet/src/repositories/follow_up_reminder_repository.dart';
+import 'package:broker_wallet/src/viewmodels/follow_up_reminder_draft.dart';
+import 'package:broker_wallet/src/views/Widgets/follow_up_reminder_flow.dart';
 
 enum OffersTab { rent, sell }
 
@@ -70,7 +74,12 @@ class AddOffersViewModel extends ChangeNotifier
         chooseMediaSource,
     PlanAttachmentTransport? planTransport,
     PlanFileScreener? planScreener,
-  })  : _mode = mode,
+    FollowUpReminderRepository? reminderRepository,
+  })  : reminder = FollowUpReminderDraft(
+          target: FollowUpTarget.offer,
+          repository: reminderRepository,
+        ),
+        _mode = mode,
         _editOfferId = offerId,
         _offerService = offerService ?? OfferService(),
         _mediaPicker = mediaPicker ?? OfferMediaPicker(),
@@ -99,6 +108,14 @@ class AddOffersViewModel extends ChangeNotifier
       );
       _plan?.start(editRecordId: isEditMode ? _editOfferId : null);
     }
+  }
+
+  /// The reminder asked for on the Add form; sent once the Offer is saved.
+  final FollowUpReminderDraft reminder;
+
+  void setReminder(DateTime? time) {
+    reminder.choose(time);
+    notifyListeners();
   }
 
   // ---------------------------------------------------------------------------
@@ -1312,6 +1329,14 @@ class AddOffersViewModel extends ChangeNotifier
         return;
       }
 
+      if (!reminder.check()) {
+        _error = AppLocalizations.of(context).translate('followUpInPast');
+        _isLoading = false;
+        notifyListeners();
+        _showToast(_error!, Colors.red);
+        return;
+      }
+
       if (_usesMediaQueue) {
         await _saveWithUploadQueue(context);
         return;
@@ -1456,8 +1481,11 @@ class AddOffersViewModel extends ChangeNotifier
     final planOutcome = plan == null
         ? const PlanCommitOutcome.nothing()
         : await plan.commit(recordId: offerId);
+    // Like the plan, the reminder never undoes the saved Offer.
+    final reminderFailure = await reminder.commit(offerId);
 
     if (!context.mounted) return;
+    reportFollowUpOutcome(context, reminder, reminderFailure);
     if (!result.isComplete || !planOutcome.isComplete) {
       if (notQueued.isNotEmpty) {
         _showToast(loc.translate('offerMediaPrepareFailed'), Colors.red);
@@ -1543,8 +1571,10 @@ class AddOffersViewModel extends ChangeNotifier
 
     if (savedOfferId.isNotEmpty) {
       await CoreEntityQuotaBridge.recordCreated(section: 'offers');
+      final reminderFailure = await reminder.commit(savedOfferId);
 
       if (context.mounted) {
+        reportFollowUpOutcome(context, reminder, reminderFailure);
         _showToast(
           AppLocalizations.of(context).translate(mediaFilesToUpload.isNotEmpty
               ? 'offerSavedMediaUploading'
@@ -1581,7 +1611,7 @@ class AddOffersViewModel extends ChangeNotifier
 
   // Cancel with confirmation if there's data
   void cancel(BuildContext context) {
-    if (hasAnyContent) {
+    if (hasAnyContent || reminder.remindAt != null) {
       showDialog(
         context: context,
         builder: (BuildContext context) {

@@ -11,6 +11,10 @@ import '../../common/localization/localization_delegate.dart';
 import '../../data/models/ScreensModel/request_model.dart';
 import '../../services/ScreenServices/request_service.dart';
 import 'package:broker_wallet/src/common/routes/leave_form.dart';
+import 'package:broker_wallet/src/data/models/follow_up_reminder.dart';
+import 'package:broker_wallet/src/repositories/follow_up_reminder_repository.dart';
+import 'package:broker_wallet/src/viewmodels/follow_up_reminder_draft.dart';
+import 'package:broker_wallet/src/views/Widgets/follow_up_reminder_flow.dart';
 
 enum RequestTab { rent, sell }
 
@@ -29,7 +33,12 @@ class AddRequestedViewModel extends ChangeNotifier {
     AddRequestedMode mode = AddRequestedMode.add,
     String? requestId,
     RequestModel? requestData,
-  })  : _mode = mode,
+    FollowUpReminderRepository? reminderRepository,
+  })  : reminder = FollowUpReminderDraft(
+          target: FollowUpTarget.request,
+          repository: reminderRepository,
+        ),
+        _mode = mode,
         _editRequestId = requestId {
     if (_mode == AddRequestedMode.edit) {
       if (requestData != null) {
@@ -41,6 +50,14 @@ class AddRequestedViewModel extends ChangeNotifier {
         _loadRequestForEdit();
       }
     }
+  }
+
+  /// The reminder asked for on the Add form; sent once the Request is saved.
+  final FollowUpReminderDraft reminder;
+
+  void setReminder(DateTime? time) {
+    reminder.choose(time);
+    notifyListeners();
   }
 
   // Getters for mode
@@ -464,6 +481,14 @@ class AddRequestedViewModel extends ChangeNotifier {
         return;
       }
 
+      if (!reminder.check()) {
+        _error = AppLocalizations.of(context).translate('followUpInPast');
+        _isLoading = false;
+        notifyListeners();
+        _showToast(_error!, Colors.red);
+        return;
+      }
+
       if (isEditMode && _editRequestId != null) {
         // Edit mode - update existing request
         await _handleEditMode(context);
@@ -537,8 +562,11 @@ class AddRequestedViewModel extends ChangeNotifier {
     if (requestId != null) {
       _pendingCreateId = null;
       await CoreEntityQuotaBridge.recordCreated(section: 'requests');
+      // The reminder never undoes the saved Request.
+      final reminderFailure = await reminder.commit(requestId);
 
       if (context.mounted) {
+        reportFollowUpOutcome(context, reminder, reminderFailure);
         _showToast(
           AppLocalizations.of(context).translate('requestSavedSuccessfully'),
           Colors.green,
@@ -550,7 +578,7 @@ class AddRequestedViewModel extends ChangeNotifier {
 
   // Cancel with confirmation if there's data
   void cancel(BuildContext context) {
-    if (hasAnyContent) {
+    if (hasAnyContent || reminder.remindAt != null) {
       showDialog(
         context: context,
         builder: (BuildContext context) {

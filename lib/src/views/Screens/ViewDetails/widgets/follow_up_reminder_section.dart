@@ -2,13 +2,11 @@ import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/data/models/follow_up_reminder.dart';
 import 'package:broker_wallet/src/repositories/follow_up_reminder_repository.dart';
-import 'package:broker_wallet/src/services/push/push_messaging_service.dart';
 import 'package:broker_wallet/src/viewmodels/follow_up_reminder_viewmodel.dart';
+import 'package:broker_wallet/src/views/Widgets/follow_up_reminder_flow.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show DateFormat;
 
 import 'details_section.dart';
-import 'reminder_time_sheet.dart';
 
 /// "Follow-up reminder" on a Request or Offer Details screen: the user picks
 /// a date and time; the server creates the inbox notification (and the push)
@@ -33,8 +31,6 @@ class FollowUpReminderSection extends StatefulWidget {
 }
 
 class _FollowUpReminderSectionState extends State<FollowUpReminderSection> {
-  static bool _pushDeniedNoticeShown = false;
-
   late final FollowUpReminderViewModel _vm = FollowUpReminderViewModel(
     repository: widget.repository ?? SupabaseFollowUpReminderRepository(),
     target: widget.target,
@@ -102,7 +98,7 @@ class _FollowUpReminderSectionState extends State<FollowUpReminderSection> {
           );
         }
         return _row(
-          _line(theme, _format(context, scheduled.remindAt)),
+          _line(theme, formatFollowUpTime(context, scheduled.remindAt)),
           [
             TextButton(
               key: const ValueKey('follow-up-change'),
@@ -137,60 +133,30 @@ class _FollowUpReminderSectionState extends State<FollowUpReminderSection> {
     );
   }
 
-  static String _format(BuildContext context, DateTime utc) {
-    final locale = AppLocalizations.of(context).locale.toString();
-    final known = DateFormat.localeExists(locale) ? locale : 'en_US';
-    return DateFormat.yMMMEd(known).add_jm().format(utc.toLocal());
-  }
-
   Future<void> _pick(DateTime? current) async {
-    final loc = AppLocalizations.of(context);
-    final earliest = _vm.earliest;
-    final initial = current != null && current.toLocal().isAfter(earliest)
-        ? current.toLocal()
-        : earliest.add(const Duration(hours: 1));
-    final date = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateUtils.dateOnly(earliest),
-      lastDate: _vm.latest,
-      helpText: loc.translate('followUpPickDate'),
-    );
-    if (date == null || !mounted) return;
-    final time = await showReminderTimeSheet(
+    final chosen = await pickFollowUpTime(
       context,
-      initial: TimeOfDay.fromDateTime(initial),
+      current: current,
+      earliest: _vm.earliest,
+      latest: _vm.latest,
     );
-    if (time == null || !mounted) return;
-    final chosen =
-        DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (chosen == null || !mounted) return;
     final failure = await _vm.schedule(chosen);
     if (!mounted) return;
     if (failure != null) {
       _message(_failureKey(failure));
       return;
     }
-    await _askForNotifications();
+    await askForReminderNotifications(
+      ScaffoldMessenger.maybeOf(context),
+      AppLocalizations.of(context),
+    );
   }
 
   Future<void> _cancel() async {
     final failure = await _vm.cancel();
     if (!mounted || failure == null) return;
     _message(_failureKey(failure));
-  }
-
-  /// The contextual moment to ask for the notification permission: the user
-  /// has just asked to be reminded. A refusal is respected; the reminder still
-  /// appears in the in-app inbox.
-  Future<void> _askForNotifications() async {
-    final push = PushMessagingService.current;
-    if (push == null || !push.isActive) return;
-    final permission = await push.requestPermissionAndRegister();
-    if (!mounted || permission != PushPermission.denied) return;
-    // Said once per app run, not after every reminder.
-    if (_pushDeniedNoticeShown) return;
-    _pushDeniedNoticeShown = true;
-    _message('followUpPushDenied');
   }
 
   void _message(String key) {

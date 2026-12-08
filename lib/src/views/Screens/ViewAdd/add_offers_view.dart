@@ -8,6 +8,7 @@ import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/expandable_area_chips.dart';
+import 'package:broker_wallet/src/views/Widgets/follow_up_reminder_field.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
 import 'package:broker_wallet/src/views/Widgets/selectable_chip.dart';
 import 'package:broker_wallet/src/views/Widgets/media_upload_widget.dart';
@@ -278,6 +279,17 @@ class AddOffersView extends StatelessWidget {
                               onChanged: (v) => vm.notes = v,
                               hint: localization.translate('notesHint'),
                             ),
+                            // On Add only: a saved record's reminder is
+                            // changed on its Details screen.
+                            if (!vm.isEditMode) ...[
+                              const SizedBox(height: 18),
+                              _Label(
+                                  localization.translate('followUpReminder')),
+                              FollowUpReminderField(
+                                draft: vm.reminder,
+                                onChanged: vm.setReminder,
+                              ),
+                            ],
                           ],
                         ),
                       ),

@@ -34,11 +34,11 @@ class FollowUpReminderViewModel extends ChangeNotifier {
   FollowUpReminder? get scheduled =>
       _reminder?.isScheduled == true ? _reminder : null;
 
-  /// The earliest time the server accepts (it requires one minute ahead).
-  DateTime get earliest => _now().add(const Duration(minutes: 2));
+  /// The earliest time offered (see [FollowUpWindow]).
+  DateTime get earliest => _now().add(FollowUpWindow.lead);
 
-  /// The latest time the server accepts (it allows up to 366 days ahead).
-  DateTime get latest => _now().add(const Duration(days: 365));
+  /// The latest time offered.
+  DateTime get latest => _now().add(FollowUpWindow.reach);
 
   Future<void> load() async {
     final generation = ++_generation;

@@ -13,6 +13,13 @@ enum FollowUpTarget {
 
 enum FollowUpReminderStatus { scheduled, sent, cancelled }
 
+/// The times a reminder may be set for. The server wants at least one minute
+/// ahead and at most 366 days; the app keeps a little inside both ends.
+abstract final class FollowUpWindow {
+  static const Duration lead = Duration(minutes: 2);
+  static const Duration reach = Duration(days: 365);
+}
+
 /// A user-chosen follow-up time for one Request or Offer. The server owns the
 /// row; the app only reads it and changes it through session-gated RPCs.
 @immutable

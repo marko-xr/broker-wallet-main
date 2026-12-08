@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:broker_wallet/src/data/models/follow_up_reminder.dart';
 import 'package:broker_wallet/src/repositories/follow_up_reminder_repository.dart';
+import 'package:broker_wallet/src/viewmodels/follow_up_reminder_draft.dart';
 import 'package:broker_wallet/src/viewmodels/follow_up_reminder_viewmodel.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/widgets/follow_up_reminder_section.dart';
 import 'package:flutter/material.dart';
@@ -187,6 +188,61 @@ void main() {
           FollowUpFailureCode.sessionSuperseded);
       expect(vm.scheduled!.remindAt, _now.add(const Duration(days: 2)).toUtc());
       expect(vm.isBusy, isFalse);
+    });
+  });
+
+  group('reminder chosen on an Add form', () {
+    FollowUpReminderDraft draft(_Repo repo, {DateTime Function()? now}) =>
+        FollowUpReminderDraft(
+          target: FollowUpTarget.offer,
+          repository: repo,
+          now: now ?? () => _now,
+        );
+    final tomorrow = _now.add(const Duration(days: 1));
+
+    test('is sent once, and only when one was chosen', () async {
+      final repo = _Repo();
+      final form = draft(repo);
+      expect(await form.commit('offer-1'), isNull);
+      expect(repo.scheduled, isEmpty);
+      expect(repo.cancels, 0);
+
+      form.choose(tomorrow);
+      expect(await form.commit('offer-1'), isNull);
+      expect(await form.commit('offer-1'), isNull);
+      expect(repo.scheduled, [tomorrow]);
+
+      form.choose(null);
+      expect(await form.commit('offer-1'), isNull);
+      expect(repo.cancels, 1, reason: 'removed after it was sent');
+    });
+
+    test('a time that has passed while filling the form stops Save', () {
+      var now = _now;
+      final form = draft(_Repo(), now: () => now)
+        ..choose(_now.add(const Duration(minutes: 5)));
+      expect(form.check(), isTrue);
+
+      now = _now.add(const Duration(minutes: 4));
+      expect(form.check(), isFalse);
+      expect(form.isTooSoon, isTrue);
+
+      form.choose(null);
+      expect(form.check(), isTrue);
+    });
+
+    test('a failure is reported and tried again on the next save', () async {
+      final repo = _Repo()
+        ..scheduleError = const FollowUpFailure(FollowUpFailureCode.tooMany);
+      final form = draft(repo)..choose(tomorrow);
+      expect(await form.commit('offer-1'), FollowUpFailureCode.tooMany);
+
+      repo.scheduleError = StateError('network');
+      expect(await form.commit('offer-1'), FollowUpFailureCode.unavailable);
+
+      repo.scheduleError = null;
+      expect(await form.commit('offer-1'), isNull);
+      expect(repo.scheduled, [tomorrow]);
     });
   });
 

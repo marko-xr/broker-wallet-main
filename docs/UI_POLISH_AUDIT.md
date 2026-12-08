@@ -122,6 +122,16 @@ Android or iOS build after this pass.
 
 Not checked: no analyzer, test run or build after this pass.
 
+### Follow-up reminder while adding (2026-12-08)
+
+- **Add Offer and Add Request** end with an optional "Follow-up reminder" field that opens the same date and time
+  pickers as Details. Edit does not show it: a saved record's reminder is changed on Details.
+- The record is saved first, then the reminder is set with the existing `set_follow_up_reminder` function. No server
+  change. A reminder that fails never undoes the save; a message says to set it from Details.
+- A time that is no longer two minutes ahead stops Save and is explained under the field.
+
+Not checked: no analyzer, test run, build or device run.
+
 Everything below is the plan as approved in principle; ids refer to it.
 
 

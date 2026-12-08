@@ -39,7 +39,9 @@ class AboutBrokerWalletView extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 SvgPicture.asset(
-                  SvgIcon.appLogo,
+                  colors.brightness == Brightness.dark
+                      ? SvgIcon.appLogoDark
+                      : SvgIcon.appLogo,
                   width: 72,
                   height: 72,
                   errorBuilder: (context, error, stackTrace) => Container(

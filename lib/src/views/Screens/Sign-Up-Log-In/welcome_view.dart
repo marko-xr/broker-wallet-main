@@ -67,18 +67,15 @@ class _WelcomeViewState extends State<WelcomeView>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              Color(0xFF02957D),
-              Color(0xFF036B56),
-              Color(0xFF024A3D),
-            ],
+            colors: dark ? _darkBackground : _lightBackground,
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            stops: [0.0, 0.6, 1.0],
+            stops: const [0.0, 0.6, 1.0],
           ),
         ),
         child: Stack(
@@ -129,7 +126,7 @@ class _WelcomeViewState extends State<WelcomeView>
                             ],
                           ),
                           child: SvgPicture.asset(
-                            SvgIcon.appLogo,
+                            dark ? SvgIcon.appLogoDark : SvgIcon.appLogo,
                             height: 140,
                             width: 140,
                           ),
@@ -292,6 +289,19 @@ class _WelcomeViewState extends State<WelcomeView>
     );
   }
 
+  static const List<Color> _lightBackground = [
+    Color(0xFF02957D),
+    Color(0xFF036B56),
+    Color(0xFF024A3D),
+  ];
+
+  /// Ends on the dark page the splash before it and the screens after it use.
+  static const List<Color> _darkBackground = [
+    Color(0xFF123F37),
+    AppColors.darkBackground,
+    AppColors.darkSurfaceLowest,
+  ];
+
   Widget _buildFloatingCircle(double size, Color color) {
     return Container(
       width: size,
@@ -308,6 +318,8 @@ class _WelcomeViewState extends State<WelcomeView>
     required VoidCallback onPressed,
     required IconData icon,
   }) {
+    // A white pill would be the brightest thing on a dark screen.
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(
@@ -325,9 +337,10 @@ class _WelcomeViewState extends State<WelcomeView>
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          // The darker brand green: readable on white (4.9:1).
-          foregroundColor: AppColors.primaryFill,
+          backgroundColor: dark ? AppColors.primaryFill : Colors.white,
+          // The darker brand green: readable on white (4.9:1), and the
+          // other way round on dark.
+          foregroundColor: dark ? Colors.white : AppColors.primaryFill,
           shape: AppButtonStyles.pillShape,
           minimumSize: AppButtonStyles.pillMinimumSize,
           elevation: 0,
@@ -367,7 +380,12 @@ class _WelcomeViewState extends State<WelcomeView>
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Colors.white, width: _borderWidth),
+          side: BorderSide(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? AppColors.outlineDark
+                : Colors.white,
+            width: _borderWidth,
+          ),
           shape: AppButtonStyles.pillShape,
           minimumSize: AppButtonStyles.pillMinimumSize,
           backgroundColor: Colors.white.withValues(alpha: 0.1),

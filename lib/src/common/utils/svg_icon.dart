@@ -2,6 +2,8 @@ class SvgIcon {
   // The brand mark, generated from the approved master icon
   // (brand_logo_data.dart).
   static const String appLogo = "assets/icons/app-logo.svg";
+  // The same mark for a dark page, where its deep greens disappear.
+  static const String appLogoDark = "assets/icons/app-logo-dark.svg";
 
   // The bell of the header button, tinted in code.
   static const String notificationBell =

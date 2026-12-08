@@ -141,14 +141,9 @@ class ProfileView extends StatelessWidget {
                               grouped: true,
                               materialIcon: Icons.dark_mode_outlined,
                               title: localization.translate('theme'),
-                              hasSwitch: true,
-                              // What is on screen, which also answers
-                              // while the app follows the phone.
-                              switchValue: theme.brightness == Brightness.dark,
-                              onSwitch: vm.toggleTheme,
-                              switchLabel: theme.brightness == Brightness.dark
-                                  ? localization.translate('dark')
-                                  : localization.translate('light'),
+                              subtitle: localization.translate(_themeKey(
+                                  themeVM.themeMode)),
+                              onTap: () => _chooseTheme(context, vm),
                             ),
                             SettingsTile(
                               grouped: true,
@@ -309,4 +304,38 @@ class ProfileView extends StatelessWidget {
       ),
     );
   }
+}
+
+String _themeKey(ThemeMode mode) => switch (mode) {
+      ThemeMode.system => 'themeSystem',
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+    };
+
+/// Phone, light or dark: a sheet, because a switch cannot offer a third answer.
+Future<void> _chooseTheme(BuildContext context, ProfileViewModel vm) async {
+  final loc = AppLocalizations.of(context);
+  final current = context.read<ThemeViewModel>().themeMode;
+  final picked = await showModalBottomSheet<ThemeMode>(
+    context: context,
+    useRootNavigator: true,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final mode in ThemeMode.values)
+              ListTile(
+                title: Text(loc.translate(_themeKey(mode))),
+                selected: mode == current,
+                trailing: mode == current ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.of(sheet).pop(mode),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (picked != null) vm.setThemeMode(picked);
 }

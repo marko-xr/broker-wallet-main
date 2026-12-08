@@ -1,5 +1,6 @@
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
@@ -42,7 +43,7 @@ class AddWatchmenView extends StatelessWidget {
         builder: (context, vm, _) {
           final colors = Theme.of(context).colorScheme;
           return Scaffold(
-            backgroundColor: colors.page,
+            backgroundColor: colors.formPage,
             resizeToAvoidBottomInset: false, // Prevent keyboard from moving
             appBar: AppBar(
               leading: const BackArrowButton(),
@@ -53,7 +54,7 @@ class AddWatchmenView extends StatelessWidget {
                   style: AppTextStyles.appBarTitle),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.page,
+              backgroundColor: colors.formPage,
             ),
             body: LayoutBuilder(
               builder: (context, constraints) {
@@ -129,6 +130,7 @@ class AddWatchmenView extends StatelessWidget {
                               ),
                             _Label(localization.translate('name')),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               iconAsset: 'assets/icons/profile-person.svg',
                               hint: localization.translate('enterWatchmenName'),
                               value: vm.name,
@@ -143,11 +145,12 @@ class AddWatchmenView extends StatelessWidget {
                               localization: localization,
                               phoneError: vm.phoneError,
                               showError: vm.phone.isNotEmpty,
-                              outlined: true,
+                              filled: true,
                             ),
                             const SizedBox(height: 18),
                             _Label(localization.translate('buildingName')),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               icon: Icons.business_rounded,
                               hint: localization.translate('enterBuildingName'),
                               value: vm.buildingName,
@@ -156,6 +159,7 @@ class AddWatchmenView extends StatelessWidget {
                             const SizedBox(height: 18),
                             _Label(localization.translate('notes')),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               minLines: 3,
                               maxLines: 7,
                               value: vm.notes,
@@ -164,7 +168,7 @@ class AddWatchmenView extends StatelessWidget {
                             ),
                             const SizedBox(height: 18),
                             _Label(localization
-                                .translate('pickUpBuildingLocation')),
+                                .translate('locationOnMap')),
                             PickUpInputWidget(
                               value: vm.pickUpLocation,
                               onChanged: vm.setPickUpLocation,
@@ -188,6 +192,7 @@ class AddWatchmenView extends StatelessWidget {
                         left: 0,
                         right: 0,
                         child: SaveCancelButtons(
+                          pageColor: colors.formPage,
                           isLoading: vm.isLoading,
                           isEnabled: vm.hasAnyContent,
                           isEditMode: mode == AddWatchmenMode.edit,

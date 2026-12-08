@@ -45,6 +45,38 @@ class SelectableChip extends StatelessWidget {
   /// A chip's label is one line.
   static const int labelMaxLines = 1;
 
+  /// The chip's box in each state, for a selector that is not a labelled chip
+  /// (the rooms and bathrooms numbers) but has to look like one.
+  static BoxDecoration frame(
+    ColorScheme colors, {
+    required bool selected,
+    bool enabled = true,
+  }) {
+    final primary = colors.primary;
+    return _chipDecoration(
+      fill: selected
+          ? AppColors.primaryFill
+          : primary.withValues(alpha: enabled ? 0.07 : 0.03),
+      border: selected
+          ? AppColors.primaryFill
+          : enabled
+              ? primary
+              : primary.withValues(alpha: 0.3),
+    );
+  }
+
+  /// The colour of the words on [frame].
+  static Color foreground(
+    ColorScheme colors, {
+    required bool selected,
+    bool enabled = true,
+  }) =>
+      selected
+          ? Colors.white
+          : enabled
+              ? colors.primary
+              : colors.primary.withValues(alpha: 0.4);
+
   final String label;
   final bool isSelected;
 
@@ -55,34 +87,24 @@ class SelectableChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final colors = Theme.of(context).colorScheme;
 
-    return GestureDetector(
-      onTap: isEnabled ? onTap : null,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: horizontalPadding,
-          vertical: verticalPadding,
-        ),
-        decoration: _chipDecoration(
-          fill: isSelected
-              ? AppColors.primaryFill
-              : isEnabled
-                  ? primary.withValues(alpha: 0.07)
-                  : primary.withValues(alpha: 0.03),
-          border: isSelected
-              ? AppColors.primaryFill
-              : isEnabled
-                  ? primary
-                  : primary.withValues(alpha: 0.3),
-        ),
-        child: _ChipLabel(
-          label,
-          color: isSelected
-              ? Colors.white
-              : isEnabled
-                  ? primary
-                  : primary.withValues(alpha: 0.4),
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      enabled: isEnabled,
+      child: GestureDetector(
+        onTap: isEnabled ? onTap : null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
+            vertical: verticalPadding,
+          ),
+          decoration: frame(colors, selected: isSelected, enabled: isEnabled),
+          child: _ChipLabel(
+            label,
+            color: foreground(colors, selected: isSelected, enabled: isEnabled),
+          ),
         ),
       ),
     );

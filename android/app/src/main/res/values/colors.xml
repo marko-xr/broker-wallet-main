@@ -3,4 +3,7 @@
     <!-- Broker Wallet logo green: tints the push notification's small icon
          in the notification shade (status bar icons stay white). -->
     <color name="notification_accent">#027965</color>
+    <!-- The launch screen when the phone is in dark mode: the app's own dark
+         page colour (AppColors.darkBackground). -->
+    <color name="splash_background_dark">#0F1413</color>
 </resources>

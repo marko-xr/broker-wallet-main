@@ -23,6 +23,9 @@ TextField _inner(WidgetTester tester) => tester.widget<TextField>(
       ),
     );
 
+Border? _outline(WidgetTester tester) =>
+    (_box(tester).foregroundDecoration as BoxDecoration?)?.border as Border?;
+
 Container _box(WidgetTester tester) => tester.widget<Container>(
       find
           .descendant(
@@ -60,11 +63,18 @@ void main() {
         tester.getSize(find.byType(AppValueTextField)).height,
         greaterThanOrEqualTo(52),
       );
-      expect(_box(tester).foregroundDecoration, isNull);
+      expect(_outline(tester), isNull);
+      final before = tester.state(find.byType(EditableText));
 
       await tester.tap(find.byType(TextField));
       await tester.pump();
-      expect(_box(tester).foregroundDecoration, isNotNull);
+      expect(_outline(tester), isNotNull);
+      expect(
+        tester.state(find.byType(EditableText)),
+        same(before),
+        reason: 'focusing must not recreate the field: it would drop the '
+            'keyboard',
+      );
     });
 
     testWidgets('the notes box is at least 84 high and grows with its text',
@@ -116,7 +126,7 @@ void main() {
       expect(decoration.isDense, isTrue);
       expect(decoration.border, InputBorder.none);
       expect((_box(tester).decoration! as BoxDecoration).color, isNotNull);
-      expect(_box(tester).foregroundDecoration, isNull);
+      expect(_outline(tester), isNull);
       expect(
         tester.getSize(find.byType(AppValueTextField)).height,
         greaterThanOrEqualTo(52),

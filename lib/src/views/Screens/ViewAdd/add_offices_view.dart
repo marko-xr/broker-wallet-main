@@ -1,5 +1,6 @@
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
@@ -43,7 +44,7 @@ class AddOfficesView extends StatelessWidget {
           final colors = Theme.of(context).colorScheme;
 
           return Scaffold(
-            backgroundColor: colors.page,
+            backgroundColor: colors.formPage,
             resizeToAvoidBottomInset: false, // Prevent keyboard from moving
             appBar: AppBar(
               leading: const BackArrowButton(),
@@ -54,7 +55,7 @@ class AddOfficesView extends StatelessWidget {
                   style: AppTextStyles.appBarTitle),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.page,
+              backgroundColor: colors.formPage,
             ),
             body: LayoutBuilder(
               builder: (context, constraints) {
@@ -130,6 +131,7 @@ class AddOfficesView extends StatelessWidget {
                               ),
                             _Label(localization.translate('officeName')),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               iconAsset: 'assets/icons/offices-lable.svg',
                               hint: localization.translate('enterOfficeName'),
                               value: vm.officeName,
@@ -138,6 +140,7 @@ class AddOfficesView extends StatelessWidget {
                             const SizedBox(height: 18),
                             _Label(localization.translate('managerName')),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               iconAsset: 'assets/icons/profile-person.svg',
                               hint: localization.translate('enterManagerName'),
                               value: vm.managerName,
@@ -152,11 +155,12 @@ class AddOfficesView extends StatelessWidget {
                               localization: localization,
                               phoneError: vm.phoneError,
                               showError: vm.phone.isNotEmpty,
-                              outlined: true,
+                              filled: true,
                             ),
                             const SizedBox(height: 18),
-                            _Label(localization.translate('officeLocation')),
+                            _Label(localization.translate('locationDescription')),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               iconAsset: 'assets/icons/location-lable.svg',
                               hint:
                                   localization.translate('enterOfficeLocation'),
@@ -166,6 +170,7 @@ class AddOfficesView extends StatelessWidget {
                             const SizedBox(height: 18),
                             _Label(localization.translate('notes')),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               minLines: 3,
                               maxLines: 7,
                               value: vm.notes,
@@ -174,7 +179,7 @@ class AddOfficesView extends StatelessWidget {
                             ),
                             const SizedBox(height: 18),
                             _Label(
-                                localization.translate('pickOfficeLocation')),
+                                localization.translate('locationOnMap')),
                             PickUpInputWidget(
                               value: vm.pickUpLocation,
                               onChanged: vm.setPickUpLocation,
@@ -198,6 +203,7 @@ class AddOfficesView extends StatelessWidget {
                         left: 0,
                         right: 0,
                         child: SaveCancelButtons(
+                          pageColor: colors.formPage,
                           isLoading: vm.isLoading,
                           isEnabled: vm.hasAnyContent,
                           isEditMode: vm.isEditMode,

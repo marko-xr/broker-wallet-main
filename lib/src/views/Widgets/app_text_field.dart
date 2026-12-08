@@ -364,13 +364,16 @@ class _AppTextFieldState extends State<AppTextField> {
     // is focused or wrong. The others are the page's colour, so they are always
     // outlined.
     final filled = style == AppFieldStyle.flat || compact;
+    // Never null: a Container with and without a foregroundDecoration builds a
+    // different tree, so the TextField inside would be recreated on focus and
+    // lose its keyboard.
     final outline = !filled || focused || widget.hasError
         ? AppInputStyle.outline(
             colors,
             focused: focused,
             hasError: widget.hasError,
           )
-        : null;
+        : const BoxDecoration();
     final box = BoxDecoration(
       color: filled ? AppInputStyle.fill(colors) : colors.surface,
       borderRadius: BorderRadius.circular(AppInputStyle.fieldRadius),

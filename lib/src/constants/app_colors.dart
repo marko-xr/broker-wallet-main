@@ -92,6 +92,10 @@ extension AppColorRoles on ColorScheme {
   Color get page =>
       brightness == Brightness.dark ? AppColors.darkBackground : surface;
 
+  /// Behind a form of filled fields: white in light, because the field fill is
+  /// too close to the grey [page] to be seen on it.
+  Color get formPage => brightness == Brightness.dark ? page : AppColors.white;
+
   /// The brand green as a fill that carries white words or icons. In dark,
   /// [ColorScheme.primary] is a light tint for text, too pale to sit under
   /// white.

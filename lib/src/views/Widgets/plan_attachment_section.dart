@@ -342,21 +342,23 @@ class _EmptyField extends StatelessWidget {
         child: Container(
           height: 54,
           decoration: BoxDecoration(
-            color: colors.surface,
+            color: AppInputStyle.fill(colors),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             children: [
               const SizedBox(width: 16),
-              const Icon(Icons.map_outlined,
-                  size: 22, color: Color(0xFF8B959A)),
+              Icon(Icons.map_outlined,
+                  size: 22,
+                  color: AppInputStyle.icon(colors, focused: false)),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   hint,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.hintText,
+                  style: AppTextStyles.hintText
+                      .copyWith(color: AppInputStyle.filledHint(colors)),
                 ),
               ),
               Container(
@@ -424,7 +426,7 @@ class _PlanCard extends StatelessWidget {
       key: const Key('planAttachment.card'),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: AppInputStyle.fill(colors),
         borderRadius: BorderRadius.circular(10),
         border: failed ? Border.all(color: colors.error) : null,
       ),

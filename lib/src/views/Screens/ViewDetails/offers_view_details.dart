@@ -552,13 +552,9 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
 
   Widget _buildStatusBadge(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final loc = AppLocalizations.of(context);
     final available = _currentOffer.status == PropertyStatus.available;
-    final label = available
-        ? loc.translate(_currentOffer.offerType == 'rent'
-            ? 'offerDetailsAvailableForRent'
-            : 'offerDetailsAvailableForSale')
-        : _getLocalizedStatusLabel();
+    // Rent or sale is said once, beside the price.
+    final label = _getLocalizedStatusLabel();
     final background = Color.alphaBlend(
         colors.primary.withValues(alpha: 0.12), colors.surfaceContainerLowest);
     final foreground = OfferDetailsStyle.accentText(colors, background);
@@ -939,11 +935,8 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
     return Container(
       key: const ValueKey('offer-details-stats'),
       padding: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(
-        border: Border.all(
-            color: colors.onSurface.withValues(alpha: 0.08), width: 0.7),
-        borderRadius: BorderRadius.circular(20),
-      ),
+      // The same card as the sections under it.
+      decoration: DetailsSection.decoration(colors),
       child: LayoutBuilder(builder: (context, constraints) {
         final stacked = constraints.maxWidth < 300 ||
             MediaQuery.textScalerOf(context).scale(1) > 1.5;
@@ -990,12 +983,6 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
     final rows = <Widget>[
       _buildDetailRow(
           context,
-          FieldIcons.dealType(isRent: _currentOffer.offerType == 'rent'),
-          loc.translate('offerType'),
-          loc.translate(
-              _currentOffer.offerType == 'rent' ? 'rentOffer' : 'saleOffer')),
-      _buildDetailRow(
-          context,
           FieldIcons.city,
           loc.translate('city'),
           _currentOffer.selectedCity.isNotEmpty
@@ -1024,7 +1011,7 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
       _buildDetailRow(
           context,
           FieldIcons.map,
-          loc.translate('location'),
+          loc.translate('locationDescription'),
           _currentOffer.location.trim().isNotEmpty
               ? _currentOffer.location
               : loc.translate('specificLocationNotProvided'),
@@ -1119,7 +1106,7 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
           const SizedBox(width: 7),
           Expanded(
               child: Text(
-                  loc.translate(hasMap ? 'offerDetailsMapTitle' : 'location'),
+                  loc.translate('locationOnMap'),
                   style: texts.titleMedium)),
           // Not Flexible: the title's Expanded is the row's only flex
           // child, so it absorbs exactly the space up to this button,

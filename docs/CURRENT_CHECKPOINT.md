@@ -361,10 +361,11 @@ chips, 48 dp targets, spoken names, sharp icons and launcher icons, and a deeper
 (`AppColors.primaryFill`), a Welcome screen that no longer moves on a language switch, Arabic hints on the right,
 and a required terms agreement at Sign up (not recorded on the server).
 
-Dark mode (2026-12-08): the app follows the phone until the Profile switch is used, with a dark palette derived from
-the brand green, dark Google Maps and matching system bars. Screens were checked as rendered pictures with stand-in
-fonts and no map tiles; the launch splash stays white. Details: `docs/UI_POLISH_AUDIT.md`,
-`docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device check in both appearances.
+Dark mode (2026-12-08): a dark palette derived from the brand green, dark Google Maps, matching system bars and a dark
+launch splash. Profile offers "Same as phone", Light and Dark. The Add forms use the filled field of the Quotation
+form, selectors are one pill chip, and Arabic dates use 0-9. Screens were checked as rendered pictures with stand-in
+fonts and no map tiles. Details: `docs/UI_POLISH_AUDIT.md`, `docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device
+check in both appearances, and an iOS build.
 
 ## NOW / NEXT
 

@@ -103,7 +103,7 @@ void main() {
       expect(profile, contains("context.push('$route')"));
       expect(routes, contains("path: '$route'"));
     }
-    expect(profile, contains('onSwitch: vm.toggleTheme'));
+    expect(profile, contains('onTap: () => _chooseTheme(context, vm)'));
     expect(profile, contains('onTap: vm.isLoggingOut ? null : vm.logout'));
     expect(profile, contains('onTap: vm.shareApp'));
     expect(security, contains('showDeleteAccountFlow(context)'));

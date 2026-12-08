@@ -4,6 +4,7 @@ import 'package:broker_wallet/src/views/Screens/home/favorites/favorites_service
 import 'package:broker_wallet/src/services/app_access_policy.dart';
 import 'package:broker_wallet/src/services/count_cache_service.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:broker_wallet/src/services/list_refresh_signals.dart';
 import 'package:broker_wallet/src/services/offline_data_service.dart';
 import 'package:broker_wallet/src/services/optimistic_favorites_service.dart';
@@ -67,6 +68,9 @@ Future<void> initializeAppServices() async {
   WidgetsFlutterBinding.ensureInitialized();
   _mark('binding');
   usePathUrlStrategy();
+
+  // Prices, areas and phone numbers use 0-9 in Arabic too; so do dates.
+  DateFormat.useNativeDigitsByDefaultFor('ar', false);
 
   // Initialize offline image error handling
   OfflineImageService.initialize();

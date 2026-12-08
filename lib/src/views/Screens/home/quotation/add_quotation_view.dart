@@ -1649,6 +1649,7 @@ class _PaymentTypeChips extends StatelessWidget {
           labelStyle: TextStyle(
               color: selected ? colors.onBrandFill : colors.onSurface),
           side: BorderSide.none,
+          shape: const StadiumBorder(),
         );
       }).toList(),
     );

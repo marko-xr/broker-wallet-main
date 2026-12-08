@@ -1,6 +1,7 @@
 import 'package:broker_wallet/src/views/Widgets/save_cancel_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/input/input_formatters.dart';
+import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/expandable_area_chips.dart';
@@ -45,7 +46,7 @@ class AddRequestedView extends StatelessWidget {
           final colors = theme.colorScheme;
 
           return Scaffold(
-            backgroundColor: colors.page,
+            backgroundColor: colors.formPage,
             resizeToAvoidBottomInset: false, // Prevent keyboard from moving
 
             appBar: AppBar(
@@ -57,7 +58,7 @@ class AddRequestedView extends StatelessWidget {
                   style: AppTextStyles.appBarTitle),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.page,
+              backgroundColor: colors.formPage,
             ),
             body: LayoutBuilder(
               builder: (context, constraints) {
@@ -112,7 +113,6 @@ class AddRequestedView extends StatelessWidget {
                               onSelect: vm.setPropertyType,
                               localization: localization,
                             ),
-                            const SizedBox(height: 18),
                             // Dynamic label and chips for specific property type
                             if (vm.propertyType != null) ...[
                               const SizedBox(height: 18),
@@ -194,7 +194,7 @@ class AddRequestedView extends StatelessWidget {
                               localization: localization,
                             ),
                             const SizedBox(height: 18),
-                            _Label(localization.translate('location')),
+                            _Label(localization.translate('locationDescription')),
                             _LocationInput(
                               value: vm.location,
                               onChanged: (v) => vm.location = v,
@@ -209,7 +209,7 @@ class AddRequestedView extends StatelessWidget {
                               localization: localization,
                               phoneError: vm.phoneError,
                               showError: vm.phone.isNotEmpty,
-                              outlined: true,
+                              filled: true,
                             ),
                             const SizedBox(height: 18),
                             _Label(localization.translate('notes')),
@@ -232,6 +232,7 @@ class AddRequestedView extends StatelessWidget {
                         left: 0,
                         right: 0,
                         child: SaveCancelButtons(
+                          pageColor: colors.formPage,
                           isLoading: vm.isLoading,
                           isEnabled: vm.hasAnyContent,
                           isEditMode: mode == AddRequestedMode.edit,
@@ -443,6 +444,7 @@ class _LocationInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppValueTextField(
+      style: AppFieldStyle.flat,
       leadingBuilder: (color) =>
           Icon(Icons.location_on_outlined, color: color, size: 25),
       hint: hint,
@@ -466,6 +468,7 @@ class _PriceBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppValueTextField(
+      style: AppFieldStyle.flat,
       horizontalPadding: 16,
       leadingGap: 10,
       leadingBuilder: (color) => Image.asset(
@@ -499,6 +502,7 @@ class _SquareFootageBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppValueTextField(
+      style: AppFieldStyle.flat,
       horizontalPadding: 16,
       leadingGap: 10,
       leadingBuilder: (color) =>
@@ -532,6 +536,7 @@ class _NotesBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppValueTextField(
+      style: AppFieldStyle.flat,
       minLines: 3,
       maxLines: 7,
       hint: hint,
@@ -556,19 +561,14 @@ class _TypeChips extends StatelessWidget {
       MapEntry(PropertyType.furnished, localization.translate('furnished')),
     ];
     return Wrap(
-      spacing: 10,
+      spacing: AppControlSizes.chipSpacing,
+      runSpacing: AppControlSizes.chipSpacing,
       children: types.map((e) {
-        final sel = e.key == type;
-        return ChoiceChip(
-          label: Text(e.value),
-          selected: sel,
-          showCheckmark: false,
-          onSelected: (_) => onSelect(e.key),
-          selectedColor: Theme.of(context).colorScheme.brandFill,
-          labelStyle: TextStyle(
-            color: sel ? Colors.white : Theme.of(context).colorScheme.onSurface,
-            fontWeight: sel ? FontWeight.bold : FontWeight.normal,
-          ),
+        return SelectableChip(
+          key: ValueKey<String>('type-chip-${e.key.name}'),
+          label: e.value,
+          isSelected: e.key == type,
+          onTap: () => onSelect(e.key),
         );
       }).toList(),
     );
@@ -590,19 +590,14 @@ class _SpecificPropertyTypeChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 10,
+      spacing: AppControlSizes.chipSpacing,
+      runSpacing: AppControlSizes.chipSpacing,
       children: types.map((t) {
-        final sel = t == selected;
-        return ChoiceChip(
-          label: Text(localization.translate(_propertySubTypeKey(t))),
-          selected: sel,
-          showCheckmark: false,
-          onSelected: (_) => onSelect(t),
-          selectedColor: Theme.of(context).colorScheme.brandFill,
-          labelStyle: TextStyle(
-            color: sel ? Colors.white : Theme.of(context).colorScheme.onSurface,
-            fontWeight: sel ? FontWeight.bold : FontWeight.normal,
-          ),
+        return SelectableChip(
+          key: ValueKey<String>('subtype-chip-$t'),
+          label: localization.translate(_propertySubTypeKey(t)),
+          isSelected: t == selected,
+          onTap: () => onSelect(t),
         );
       }).toList(),
     );
@@ -640,27 +635,19 @@ class _NumbersRow extends StatelessWidget {
             margin: const EdgeInsetsDirectional.only(
                 end: 10, top: 4, bottom: 4),
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: sel
-                  ? Theme.of(context).colorScheme.brandFill
-                  : Colors.transparent,
-              border: Border.all(
-                color: sel
-                    ? Theme.of(context).colorScheme.brandFill
-                    : AppInputStyle.border(Theme.of(context).colorScheme,
-                        focused: false),
-                width: 1.5,
-              ),
-              borderRadius: BorderRadius.circular(22),
+            decoration: SelectableChip.frame(
+              Theme.of(context).colorScheme,
+              selected: sel,
             ),
             child: Text(
               orMore ? '$count+' : (idx + 1).toString().padLeft(2, '0'),
               textDirection: TextDirection.ltr,
               style: TextStyle(
-                color: sel
-                    ? Colors.white
-                    : Theme.of(context).colorScheme.onSurface,
-                fontWeight: sel ? FontWeight.w600 : FontWeight.normal,
+                color: SelectableChip.foreground(
+                  Theme.of(context).colorScheme,
+                  selected: sel,
+                ),
+                fontWeight: FontWeight.w600,
                 fontSize: 16,
               ),
             ),

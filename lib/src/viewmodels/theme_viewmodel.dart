@@ -1,4 +1,7 @@
 // lib/src/viewmodels/theme_viewmodel.dart
+import 'dart:async';
+
+import 'package:broker_wallet/src/services/launch_appearance.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -6,7 +9,7 @@ class ThemeViewModel extends ChangeNotifier {
   // Key for storing the theme preference
   static const String _themeKey = 'themeMode';
 
-  // Until the person uses the switch, the app follows the phone's setting.
+  // Until the person picks one, the app follows the phone's setting.
   ThemeMode _themeMode = ThemeMode.system;
 
   ThemeMode get themeMode => _themeMode;
@@ -27,6 +30,7 @@ class ThemeViewModel extends ChangeNotifier {
       _ => ThemeMode.system,
     };
     notifyListeners();
+    unawaited(LaunchAppearance.apply(_themeMode));
   }
 
   /// Sets the new theme mode and saves it to SharedPreferences.
@@ -35,10 +39,16 @@ class ThemeViewModel extends ChangeNotifier {
 
     _themeMode = mode;
     notifyListeners();
+    unawaited(LaunchAppearance.apply(mode));
 
     final prefs = await SharedPreferences.getInstance();
-    // Save the theme as a string ('light' or 'dark')
-    await prefs.setString(_themeKey, mode == ThemeMode.dark ? 'dark' : 'light');
+    // Following the phone is what "nothing saved" means.
+    if (mode == ThemeMode.system) {
+      await prefs.remove(_themeKey);
+    } else {
+      await prefs.setString(
+          _themeKey, mode == ThemeMode.dark ? 'dark' : 'light');
+    }
   }
 
   /// Toggles the theme between light and dark.

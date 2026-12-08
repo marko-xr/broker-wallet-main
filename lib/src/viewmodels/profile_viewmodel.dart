@@ -120,9 +120,9 @@ class ProfileViewModel extends ChangeNotifier {
   }
 
   // Methods
-  void toggleTheme(bool isDark) {
+  void setThemeMode(ThemeMode mode) {
     if (_disposed) return;
-    themeVM.setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
+    themeVM.setThemeMode(mode);
   }
 
   void toggleNotifications(bool enabled) {

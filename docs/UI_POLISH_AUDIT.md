@@ -73,8 +73,8 @@ Light or Dark. The status and navigation bars follow the theme on screens withou
 **Kept light on purpose:** the paper in the signature screens and its pen preview (it is the document), and the
 generated PDFs.
 
-**Not done:** the launch splash (native and animated) stays white; it needs a dark version of the brand artwork. There
-is no control to go back to "follow the phone" after the switch is used.
+**Not done at this pass** (both done in the sixth pass below): a dark launch splash, and a way back to "follow the
+phone".
 
 **Checked:** analyzer (0 errors, 0 warnings), the full test suite (8934 passed, 13 skipped), a debug APK build, and screens rendered to PNG in dark by temporary test hooks (not
 committed). Stand-in fonts, no Arabic glyphs and no map tiles in those pictures: the real phone check is the owner's.
@@ -90,6 +90,28 @@ the standard outline.
 **Open:** the Add screens still use outlined fields; whether they move to the filled look is the owner's decision.
 
 **Checked:** analyzer with no errors or warnings and the owner's own run. The tests were not run after this pass.
+
+### Sixth pass: one form look and Details repeats (2026-12-08)
+
+- **Add forms** use the Quotation field: filled, outlined only on focus or error. Their page is white in light
+  (`ColorScheme.formPage`), because the fill cannot be seen on the grey page. This closes the "Open" line above.
+- **Selectors** are one pill chip (`SelectableChip`), including property type, the rooms and bathrooms numbers and the
+  Quotation payment chips.
+- **Location names:** "Location description" and "Location on map".
+- **Dates in Arabic** use 0-9, like prices, areas and phone numbers (one line in `main.dart`).
+- **Offer details:** rent or sale is said once, beside the price; the badge says the status. The room and area figures
+  sit on the same card as the sections.
+- **Appearance:** Profile offers "Same as phone", Light and Dark.
+- **Launch splash:** the animated splash follows the app's appearance. On Android 12 and later the app also hands its
+  choice to the system (`LaunchAppearance`, `MainActivity`), so the native launch screen matches from the next start.
+  Older Android and iOS follow the phone there. Not built or checked on a device after this change.
+
+Showing a field outline only on focus (fifth pass) had recreated the text field on focus, which can drop the
+keyboard; the outline is now always present and only changes colour.
+
+**Checked:** analyzer with no errors or warnings. Full test run: 8933 passed, 13 skipped, 1 failed
+(`quotation_list_type_aware_refresh_test`, passes alone). Screens checked as rendered pictures. No device run and no
+Android or iOS build after this pass.
 
 Everything below is the plan as approved in principle; ids refer to it.
 

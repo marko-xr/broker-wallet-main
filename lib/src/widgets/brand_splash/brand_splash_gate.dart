@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'package:broker_wallet/src/constants/app_colors.dart';
@@ -52,15 +51,13 @@ class _BrandSplashRouteBuilderState extends State<BrandSplashRouteBuilder> {
     widget.listenable.addListener(_onRouteChanged);
   }
 
+  // Always deferred: the app's first build runs outside a frame, so the
+  // scheduler phase cannot say whether a build is in progress. A microtask
+  // cannot run in the middle of one.
   void _onRouteChanged() {
     if (_scheduled) return;
-    final binding = WidgetsBinding.instance;
-    if (binding.schedulerPhase != SchedulerPhase.persistentCallbacks) {
-      setState(() {});
-      return;
-    }
     _scheduled = true;
-    binding.addPostFrameCallback((_) {
+    scheduleMicrotask(() {
       _scheduled = false;
       if (mounted) setState(() {});
     });
@@ -76,15 +73,62 @@ class _BrandSplashRouteBuilderState extends State<BrandSplashRouteBuilder> {
   Widget build(BuildContext context) => widget.builder(context, widget.child);
 }
 
+/// The opening's colours, chosen by the app's own appearance. The native launch
+/// screen before it can only follow the phone, so the two differ when the app
+/// is set against the phone.
 class _SplashColors {
-  static const background = AppColors.white;
+  const _SplashColors({
+    required this.background,
+    required this.title,
+    required this.tagline,
+    required this.gradientStart,
+    required this.gradientEnd,
+    required this.pane,
+    required this.eaveRight,
+    required this.eaveLeft,
+    required this.strap,
+  });
+
+  static const light = _SplashColors(
+    background: AppColors.white,
+    title: Color(kBrandLogoStrapColor),
+    tagline: AppColors.textSecondary,
+    gradientStart: Color(kBrandLogoGradientStartColor),
+    gradientEnd: Color(kBrandLogoGradientEndColor),
+    pane: Color(kBrandLogoPaneColor),
+    eaveRight: Color(kBrandLogoEaveRightColor),
+    eaveLeft: Color(kBrandLogoEaveLeftColor),
+    strap: Color(kBrandLogoStrapColor),
+  );
+
+  // The logo's deep greens disappear on a dark page, so each takes a step up.
+  static const dark = _SplashColors(
+    background: AppColors.darkBackground,
+    title: AppColors.white,
+    tagline: AppColors.textSecondaryDark,
+    gradientStart: AppColors.primary,
+    gradientEnd: AppColors.primaryOnDark,
+    pane: AppColors.primaryOnDark,
+    eaveRight: AppColors.primary,
+    eaveLeft: AppColors.primaryOnDark,
+    strap: AppColors.primary,
+  );
+
   // The same primary colour and alpha used in the native outline PNGs.
   static const blueprint = Color(0x6B02957D);
   static const glow = Color(0x1402957D);
-  static const title = Color(kBrandLogoStrapColor);
-  static const tagline = AppColors.textSecondary;
   static const sheen = Color(0x6BFFFFFF);
   static const ring = Color(0x8002957D);
+
+  final Color background;
+  final Color title;
+  final Color tagline;
+  final Color gradientStart;
+  final Color gradientEnd;
+  final Color pane;
+  final Color eaveRight;
+  final Color eaveLeft;
+  final Color strap;
 }
 
 /// One continuous app opening.
@@ -274,6 +318,8 @@ class _BrandSplashGateState extends State<BrandSplashGate>
         Directionality.maybeOf(context) ?? TextDirection.ltr;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final textScaler = MediaQuery.textScalerOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = dark ? _SplashColors.dark : _SplashColors.light;
 
     // letterSpacing stays at 0: spacing breaks Arabic letter joins.
     final TextStyle titleStyle =
@@ -281,14 +327,14 @@ class _BrandSplashGateState extends State<BrandSplashGate>
       height: 1.4,
       fontWeight: FontWeight.w700,
       letterSpacing: 0,
-      color: _SplashColors.title,
+      color: palette.title,
     );
     final TextStyle taglineStyle =
         (textTheme.bodyMedium ?? const TextStyle()).copyWith(
       height: 1.4,
       fontWeight: FontWeight.w400,
       letterSpacing: 0,
-      color: _SplashColors.tagline,
+      color: palette.tagline,
     );
 
     _titlePainter?.dispose();
@@ -307,13 +353,14 @@ class _BrandSplashGateState extends State<BrandSplashGate>
     );
     final viewPadding = MediaQuery.viewPaddingOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Semantics(
         container: true,
         label: [widget.title, if (tagline != null) tagline].join('\n'),
         child: RepaintBoundary(
           child: CustomPaint(
             painter: _SplashPainter(
+              palette: palette,
               intro: _intro,
               exit: _exit,
               hint: _hint,
@@ -407,14 +454,11 @@ Path _parseSvgPath(String data) {
   return path;
 }
 
-ui.Gradient _logoGradient(List<double> line) {
+ui.Gradient _logoGradient(List<double> line, _SplashColors palette) {
   return ui.Gradient.linear(
     Offset(line[0], line[1]),
     Offset(line[2], line[3]),
-    const <Color>[
-      Color(kBrandLogoGradientStartColor),
-      Color(kBrandLogoGradientEndColor),
-    ],
+    <Color>[palette.gradientStart, palette.gradientEnd],
   );
 }
 
@@ -424,11 +468,6 @@ class _LogoArt {
 
   static final List<Path> paths =
       kBrandLogoPaths.map(_parseSvgPath).toList(growable: false);
-  static final ui.Gradient roofGradient =
-      _logoGradient(kBrandLogoRoofGradientLine);
-  static final ui.Gradient walletGradient =
-      _logoGradient(kBrandLogoWalletGradientLine);
-
   /// Area that contains every shape, in logo units.
   static const Rect bounds = Rect.fromLTRB(140, 190, 885, 835);
 
@@ -448,6 +487,7 @@ class _LogoArt {
 
 class _SplashPainter extends CustomPainter {
   _SplashPainter({
+    required this.palette,
     required this.intro,
     required this.exit,
     required this.hint,
@@ -459,6 +499,7 @@ class _SplashPainter extends CustomPainter {
     required this.safeBottom,
   }) : super(repaint: Listenable.merge(<Listenable>[intro, exit, hint, wait]));
 
+  final _SplashColors palette;
   final Animation<double> intro;
   final Animation<double> exit;
   final Animation<double> hint;
@@ -518,7 +559,7 @@ class _SplashPainter extends CustomPainter {
     }
 
     canvas.drawRect(
-        Offset.zero & size, Paint()..color = _SplashColors.background);
+        Offset.zero & size, Paint()..color = palette.background);
     _paintGlow(canvas, Offset(size.width / 2, centerY - lift), t);
 
     canvas.save();
@@ -635,7 +676,7 @@ class _SplashPainter extends CustomPainter {
       final double start = 860 + i * 45.0;
       final double pp = _p(t, start, start + 165);
       if (pp <= 0) continue;
-      final Paint paint = _fill(const Color(kBrandLogoPaneColor));
+      final Paint paint = _fill(palette.pane);
       paint.color = _fade(paint.color, math.min(1, pp / 0.6));
       _scaledAbout(
         canvas,
@@ -657,11 +698,11 @@ class _SplashPainter extends CustomPainter {
       );
       canvas.drawPath(
         paths[kBrandLogoEaveRight],
-        _fill(const Color(kBrandLogoEaveRightColor)),
+        _fill(palette.eaveRight),
       );
       canvas.drawPath(
         paths[kBrandLogoEaveLeft],
-        _fill(const Color(kBrandLogoEaveLeftColor)),
+        _fill(palette.eaveLeft),
       );
       canvas.restore();
     }
@@ -673,7 +714,7 @@ class _SplashPainter extends CustomPainter {
       canvas.clipRect(Rect.fromLTRB(770 - 232 * strap, 590, 770, 740));
       canvas.drawPath(
         paths[kBrandLogoStrap],
-        _fill(const Color(kBrandLogoStrapColor)),
+        _fill(palette.strap),
       );
       canvas.restore();
     }
@@ -689,7 +730,8 @@ class _SplashPainter extends CustomPainter {
       );
       canvas.drawPath(
         paths[kBrandLogoRoof],
-        _fill(AppColors.primary, gradient: _LogoArt.roofGradient),
+        _fill(AppColors.primary,
+            gradient: _logoGradient(kBrandLogoRoofGradientLine, palette)),
       );
       canvas.restore();
     }
@@ -701,7 +743,8 @@ class _SplashPainter extends CustomPainter {
       canvas.clipRect(Rect.fromLTWH(262, 500, 486 * wallet, 340));
       canvas.drawPath(
         paths[kBrandLogoWallet],
-        _fill(AppColors.primary, gradient: _LogoArt.walletGradient),
+        _fill(AppColors.primary,
+            gradient: _logoGradient(kBrandLogoWalletGradientLine, palette)),
       );
       canvas.restore();
     }
@@ -769,7 +812,7 @@ class _SplashPainter extends CustomPainter {
       final RRect pill =
           RRect.fromRectAndRadius(track, const Radius.circular(height / 2));
       canvas.drawRRect(
-          pill, Paint()..color = _fade(_SplashColors.title, 0.18 * shown));
+          pill, Paint()..color = _fade(palette.title, 0.18 * shown));
       canvas.save();
       canvas.clipRRect(pill);
       final double x = track.left - segment + (width + segment) * wait.value;
@@ -778,7 +821,7 @@ class _SplashPainter extends CustomPainter {
           Rect.fromLTWH(x, track.top, segment, height),
           const Radius.circular(height / 2),
         ),
-        Paint()..color = _fade(_SplashColors.title, 0.8 * shown),
+        Paint()..color = _fade(palette.title, 0.8 * shown),
       );
       canvas.restore();
     }

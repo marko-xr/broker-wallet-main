@@ -143,7 +143,7 @@ class MediaUploadWidget extends StatelessWidget {
       child: Container(
         height: 54,
         decoration: BoxDecoration(
-          color: colors.surface,
+          color: AppInputStyle.fill(colors),
           borderRadius: BorderRadius.circular(10),
           border: hasFiles
               ? Border.all(color: colors.primary.withValues(alpha: 0.3))
@@ -155,7 +155,9 @@ class MediaUploadWidget extends StatelessWidget {
             Icon(
               Icons.attach_file,
               size: 22,
-              color: hasFiles ? colors.primary : const Color(0xFF8B959A),
+              color: hasFiles
+                  ? colors.primary
+                  : AppInputStyle.icon(colors, focused: false),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -166,7 +168,9 @@ class MediaUploadWidget extends StatelessWidget {
                         ? 'Logo selected: '
                         : '$fileCount file(s) selected',
                 style: AppTextStyles.hintText.copyWith(
-                  color: hasFiles ? colors.onSurface : null,
+                  color: hasFiles
+                      ? colors.onSurface
+                      : AppInputStyle.filledHint(colors),
                 ),
               ),
             ),

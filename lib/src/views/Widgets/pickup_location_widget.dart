@@ -67,17 +67,14 @@ class _PickUpInputWidgetState extends State<PickUpInputWidget> {
 
     return Container(
       decoration: BoxDecoration(
-        color: colors.surface,
+        // Filled like the fields around it; the green border says a place
+        // has been picked.
+        color: AppInputStyle.fill(colors),
         borderRadius: BorderRadius.circular(10),
         border: vm?.hasSelectedLocation == true
             ? Border.all(color: colors.primary, width: 1.5)
             : null,
       ),
-      // With no location yet it is outlined like the fields around it, drawn
-      // on top so it adds no height.
-      foregroundDecoration: vm?.hasSelectedLocation == true
-          ? null
-          : AppInputStyle.outline(colors, focused: false),
       child: Column(
         children: [
           // Text input row
@@ -93,7 +90,7 @@ class _PickUpInputWidgetState extends State<PickUpInputWidget> {
                         : Icons.location_on_outlined,
                     color: vm?.hasSelectedLocation == true
                         ? colors.primary
-                        : const Color(0xFF8B959A),
+                        : AppInputStyle.icon(colors, focused: false),
                     size: 25,
                   ),
                   const SizedBox(width: 12),
@@ -106,7 +103,9 @@ class _PickUpInputWidgetState extends State<PickUpInputWidget> {
                       decoration: InputDecoration(
                         border: InputBorder.none,
                         hintText: widget.hint,
-                        hintStyle: AppTextStyles.hintText,
+                        hintStyle: AppTextStyles.hintText.copyWith(
+                          color: AppInputStyle.filledHint(colors),
+                        ),
                       ),
                       style: AppTextStyles.bodyText,
                       // Remove onChanged since field is now read-only

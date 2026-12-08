@@ -296,7 +296,7 @@ class _RequestDetailsViewState extends State<RequestDetailsView>
             if (_currentRequest.location.isNotEmpty)
               DetailsField(
                 icon: FieldIcons.map,
-                label: loc.translate('specificLocation'),
+                label: loc.translate('locationDescription'),
                 value: _currentRequest.location,
               ),
             ...DetailsDates.fields(context,
@@ -415,11 +415,8 @@ class _RequestDetailsViewState extends State<RequestDetailsView>
     ];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(
-        border: Border.all(
-            color: colors.onSurface.withValues(alpha: 0.08), width: 0.7),
-        borderRadius: BorderRadius.circular(20),
-      ),
+      // The same card as the sections under it.
+      decoration: DetailsSection.decoration(colors),
       child: LayoutBuilder(builder: (context, constraints) {
         final stacked = constraints.maxWidth < 300 ||
             MediaQuery.textScalerOf(context).scale(1) > 1.5;

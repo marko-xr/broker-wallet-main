@@ -37,6 +37,9 @@ class PhoneInputWidget extends StatefulWidget {
   /// screen keeps its current look.
   final bool outlined;
 
+  /// The Add forms' filled field: no outline until focused or in error.
+  final bool filled;
+
   const PhoneInputWidget({
     Key? key,
     required this.countryCode,
@@ -47,6 +50,7 @@ class PhoneInputWidget extends StatefulWidget {
     this.showError = false,
     this.validateInternally = true,
     this.outlined = false,
+    this.filled = false,
   }) : super(key: key);
 
   @override
@@ -112,7 +116,7 @@ class _PhoneInputWidgetState extends State<PhoneInputWidget> {
   void _onFocusChanged() {
     if (!mounted) return;
     final left = !_focusNode.hasFocus && !_touched;
-    if (left || widget.outlined) {
+    if (left || widget.outlined || widget.filled) {
       setState(() {
         if (left) _touched = true;
       });
@@ -158,19 +162,23 @@ class _PhoneInputWidgetState extends State<PhoneInputWidget> {
         !widget.validateInternally || _touched || _submitAttempted;
     final hasError = widget.showError && errorRevealed && errorToShow != null;
 
+    final ringed = widget.filled
+        ? _focusNode.hasFocus || hasError
+        : widget.outlined;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
           height: AppControlSizes.fieldHeight,
           decoration: BoxDecoration(
-            color: colors.surface,
+            color: widget.filled ? AppInputStyle.fill(colors) : colors.surface,
             borderRadius: BorderRadius.circular(10),
-            border: !widget.outlined && hasError
+            border: !widget.outlined && !widget.filled && hasError
                 ? Border.all(color: colors.error, width: 1.5)
                 : null,
           ),
-          foregroundDecoration: widget.outlined
+          foregroundDecoration: ringed
               ? BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
@@ -182,7 +190,8 @@ class _PhoneInputWidgetState extends State<PhoneInputWidget> {
                     width: AuthInputStyle.borderWidth,
                   ),
                 )
-              : null,
+              // Not null: removing the decoration would recreate the TextField.
+              : const BoxDecoration(),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           // Only this row is forced LTR; the screen and its label keep the
           // app direction.
@@ -227,9 +236,11 @@ class _PhoneInputWidgetState extends State<PhoneInputWidget> {
                       border: InputBorder.none,
                       hintText: widget.localization.translate('phoneHint'),
                       hintStyle: AppTextStyles.hintText.copyWith(
-                        color: widget.outlined
-                            ? AuthInputStyle.hint(colors)
-                            : null,
+                        color: widget.filled
+                            ? AppInputStyle.filledHint(colors)
+                            : widget.outlined
+                                ? AuthInputStyle.hint(colors)
+                                : null,
                         height: 1.3,
                       ),
                       counterText: '',

@@ -61,6 +61,10 @@ class SaveCancelButtons extends StatelessWidget {
   /// Optional custom cancel button text
   final String? cancelButtonText;
 
+  /// The colour of the screen behind the buttons, when it is not the ordinary
+  /// page: the unfilled button and the faded Save are filled with it.
+  final Color? pageColor;
+
   const SaveCancelButtons({
     super.key,
     required this.isLoading,
@@ -71,6 +75,7 @@ class SaveCancelButtons extends StatelessWidget {
     required this.onCancel,
     this.saveButtonText,
     this.cancelButtonText,
+    this.pageColor,
   });
 
   /// The margin around the buttons, on every side.
@@ -176,7 +181,7 @@ class SaveCancelButtons extends StatelessWidget {
                         ? AppColors.primaryFill
                         : Color.alphaBlend(
                             colors.primary.withAlpha(_nothingToSaveAlpha),
-                            colors.page),
+                            pageColor ?? colors.page),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(32),
                     ),
@@ -212,7 +217,7 @@ class SaveCancelButtons extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: isLoading ? null : onCancel,
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: colors.page,
+                    backgroundColor: pageColor ?? colors.page,
                     foregroundColor: cancelTint,
                     side: BorderSide(color: cancelTint, width: 2),
                     shape: RoundedRectangleBorder(

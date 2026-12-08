@@ -1,5 +1,6 @@
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/input_phone_validation.dart';
@@ -50,7 +51,7 @@ class AddOwnersView extends StatelessWidget {
           final colors = Theme.of(context).colorScheme;
 
           return Scaffold(
-            backgroundColor: colors.page,
+            backgroundColor: colors.formPage,
             resizeToAvoidBottomInset: false, // Prevent keyboard from moving
             appBar: AppBar(
               leading: const BackArrowButton(),
@@ -60,7 +61,7 @@ class AddOwnersView extends StatelessWidget {
                   style: AppTextStyles.appBarTitle),
               centerTitle: true,
               elevation: 0,
-              backgroundColor: colors.page,
+              backgroundColor: colors.formPage,
             ),
             body: LayoutBuilder(
               builder: (context, constraints) {
@@ -100,6 +101,7 @@ class AddOwnersView extends StatelessWidget {
                           children: [
                             _Label(localization.translate('name')),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               iconAsset: 'assets/icons/profile-person.svg',
                               hint: localization.translate('enterOwnersName'),
                               value: vm.name,
@@ -114,7 +116,7 @@ class AddOwnersView extends StatelessWidget {
                               localization: localization,
                               phoneError: vm.phoneError,
                               showError: vm.phone.isNotEmpty,
-                              outlined: true,
+                              filled: true,
                             ),
                             const SizedBox(height: 18),
                             _Label(localization.translate('typeOfProperties')),
@@ -127,6 +129,7 @@ class AddOwnersView extends StatelessWidget {
                             ),
                             const SizedBox(height: 12),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               iconAsset: 'assets/icons/building-property.svg',
                               hint:
                                   localization.translate('enterPropertiesType'),
@@ -151,6 +154,7 @@ class AddOwnersView extends StatelessWidget {
                             ),
                             const SizedBox(height: 12),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               icon: Icons.location_on_outlined,
                               hint: localization
                                   .translate('enterPropertyLocation'),
@@ -160,6 +164,7 @@ class AddOwnersView extends StatelessWidget {
                             const SizedBox(height: 18),
                             _Label(localization.translate('notes')),
                             AppValueTextField(
+                              style: AppFieldStyle.flat,
                               minLines: 3,
                               maxLines: 7,
                               value: vm.notes,
@@ -167,7 +172,7 @@ class AddOwnersView extends StatelessWidget {
                               hint: localization.translate('notesHint'),
                             ),
                             const SizedBox(height: 18),
-                            _Label(localization.translate('pickUpLocation')),
+                            _Label(localization.translate('locationOnMap')),
                             PickUpInputWidget(
                               value: vm.pickUpLocation,
                               onChanged: vm.setPickUpLocation,
@@ -235,6 +240,7 @@ class AddOwnersView extends StatelessWidget {
                         left: 0,
                         right: 0,
                         child: SaveCancelButtons(
+                          pageColor: colors.formPage,
                           isLoading: vm.isLoading,
                           isEnabled: vm.hasAnyContent,
                           isEditMode: mode == AddOwnersMode.edit,

@@ -863,11 +863,18 @@ void main() {
       test(
           '$name: the page is painted with the page colour the buttons '
           'are filled with', () {
+        final source = _read(path);
+        // The Add forms are white behind their filled fields, and tell the
+        // buttons so; the Quotation form keeps the ordinary page.
+        final role = path.contains('quotation') ? 'page' : 'formPage';
         expect(
-          RegExp(r'return Scaffold\(\s*backgroundColor: colors\.page')
-              .hasMatch(_read(path)),
+          RegExp('return Scaffold\\(\\s*backgroundColor: colors\\.$role\\b')
+              .hasMatch(source),
           isTrue,
         );
+        if (role == 'formPage') {
+          expect(source, contains('pageColor: colors.formPage,'));
+        }
       });
     }
 

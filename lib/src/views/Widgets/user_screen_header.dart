@@ -31,6 +31,10 @@ class UserScreenHeader extends StatelessWidget {
   /// The room between the name and the subtitle.
   static const double lineGap = 2;
 
+  /// The room between the header and the filter chips under it, one value so
+  /// that Home and Favorites start their chips at the same height.
+  static const double gapBelow = 12;
+
   /// How much of the text colour the subtitle keeps.
   static const double subtitleOpacity = 0.6;
 

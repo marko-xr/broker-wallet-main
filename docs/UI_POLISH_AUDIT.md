@@ -113,6 +113,15 @@ keyboard; the outline is now always present and only changes colour.
 (`quotation_list_type_aware_refresh_test`, passes alone). Screens checked as rendered pictures. No device run and no
 Android or iOS build after this pass.
 
+### Seventh pass: header spacing and Export Data (2026-12-08)
+
+- **Home and Favorites** leave the same room between the header and the filter chips
+  (`UserScreenHeader.gapBelow`).
+- **Export Data** has no Profile row until the export works; it only opened a disabled button. The screen, route and
+  strings stay, so showing it again is one `SettingsTile` in `profile_view.dart`.
+
+Not checked: no analyzer, test run or build after this pass.
+
 Everything below is the plan as approved in principle; ids refer to it.
 
 

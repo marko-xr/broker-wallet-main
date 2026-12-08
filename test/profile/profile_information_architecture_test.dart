@@ -48,7 +48,7 @@ void main() {
     const sections = [
       ('generalSettings', ['language', 'theme', 'notifications']),
       ('planBilling', ['myPlan', 'subscriptions', 'billingPayments']),
-      ('accountData', ['security', 'exportData']),
+      ('accountData', ['security']),
       ('profileSupport', ['contactUs', 'sendFeedback', 'shareApp']),
       ('legalAndApp', [
         'termsConditions',
@@ -67,7 +67,7 @@ void main() {
       'logout',
     ];
     expect(actual, ordered);
-    expect(actual.length, 20);
+    expect(actual.length, 19);
     expect(profile, contains("localization.translate('editProfile')"));
     expect(profile, contains('onPressed: vm.editProfile'));
   });
@@ -93,7 +93,6 @@ void main() {
       '/subscription',
       '/billing-payments',
       '/security',
-      '/export-data',
       '/contact-us',
       '/feedback',
       '/privacy-policy',
@@ -106,6 +105,8 @@ void main() {
     expect(profile, contains('onTap: () => _chooseTheme(context, vm)'));
     expect(profile, contains('onTap: vm.isLoggingOut ? null : vm.logout'));
     expect(profile, contains('onTap: vm.shareApp'));
+    // Nothing leads to Export Data while the export does not work.
+    expect(profile, isNot(contains("context.push('/export-data')")));
     expect(security, contains('showDeleteAccountFlow(context)'));
     expect(security, contains("loc.translate('deleteAccount')"));
     expect(myPlan, contains("context.push('/subscription')"));

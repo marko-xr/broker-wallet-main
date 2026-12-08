@@ -203,12 +203,8 @@ class ProfileView extends StatelessWidget {
                               subtitle: localization.translate('securityHint'),
                               onTap: () => context.push('/security'),
                             ),
-                            SettingsTile(
-                              grouped: true,
-                              materialIcon: Icons.download_outlined,
-                              title: localization.translate('exportData'),
-                              onTap: () => context.push('/export-data'),
-                            ),
+                            // Export Data has no row until the export itself
+                            // works; its screen and route stay for then.
                           ],
                         ),
                         const SizedBox(height: 28),

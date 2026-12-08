@@ -37,7 +37,7 @@ class HomeView extends StatelessWidget {
                     UserScreenHeader(
                       subtitle: localization.translate('welcomeMessage'),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: UserScreenHeader.gapBelow),
                     FilterChipRow(
                       filters: vm.filters,
                       onToggle: vm.toggleFilter,

@@ -272,7 +272,6 @@ void main() {
       '/subscription',
       '/billing-payments',
       '/security',
-      '/export-data',
       '/privacy-policy',
       '/terms-conditions',
     ]) {

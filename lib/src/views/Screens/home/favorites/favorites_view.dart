@@ -71,7 +71,8 @@ class FavoritesView extends StatelessWidget {
           // does not rebuild the list.
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 12),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                  16, 16, 16, UserScreenHeader.gapBelow),
               child: UserScreenHeader(
                 subtitle: localization.translate('favoritesOverviewTitle'),
               ),

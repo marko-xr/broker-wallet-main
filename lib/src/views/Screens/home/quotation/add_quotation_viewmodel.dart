@@ -23,6 +23,8 @@ import 'package:uuid/uuid.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:broker_wallet/src/common/routes/leave_form.dart';
+import 'package:broker_wallet/src/viewmodels/form_draft.dart';
+import 'package:broker_wallet/src/views/Widgets/unsaved_form_guard.dart';
 
 /// Renders a Quotation to a local PDF file and returns its path.
 typedef QuotationPdfGenerator = Future<String> Function(
@@ -227,7 +229,206 @@ class AddQuotationViewModel extends ChangeNotifier {
                 )),
         _publisher = mediaPublisher ?? QuotationMediaPublisher.shared,
         _toast = toast ?? _showPlatformToast,
-        _uuid = uuid ?? const Uuid();
+        _uuid = uuid ?? const Uuid() {
+    if (editQuotationId == null) unawaited(draft.start());
+  }
+
+  /// What has not been saved: asked about on leaving, and kept on the phone
+  /// so that a sudden exit loses nothing.
+  late final FormDraft draft = FormDraft(
+    form: 'quotation',
+    changes: this,
+    fields: () => {
+      'propertyTitle': propertyTitle,
+      'propertyType': propertyType,
+      'parking': parking,
+      'date': date,
+      'startDate': startDate,
+      'endDate': endDate,
+      'customNote': customNote,
+      'customWelcomeMessage': customWelcomeMessage,
+      'currencyCode': currencyCode,
+      'totalAmount': totalAmount,
+      'numberOfInstallments': numberOfInstallments,
+      'paymentType': paymentType,
+      'insuranceAmount': insuranceAmount,
+      'insuranceReturnable': insuranceReturnable,
+      'govPercentOfTotalRent': govPercentOfTotalRent,
+      'govCalculatedAmount': govCalculatedAmount,
+      'govMunicipality': govMunicipality,
+      'govElectricity': govElectricity,
+      'govSewerage': govSewerage,
+      'govTotal': govTotal,
+      'admTotal': admTotal,
+      'officeName': officeName,
+      'welcomeMessageMode': welcomeMessageMode.name,
+      'downpayments': [
+        for (final row in downpayments)
+          [row.method, row.number, row.date, row.amount],
+      ],
+      'administrativeFees': [
+        for (final row in administrativeFees) [row.title, row.amount],
+      ],
+    },
+    kept: () => {
+      // A retry after a restart must name the same Quotation.
+      'quotationId': _quotationId,
+      'govTotalManual': _govTotalManual,
+      'admTotalManual': _admTotalManual,
+      'downpaymentsManual': _downpaymentsManuallyModified,
+      'endDateManual': _endDateManuallyOverridden,
+      'logo': _selectedLogoFile?.path,
+      'logoName': officeLogoFileName,
+      'processedLogo': _removeLogoBackground ? _processedLogoFile?.path : null,
+      'removeLogo': _logoRemovalRequested,
+    },
+    hasPendingFiles: () => _selectedLogoFile != null || _logoRemovalRequested,
+    restore: _restoreDraft,
+    reset: _resetDraft,
+  );
+
+  /// A draft brought back an id that an earlier run may already have saved
+  /// under, without reading the answer.
+  bool _idMayExist = false;
+
+  void _applyDraftFields(Map<String, dynamic> fields) {
+    String text(String key) => fields[key] as String? ?? '';
+    propertyTitle = text('propertyTitle');
+    propertyType = text('propertyType');
+    parking = fields['parking'] == true;
+    date = text('date');
+    startDate = text('startDate');
+    endDate = text('endDate');
+    customNote = text('customNote');
+    customWelcomeMessage = text('customWelcomeMessage');
+    currencyCode = text('currencyCode');
+    totalAmount = text('totalAmount');
+    numberOfInstallments = text('numberOfInstallments');
+    paymentType = text('paymentType');
+    insuranceAmount = text('insuranceAmount');
+    insuranceReturnable = fields['insuranceReturnable'] == true;
+    govPercentOfTotalRent = text('govPercentOfTotalRent');
+    govCalculatedAmount = text('govCalculatedAmount');
+    govMunicipality = text('govMunicipality');
+    govElectricity = text('govElectricity');
+    govSewerage = text('govSewerage');
+    govTotal = text('govTotal');
+    admTotal = text('admTotal');
+    officeName = text('officeName');
+    welcomeMessageMode = WelcomeMessageMode.values
+            .asNameMap()[fields['welcomeMessageMode']] ??
+        WelcomeMessageMode.auto;
+    List<List<String>> rows(String key) => [
+          for (final row in (fields[key] as List?) ?? const [])
+            if (row is List) [for (final cell in row) '$cell'],
+        ];
+    downpayments
+      ..clear()
+      ..addAll([
+        for (final row in rows('downpayments'))
+          if (row.length == 4)
+            DownpaymentRowVM(
+              method: row[0],
+              number: row[1],
+              date: row[2],
+              amount: row[3],
+            ),
+      ]);
+    administrativeFees
+      ..clear()
+      ..addAll([
+        for (final row in rows('administrativeFees'))
+          if (row.length == 2)
+            AdministrativeFeeRowVM(title: row[0], amount: row[1]),
+      ]);
+  }
+
+  Future<bool> _restoreDraft(
+    Map<String, dynamic> fields,
+    Map<String, dynamic> kept,
+  ) async {
+    _applyDraftFields(fields);
+    final quotationId = kept['quotationId'] as String?;
+    if (quotationId != null && !isEditMode) {
+      _quotationId = quotationId;
+      _idMayExist = true;
+    }
+    _govTotalManual = kept['govTotalManual'] == true;
+    _admTotalManual = kept['admTotalManual'] == true;
+    _downpaymentsManuallyModified = kept['downpaymentsManual'] == true;
+    _endDateManuallyOverridden = kept['endDateManual'] == true;
+    var complete = true;
+    final logo = kept['logo'] as String?;
+    if (logo != null) {
+      final file = File(logo);
+      if (file.existsSync()) {
+        _selectedLogoFile = file;
+        officeLogoFileName = kept['logoName'] as String? ?? _fileName(logo);
+        _boundLogoPreviewUrl = null;
+        _boundLogoPreviewExpiry = null;
+        _logoOptimization = _optimizeLogo(file);
+        final processed = kept['processedLogo'] as String?;
+        if (processed != null && File(processed).existsSync()) {
+          _processedLogoFile = File(processed);
+          _removeLogoBackground = true;
+        }
+      } else {
+        complete = false;
+      }
+    } else if (kept['removeLogo'] == true && _boundLogoMediaId != null) {
+      _logoRemovalRequested = true;
+      officeLogoFileName = '';
+      _boundLogoPreviewUrl = null;
+      _boundLogoPreviewExpiry = null;
+    }
+    notifyListeners();
+    return complete;
+  }
+
+  Future<void> _resetDraft(Map<String, dynamic> fields) async {
+    _applyDraftFields(fields);
+    if (!isEditMode) {
+      _quotationId = null;
+      _version = null;
+      _boundLogoMediaId = null;
+      _boundPdfMediaId = null;
+      _idMayExist = false;
+    }
+    _govTotalManual = false;
+    _admTotalManual = false;
+    _downpaymentsManuallyModified = isEditMode && downpayments.isNotEmpty;
+    _endDateManuallyOverridden = isEditMode && endDate.isNotEmpty;
+    _deleteInBackground(_processedLogoFile);
+    _deleteInBackground(_optimizedLogoFile);
+    _selectedLogoFile = null;
+    _uploadedLogoFile = null;
+    _processedLogoFile = null;
+    _optimizedLogoFile = null;
+    _logoOptimization = null;
+    _boundLogoPreviewUrl = null;
+    _boundLogoPreviewExpiry = null;
+    _removeLogoBackground = false;
+    _pendingLogoMediaId = null;
+    _logoRemovalRequested = false;
+    officeLogoFileName = '';
+    await _loadLogoPresentation();
+    notifyListeners();
+  }
+
+  /// When the id a draft brought back is already on the server, saving it
+  /// again is an update of that Quotation; a second create would be refused.
+  Future<void> _adoptIfAlreadySaved(String quotationId) async {
+    if (!_idMayExist || _version != null) return;
+    try {
+      final state = await _quotationService.getMediaState(quotationId);
+      if (state == null) return;
+      _version = state.version;
+      _boundLogoMediaId = state.officeLogoMediaId;
+      _boundPdfMediaId = state.pdfMediaId;
+    } catch (_) {
+      // Unreachable: the save below says so itself.
+    }
+  }
 
   bool _disposed = false;
 
@@ -428,9 +629,11 @@ class AddQuotationViewModel extends ChangeNotifier {
   @override
   void dispose() {
     if (_disposed) return;
+    // First, while the chosen logo is still here to be written down.
+    draft.dispose();
     _disposed = true;
     _longSaveTimer?.cancel();
-    _deleteInBackground(_processedLogoFile);
+    if (!draft.keptOnDispose) _deleteInBackground(_processedLogoFile);
     _deleteInBackground(_optimizedLogoFile);
     super.dispose();
   }
@@ -1180,9 +1383,11 @@ class AddQuotationViewModel extends ChangeNotifier {
 
       final endPreparation = timeline.begin('local preparation');
       _computeDerivedTotals();
-      final wasUpdate = _version != null;
       final id = _quotationId ??=
           editQuotationId ?? _quotationService.generateNewQuotationId();
+      await draft.flush();
+      await _adoptIfAlreadySaved(id);
+      final wasUpdate = _version != null;
       final model = _buildModel(userId);
       try {
         // A form that can never be saved starts no work at all.
@@ -1212,7 +1417,7 @@ class AddQuotationViewModel extends ChangeNotifier {
 
       // The save's media steps and the database save each tell the lists to
       // refresh; one refresh at the end is enough.
-      return await _quotationService.batchMutations(() => background
+      final outcome = await _quotationService.batchMutations(() => background
           ? _saveThenHandOver(
               id: id,
               userId: userId,
@@ -1230,6 +1435,12 @@ class AddQuotationViewModel extends ChangeNotifier {
               locale: locale,
               timeline: timeline,
             ));
+      if (outcome.kind == QuotationSaveKind.saved) {
+        unawaited(draft.close());
+      } else if (outcome.kind == QuotationSaveKind.mediaIncomplete) {
+        draft.markSaved();
+      }
+      return outcome;
     } finally {
       _isLoading = false;
       endTotal();
@@ -1716,6 +1927,7 @@ class AddQuotationViewModel extends ChangeNotifier {
         _quotationId = id;
         _applyModel(quotation);
         await _loadLogoPresentation();
+        if (!_disposed) unawaited(draft.start(recordId: id));
       }
     } catch (_) {
       _loadFailed = true;
@@ -1838,37 +2050,9 @@ class AddQuotationViewModel extends ChangeNotifier {
       '${d.day.toString().padLeft(2, '0')}';
 
   // ===== Cancel =====
-  void cancel(BuildContext context) {
-    if (hasAnyContent) {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          final loc = AppLocalizations.of(context);
-          return AlertDialog(
-            scrollable: true,
-            title: Text(loc.translate('discardChanges')),
-            content: Text(loc.translate('areYouSureDiscard')),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(loc.translate('keepEditing'))),
-              TextButton(
-                onPressed: () {
-                  final router = GoRouter.of(context);
-                  Navigator.of(context).pop();
-                  leaveForm(router);
-                },
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: Text(loc.translate('discard')),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      leaveForm(GoRouter.of(context));
-    }
-  }
+  /// Leaves the form, asking first when something would be lost.
+  void cancel(BuildContext context) =>
+      unawaited(leaveUnsavedForm(context, draft, saving: isLoading));
 
   // ===== Date calculation helpers =====
 

@@ -10,6 +10,8 @@ import '../../common/enums/add_brokers_mode.dart';
 import '../../data/models/ScreensModel/brokers_model.dart';
 import '../../services/ScreenServices/broker_service.dart';
 import 'package:broker_wallet/src/common/routes/leave_form.dart';
+import 'package:broker_wallet/src/viewmodels/form_draft.dart';
+import 'package:broker_wallet/src/views/Widgets/unsaved_form_guard.dart';
 
 class AddBrokersViewModel extends ChangeNotifier {
   final BrokerService _brokerService = BrokerService();
@@ -17,6 +19,51 @@ class AddBrokersViewModel extends ChangeNotifier {
   // Mode and ID for edit functionality
   final AddBrokersMode mode;
   final String? brokerId;
+
+  /// What has not been saved: asked about on leaving, and kept on the phone
+  /// so that a sudden exit loses nothing.
+  late final FormDraft draft = FormDraft(
+    form: 'broker',
+    changes: this,
+    fields: () => {
+      'name': name,
+      'countryCode': countryCode,
+      'phone': _phone,
+      'notes': notes,
+    },
+    // A retry after a restart must name the same record, never a second one.
+    kept: () => {'createId': _pendingCreateId},
+    restore: (fields, kept) async {
+      _applyDraftFields(fields);
+      _pendingCreateId = kept['createId'] as String?;
+      notifyListeners();
+      return true;
+    },
+    reset: (fields) async {
+      _applyDraftFields(fields);
+      _pendingCreateId = null;
+      notifyListeners();
+    },
+  );
+
+  void _applyDraftFields(Map<String, dynamic> fields) {
+    String text(String key) => fields[key] as String? ?? '';
+    name = text('name');
+    countryCode = text('countryCode');
+    _phone = text('phone');
+    notes = text('notes');
+    _validatePhone(_phone);
+  }
+
+  @override
+  void dispose() {
+    draft.dispose();
+    super.dispose();
+  }
+
+  void _startDraft() => unawaited(draft.start(
+        recordId: mode == AddBrokersMode.edit ? brokerId : null,
+      ));
 
   // Constructor
   AddBrokersViewModel({
@@ -28,10 +75,13 @@ class AddBrokersViewModel extends ChangeNotifier {
       if (brokerData != null) {
         // Use pre-loaded data for instant UI fill
         _prefillFormWithBroker(brokerData);
+        _startDraft();
       } else if (brokerId != null) {
         // Fallback: load from network (with delayed spinner)
         _loadBrokerForEdit();
       }
+    } else {
+      _startDraft();
     }
   }
 
@@ -53,6 +103,7 @@ class AddBrokersViewModel extends ChangeNotifier {
 
       if (broker != null) {
         _prefillFormWithBroker(broker);
+        _startDraft();
       }
     } catch (e) {
       delayTimer.cancel();
@@ -254,11 +305,13 @@ class AddBrokersViewModel extends ChangeNotifier {
     final broker = _createBrokerModel();
     // Kept across retries: a lost answer can then never create a second one.
     _pendingCreateId ??= _brokerService.newRecordId();
+    await draft.flush();
     final savedBrokerId =
         await _brokerService.saveBroker(broker, recordId: _pendingCreateId);
 
     if (savedBrokerId != null) {
       _pendingCreateId = null;
+      unawaited(draft.close());
       await CoreEntityQuotaBridge.recordCreated(section: 'brokers');
 
       // Success - navigate back
@@ -285,6 +338,7 @@ class AddBrokersViewModel extends ChangeNotifier {
     );
 
     await _brokerService.updateBroker(brokerId!, updatedBroker);
+    unawaited(draft.close());
 
     // Success - pop with the updated broker
     if (context.mounted) {
@@ -292,35 +346,7 @@ class AddBrokersViewModel extends ChangeNotifier {
     }
   }
 
-  // Cancel with confirmation if there's data
-  void cancel(BuildContext context) {
-    if (hasAnyContent) {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          final loc = AppLocalizations.of(context);
-          return AlertDialog(
-            title: Text(loc.translate('discardChanges')),
-            content: Text(loc.translate('discardChangesCancelMessage')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(loc.translate('stay')),
-              ),
-              TextButton(
-                onPressed: () {
-                  final router = GoRouter.of(context);
-                  Navigator.of(context).pop();
-                  leaveForm(router);
-                },
-                child: Text(loc.translate('discard')),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      leaveForm(GoRouter.of(context));
-    }
-  }
+  /// Leaves the form, asking first when something would be lost.
+  void cancel(BuildContext context) =>
+      unawaited(leaveUnsavedForm(context, draft, saving: isLoading));
 }

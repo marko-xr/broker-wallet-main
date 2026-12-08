@@ -13,6 +13,8 @@ import '../../data/models/ScreensModel/watchmen_model.dart';
 import '../../services/ScreenServices/watchmen_service.dart';
 import '../../views/Widgets/pickup_location_widget.dart';
 import 'package:broker_wallet/src/common/routes/leave_form.dart';
+import 'package:broker_wallet/src/viewmodels/form_draft.dart';
+import 'package:broker_wallet/src/views/Widgets/unsaved_form_guard.dart';
 
 class AddWatchmenViewModel extends ChangeNotifier
     implements LocationCapableViewModel {
@@ -26,6 +28,68 @@ class AddWatchmenViewModel extends ChangeNotifier
   /// to the details screen with the edited fields.
   WatchmenModel? _originalWatchmen;
 
+  /// What has not been saved: asked about on leaving, and kept on the phone
+  /// so that a sudden exit loses nothing.
+  late final FormDraft draft = FormDraft(
+    form: 'watchman',
+    changes: this,
+    fields: () => {
+      'name': name,
+      'buildingName': buildingName,
+      'notes': notes,
+      'location': buildingLocation,
+      'countryCode': countryCode,
+      'phone': _phone,
+      'pickUp': _pickUpLocation,
+      'latitude': _pickUpLatitude,
+      'longitude': _pickUpLongitude,
+      'address': _pickUpAddress,
+    },
+    // A retry after a restart must name the same record, never a second one.
+    kept: () => {'createId': _pendingCreateId},
+    restore: (fields, kept) async {
+      _applyDraftFields(fields);
+      _pendingCreateId = kept['createId'] as String?;
+      notifyListeners();
+      return true;
+    },
+    reset: (fields) async {
+      _applyDraftFields(fields);
+      _pendingCreateId = null;
+      notifyListeners();
+    },
+  );
+
+  void _applyDraftFields(Map<String, dynamic> fields) {
+    String text(String key) => fields[key] as String? ?? '';
+    name = text('name');
+    buildingName = text('buildingName');
+    notes = text('notes');
+    buildingLocation = text('location');
+    countryCode = text('countryCode');
+    _phone = text('phone');
+    _pickUpLocation = text('pickUp');
+    final latitude = (fields['latitude'] as num?)?.toDouble();
+    final longitude = (fields['longitude'] as num?)?.toDouble();
+    _pickUpLatitude = latitude;
+    _pickUpLongitude = longitude;
+    _pickUpAddress = text('address');
+    _selectedLocation = latitude == null || longitude == null
+        ? null
+        : LatLng(latitude, longitude);
+    _validatePhone(_phone);
+  }
+
+  @override
+  void dispose() {
+    draft.dispose();
+    super.dispose();
+  }
+
+  void _startDraft() => unawaited(draft.start(
+        recordId: mode == AddWatchmenMode.edit ? watchmenId : null,
+      ));
+
   // Constructor
   AddWatchmenViewModel({
     this.mode = AddWatchmenMode.add,
@@ -36,10 +100,13 @@ class AddWatchmenViewModel extends ChangeNotifier
       if (watchmenData != null) {
         // Use pre-loaded data for instant UI fill
         _prefillFormWithWatchmen(watchmenData);
+        _startDraft();
       } else if (watchmenId != null) {
         // Fallback: load from network (with delayed spinner)
         _loadWatchmenForEdit();
       }
+    } else {
+      _startDraft();
     }
   }
 
@@ -63,6 +130,7 @@ class AddWatchmenViewModel extends ChangeNotifier
 
       if (watchmen != null) {
         _prefillFormWithWatchmen(watchmen);
+        _startDraft();
       } else {
         _errorKey = 'watchmanNotFound';
       }
@@ -439,12 +507,14 @@ class AddWatchmenViewModel extends ChangeNotifier
 
     // Kept across retries: a lost answer can then never create a second one.
     _pendingCreateId ??= _watchmenService.newRecordId();
+    await draft.flush();
     final watchmenId = await _watchmenService.saveWatchmen(watchmen,
         recordId: _pendingCreateId);
     if (watchmenId == null) {
       throw Exception('Failed to save watchmen information');
     }
     _pendingCreateId = null;
+    unawaited(draft.close());
     await CoreEntityQuotaBridge.recordCreated(section: 'watchmen');
     return true;
   }
@@ -452,41 +522,14 @@ class AddWatchmenViewModel extends ChangeNotifier
   // Handle edit mode
   Future<void> _handleEditMode(WatchmenModel watchmen) async {
     await _watchmenService.updateWatchmen(watchmenId!, watchmen);
+    unawaited(draft.close());
   }
 
   // ========================= UI Actions =========================
 
-  // Cancel with confirmation if there's data
-  void cancel(BuildContext context) {
-    if (hasAnyContent) {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          final loc = AppLocalizations.of(context);
-          return AlertDialog(
-            title: Text(loc.translate('discardChanges')),
-            content: Text(loc.translate('discardChangesCancelMessage')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(loc.translate('stay')),
-              ),
-              TextButton(
-                onPressed: () {
-                  final router = GoRouter.of(context);
-                  Navigator.of(context).pop();
-                  leaveForm(router);
-                },
-                child: Text(loc.translate('discard')),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      leaveForm(GoRouter.of(context));
-    }
-  }
+  /// Leaves the form, asking first when something would be lost.
+  void cancel(BuildContext context) =>
+      unawaited(leaveUnsavedForm(context, draft, saving: isLoading));
 
   // Clear error
   void clearError() {

@@ -9,6 +9,7 @@ import 'package:broker_wallet/src/views/Widgets/app_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/app_value_text_field.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
 import 'package:broker_wallet/src/views/Widgets/save_cancel_buttons.dart';
+import 'package:broker_wallet/src/views/Widgets/unsaved_form_guard.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
@@ -41,7 +42,7 @@ class AddQuotationView extends StatelessWidget {
             appBar: AppBar(
               leading: IgnorePointer(
                 ignoring: vm.isLoading,
-                child: const BackArrowButton(),
+                child: BackArrowButton(onPressed: () => vm.cancel(context)),
               ),
               title: Text(loc.translate('quotation'),
                   style: AppTextStyles.appBarTitle),
@@ -49,8 +50,10 @@ class AddQuotationView extends StatelessWidget {
               elevation: 0,
               backgroundColor: colors.page,
             ),
-            body: PopScope(
-              canPop: !vm.isLoading,
+            body: UnsavedFormGuard(
+              draft: vm.draft,
+              saving: vm.isLoading,
+              onLeave: () => vm.cancel(context),
               child: vm.isLoadingExisting
                 ? Center(child: CircularProgressIndicator(
                   semanticsLabel: loadingSemanticsLabel(context),
@@ -75,6 +78,7 @@ class AddQuotationView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      FormDraftNoticeBanner(vm.draft),
                       // ===== HEADER / GENERAL =====
                       _CollapsibleSection(
                         title: loc.translate('generalInformation'),

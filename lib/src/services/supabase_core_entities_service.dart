@@ -198,12 +198,14 @@ class SupabaseCoreEntitiesService {
       await _createOnServer('request.create', 'requests', id, payload,
           areas: model.selectedAreas);
     } else {
-      await _insert('request.create', 'requests', payload);
+      final created =
+          await _insertOnce('request.create', 'requests', id, payload);
 
       try {
         await _replaceAreas(
             'request_areas', 'request_id', id, model.selectedAreas);
       } catch (error, stackTrace) {
+        if (!created) rethrow;
         try {
           await _softDelete('requests', id);
           _debugLog('request.create', 'child write failed; parent rolled back');
@@ -333,10 +335,12 @@ class SupabaseCoreEntitiesService {
       await _createOnServer('offer.create', 'offers', id, payload,
           areas: model.selectedAreas, mediaIds: mediaIds);
     } else {
-      await _insert('offer.create', 'offers', payload);
+      final created =
+          await _insertOnce('offer.create', 'offers', id, payload);
       try {
         await _replaceAreas('offer_areas', 'offer_id', id, model.selectedAreas);
       } catch (error, stackTrace) {
+        if (!created) rethrow;
         try {
           await _softDelete('offers', id);
           _debugLog('offer.create', 'child write failed; parent rolled back');
@@ -945,7 +949,7 @@ class SupabaseCoreEntitiesService {
       await _createOnServer('owner.create', 'owners', id, payload,
           mediaIds: mediaIds);
     } else {
-      await _insert('owner.create', 'owners', payload);
+      await _insertOnce('owner.create', 'owners', id, payload);
     }
     CoreEntityMutationNotifier.notify(CoreEntityKind.owner);
     return id;
@@ -1028,7 +1032,7 @@ class SupabaseCoreEntitiesService {
     if (SupabaseConfig.subscriptionBackendEnabled) {
       await _createOnServer('office.create', 'offices', id, payload);
     } else {
-      await _insert('office.create', 'offices', payload);
+      await _insertOnce('office.create', 'offices', id, payload);
     }
     CoreEntityMutationNotifier.notify(CoreEntityKind.office);
     return id;
@@ -1102,7 +1106,7 @@ class SupabaseCoreEntitiesService {
     if (SupabaseConfig.subscriptionBackendEnabled) {
       await _createOnServer('broker.create', 'brokers', id, payload);
     } else {
-      await _insert('broker.create', 'brokers', payload);
+      await _insertOnce('broker.create', 'brokers', id, payload);
     }
     CoreEntityMutationNotifier.notify(CoreEntityKind.broker);
     return id;
@@ -1170,7 +1174,7 @@ class SupabaseCoreEntitiesService {
     if (SupabaseConfig.subscriptionBackendEnabled) {
       await _createOnServer('watchman.create', 'watchmen', id, payload);
     } else {
-      await _insert('watchman.create', 'watchmen', payload);
+      await _insertOnce('watchman.create', 'watchmen', id, payload);
     }
     CoreEntityMutationNotifier.notify(CoreEntityKind.watchman);
     return id;
@@ -1672,6 +1676,32 @@ class SupabaseCoreEntitiesService {
     } catch (error, stackTrace) {
       _debugError(operation, error, stackTrace);
       rethrow;
+    }
+  }
+
+  /// [_insert] for a record whose id the form chose and keeps: when an
+  /// earlier attempt did land (its answer was lost, or the app was closed
+  /// before reading it) the row is brought up to date instead of the Save
+  /// failing for ever on its own record. True when this call created it.
+  Future<bool> _insertOnce(
+    String operation,
+    String table,
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      await _insert(operation, table, payload);
+      return true;
+    } on PostgrestException catch (error) {
+      if (error.code != '23505') rethrow;
+      final updated = await _client
+          .from(table)
+          .update(CoreEntityPayloadBuilder.forUpdate(payload))
+          .eq('id', id)
+          .isFilter('deleted_at', null)
+          .select('id');
+      if (updated.isEmpty) rethrow;
+      return false;
     }
   }
 

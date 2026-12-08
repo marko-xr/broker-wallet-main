@@ -3,6 +3,7 @@ import 'package:hive/hive.dart';
 import 'package:broker_wallet/src/services/brokers_local_cache.dart';
 import 'package:broker_wallet/src/services/count_cache_service.dart';
 import 'package:broker_wallet/src/services/favorites_local_cache.dart';
+import 'package:broker_wallet/src/services/form_draft_store.dart';
 import 'package:broker_wallet/src/services/offline_auth_service.dart';
 import 'package:broker_wallet/src/services/offline_data_service.dart';
 import 'package:broker_wallet/src/services/offer_media_upload_queue.dart';
@@ -50,6 +51,7 @@ typedef OfferMediaUploadPurger = Future<int> Function(String ownerId);
 ///  * that account's own Offer-media catalogue, the cached image bytes behind
 ///    it, and its adopted originals — all keyed by that account's id;
 ///  * that account's own queued Offer media uploads and their local copies;
+///  * that account's unsaved form drafts ([FormDraftStore.forgetAccount]);
 ///  * that account's copies in the private image cache
 ///    ([PrivateMediaCache.forgetAccount]): only keys naming that account;
 ///  * that account's own Favorites cache box (`cached_favorites_<uid>`, see
@@ -150,6 +152,7 @@ class DeletedAccountLocalDataCleaner {
       await _step(PasswordRecoveryStateStore.forget);
     }
     await _step(() => OfflineDataService.instance.clearUserCache(deletedUid));
+    await _step(() => FormDraftStore.shared.forgetAccount(deletedUid));
     for (final box in _uidKeyedBoxes) {
       await _step(() async {
         if (Hive.isBoxOpen(box)) await Hive.box(box).delete(deletedUid);

@@ -15,6 +15,7 @@ import 'package:broker_wallet/src/services/map_city_geography.dart';
 import 'package:broker_wallet/src/services/phone_input_service.dart';
 import 'package:broker_wallet/src/services/core_entity_quota_bridge.dart';
 import 'package:broker_wallet/src/config/supabase_config.dart';
+import 'package:broker_wallet/src/services/form_draft_files.dart';
 import 'package:broker_wallet/src/services/media_parent.dart';
 import 'package:broker_wallet/src/services/media_pick_recovery.dart';
 import 'package:broker_wallet/src/services/offer_media_cache_identity.dart';
@@ -38,6 +39,8 @@ import '../../common/localization/localization_delegate.dart';
 import '../../data/models/ScreensModel/offers_model.dart';
 import '../../services/ScreenServices/offer_service.dart';
 import 'package:broker_wallet/src/common/routes/leave_form.dart';
+import 'package:broker_wallet/src/viewmodels/form_draft.dart';
+import 'package:broker_wallet/src/views/Widgets/unsaved_form_guard.dart';
 import 'package:broker_wallet/src/data/models/follow_up_reminder.dart';
 import 'package:broker_wallet/src/repositories/follow_up_reminder_repository.dart';
 import 'package:broker_wallet/src/viewmodels/follow_up_reminder_draft.dart';
@@ -56,6 +59,133 @@ class AddOffersViewModel extends ChangeNotifier
   final OfferMediaPicker _mediaPicker;
   final Future<OfferMediaSource?> Function(BuildContext context, int remaining)
       _chooseMediaSource;
+
+  /// What has not been saved: asked about on leaving, and kept on the phone
+  /// so that a sudden exit loses nothing.
+  late final FormDraft draft = FormDraft(
+    form: 'offer',
+    changes: this,
+    fields: () => {
+      'tab': tab.name,
+      'city': selectedCity,
+      'areas': List<String>.of(selectedAreas),
+      'location': _location,
+      'countryCode': countryCode,
+      'phone': _phone,
+      'minPrice': _minPrice,
+      'maxPrice': _maxPrice,
+      'squareFootage': _squareFootage,
+      'notes': _notes,
+      'propertyType': _propertyType?.name,
+      'specificType': _selectedSpecificPropertyType,
+      'rooms': _rooms,
+      'baths': _baths,
+      'pickUp': _pickUpLocation,
+      'latitude': _pickUpLatitude,
+      'longitude': _pickUpLongitude,
+      'address': _pickUpAddress,
+      'remindAt': reminder.remindAt?.toIso8601String(),
+    },
+    kept: () => {
+      // A retry after a restart must name the same Offer, never a second one.
+      'offerId': _offerId,
+      'createdId': _createdOfferId,
+      'media': {
+        'session': _mediaPickSession,
+        'files': encodeMediaDrafts(_drafts),
+        'removed': _removedExistingIds.toList(),
+        'cancelled': _cancelledUploadIds.toList(),
+      },
+      'plan': _plan?.exportChoice(),
+    },
+    hasPendingFiles: () =>
+        _drafts.isNotEmpty ||
+        _removedExistingIds.isNotEmpty ||
+        _cancelledUploadIds.isNotEmpty ||
+        _selectedFiles.isNotEmpty ||
+        _removedMediaUrls.isNotEmpty ||
+        (_plan?.hasUnsavedChoice ?? false),
+    restore: _restoreDraft,
+    reset: _resetDraft,
+  );
+
+  void _startDraft() => unawaited(
+        draft.start(recordId: isEditMode ? _editOfferId : null),
+      );
+
+  void _applyDraftFields(Map<String, dynamic> fields) {
+    String text(String key) => fields[key] as String? ?? '';
+    tab = OffersTab.values.asNameMap()[fields['tab']] ?? OffersTab.rent;
+    selectedCity = text('city');
+    selectedAreas = [...?(fields['areas'] as List?)?.whereType<String>()];
+    _location = text('location');
+    countryCode = text('countryCode');
+    _phone = text('phone');
+    _minPrice = text('minPrice');
+    _maxPrice = text('maxPrice');
+    _squareFootage = text('squareFootage');
+    _notes = text('notes');
+    _propertyType = PropertyType.values.asNameMap()[fields['propertyType']];
+    _selectedSpecificPropertyType = text('specificType');
+    _rooms = fields['rooms'] as int? ?? 1;
+    _baths = fields['baths'] as int? ?? 1;
+    _pickUpLocation = text('pickUp');
+    _pickUpLatitude = (fields['latitude'] as num?)?.toDouble();
+    _pickUpLongitude = (fields['longitude'] as num?)?.toDouble();
+    _pickUpAddress = text('address');
+    _validatePhone(_phone);
+    // A time that has passed meanwhile is said at once, under the field.
+    reminder.choose(DateTime.tryParse(text('remindAt')));
+  }
+
+  Future<bool> _restoreDraft(
+    Map<String, dynamic> fields,
+    Map<String, dynamic> kept,
+  ) async {
+    _applyDraftFields(fields);
+    _offerId = kept['offerId'] as String? ?? _offerId;
+    _createdOfferId = kept['createdId'] as String?;
+    var complete = true;
+    final media = kept['media'];
+    if (_usesMediaQueue && media is Map) {
+      complete = _plan?.restoreChoice(kept['plan']) ?? true;
+      final session = media['session'];
+      if (session is String) _mediaPickSession = session;
+      notifyListeners();
+      try {
+        // A file already handed to the queue is not a missing file.
+        await _offerService.loadOfferMediaUploads();
+      } catch (_) {}
+      if (_disposed) return true;
+      final decoded = decodeMediaDrafts(media['files'], skip: {
+        for (final draft in _drafts) draft.mediaObjectId,
+        for (final ref in _pendingUploads) ref.mediaObjectId,
+      });
+      _drafts.addAll(decoded.drafts);
+      _removedExistingIds.addAll(keptIds(media['removed']));
+      _cancelledUploadIds.addAll(keptIds(media['cancelled']));
+      complete = complete && decoded.complete;
+    }
+    notifyListeners();
+    // A photo the phone took while Android had closed the app.
+    if (_usesMediaQueue) await _recoverLostSelection();
+    return complete;
+  }
+
+  Future<void> _resetDraft(Map<String, dynamic> fields) async {
+    _applyDraftFields(fields);
+    if (!isEditMode) {
+      _offerId = null;
+      _createdOfferId = null;
+    }
+    _drafts.clear();
+    _removedExistingIds.clear();
+    _cancelledUploadIds.clear();
+    _selectedFiles.clear();
+    _removedMediaUrls.clear();
+    _plan?.discardChoice();
+    notifyListeners();
+  }
 
   // Edit mode properties
   final AddOffersMode _mode;
@@ -108,6 +238,8 @@ class AddOffersViewModel extends ChangeNotifier
       );
       _plan?.start(editRecordId: isEditMode ? _editOfferId : null);
     }
+    // After the plan section exists: a kept draft may hold a chosen plan.
+    if (!isEditMode || offerData != null) _startDraft();
   }
 
   /// The reminder asked for on the Add form; sent once the Offer is saved.
@@ -159,7 +291,7 @@ class AddOffersViewModel extends ChangeNotifier
   String? get _mediaOfferId => _editOfferId ?? _offerId;
 
   /// This form while its Offer has no id yet (see [MediaPickOrigin]).
-  final String _mediaPickSession = const Uuid().v4();
+  String _mediaPickSession = const Uuid().v4();
 
   /// Which form a picker opened here belongs to: this account, an Offer, and
   /// this Offer — or this form, until the Offer has an id.
@@ -355,6 +487,9 @@ class AddOffersViewModel extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    // First, while the chosen files are still here to be written down.
+    draft.dispose();
+    if (draft.keptOnDispose) _plan?.detachForDraft();
     if (_usesMediaQueue) {
       _offerService.offerMediaUploadChanges.removeListener(_onUploadsChanged);
       unawaited(_uploadCompletions?.cancel());
@@ -385,6 +520,7 @@ class AddOffersViewModel extends ChangeNotifier
 
       if (_originalOffer != null) {
         _prefillFormWithOffer(_originalOffer!);
+        _startDraft();
       }
     } catch (e) {
       delayTimer.cancel();
@@ -863,6 +999,7 @@ class AddOffersViewModel extends ChangeNotifier
       final source = await _chooseMediaSource(context, remaining);
       if (source == null || !context.mounted) return;
       final origin = _mediaPickOrigin;
+      await draft.hold();
       switch (source) {
         case OfferMediaSource.gallery:
           picked = await _mediaPicker.pickFromGallery(
@@ -887,6 +1024,8 @@ class AddOffersViewModel extends ChangeNotifier
         _showToast(loc.translate('offerMediaPickerFailed'), Colors.red);
       }
       return;
+    } finally {
+      draft.release();
     }
     if (picked.isEmpty) return; // Cancelled in the picker.
 
@@ -1391,6 +1530,7 @@ class AddOffersViewModel extends ChangeNotifier
         mediaFiles: mediaFilesToUpload,
         offerId: _editOfferId,
       );
+      unawaited(draft.close());
 
       if (context.mounted) {
         await _handleSuccessfulEditSave(context, savedOfferId,
@@ -1406,6 +1546,7 @@ class AddOffersViewModel extends ChangeNotifier
       );
 
       await _offerService.updateOffer(_editOfferId!, updatedOffer);
+      unawaited(draft.close());
 
       if (context.mounted) {
         await _handleSuccessfulEditSave(context, _editOfferId,
@@ -1440,6 +1581,7 @@ class AddOffersViewModel extends ChangeNotifier
       }
       offerId = _offerId ??= _offerService.generateNewOfferId();
     }
+    await draft.flush();
 
     final drafts = List<OfferMediaDraft>.of(_drafts);
     final removed = List<String>.of(_removedExistingIds);
@@ -1473,6 +1615,8 @@ class AddOffersViewModel extends ChangeNotifier
     ];
     _removedExistingIds.removeAll(removedNow);
     _cancelledUploadIds.removeAll(cancelled);
+    // The Offer is saved: only what did not go through is still unsaved.
+    draft.markSaved();
 
     // The land / plot plan is sent only now that the Offer is saved. It never
     // throws: a failure stays in the plan section with the chosen file, can be
@@ -1483,6 +1627,9 @@ class AddOffersViewModel extends ChangeNotifier
         : await plan.commit(recordId: offerId);
     // Like the plan, the reminder never undoes the saved Offer.
     final reminderFailure = await reminder.commit(offerId);
+    if (result.isComplete && planOutcome.isComplete) {
+      unawaited(draft.close());
+    }
 
     if (!context.mounted) return;
     reportFollowUpOutcome(context, reminder, reminderFailure);
@@ -1570,6 +1717,7 @@ class AddOffersViewModel extends ChangeNotifier
     );
 
     if (savedOfferId.isNotEmpty) {
+      unawaited(draft.close());
       await CoreEntityQuotaBridge.recordCreated(section: 'offers');
       final reminderFailure = await reminder.commit(savedOfferId);
 
@@ -1609,38 +1757,9 @@ class AddOffersViewModel extends ChangeNotifier
     return hasAnyContent;
   }
 
-  // Cancel with confirmation if there's data
-  void cancel(BuildContext context) {
-    if (hasAnyContent || reminder.remindAt != null) {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          final loc = AppLocalizations.of(context);
-          return AlertDialog(
-            title: Text(loc.translate('discardChanges')),
-            content: Text(loc.translate('areYouSureDiscard')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(loc.translate('keepEditing')),
-              ),
-              TextButton(
-                onPressed: () {
-                  final router = GoRouter.of(context);
-                  Navigator.of(context).pop();
-                  leaveForm(router);
-                },
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: Text(loc.translate('discard')),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      leaveForm(GoRouter.of(context));
-    }
-  }
+  /// Leaves the form, asking first when something would be lost.
+  void cancel(BuildContext context) =>
+      unawaited(leaveUnsavedForm(context, draft, saving: isLoading));
 
   void _showToast(String message, Color bgColor) {
     Fluttertoast.showToast(

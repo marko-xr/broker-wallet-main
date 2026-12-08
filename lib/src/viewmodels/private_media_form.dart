@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart'
 import 'package:uuid/uuid.dart';
 
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/services/form_draft_files.dart';
 import 'package:broker_wallet/src/services/media_parent.dart';
 import 'package:broker_wallet/src/services/media_pick_recovery.dart';
 import 'package:broker_wallet/src/services/offer_media_cache_identity.dart';
@@ -65,16 +66,25 @@ class PrivateMediaForm {
     OfferMediaPicker? picker,
     Future<OfferMediaSource?> Function(BuildContext context, int remaining)?
         chooseSource,
+    Future<void> Function()? beforePicker,
+    VoidCallback? afterPicker,
   })  : _store = store,
         _onChanged = onChanged,
         _picker = picker ?? OfferMediaPicker(),
-        _chooseSource = chooseSource;
+        _chooseSource = chooseSource,
+        _beforePicker = beforePicker,
+        _afterPicker = afterPicker;
 
   final PrivateMediaStore _store;
   final VoidCallback _onChanged;
   final OfferMediaPicker _picker;
   final Future<OfferMediaSource?> Function(BuildContext context, int remaining)?
       _chooseSource;
+
+  /// The form writes its draft before a picker opens, so a pick that
+  /// outlives the app has a form to come back to.
+  final Future<void> Function()? _beforePicker;
+  final VoidCallback? _afterPicker;
 
   MediaParent get parent => _store.parent;
 
@@ -94,8 +104,9 @@ class PrivateMediaForm {
   String? get recordId => _recordId;
   set recordId(String? value) => _recordId = value;
 
-  /// This form while its record has no id yet (see [MediaPickOrigin]).
-  final String _pickSession = const Uuid().v4();
+  /// This form while its record has no id yet (see [MediaPickOrigin]). Its
+  /// draft keeps it, so the same form is recognised after a restart.
+  String _pickSession = const Uuid().v4();
 
   /// Which form a picker opened here belongs to: this account, this kind of
   /// record, and this record — or this form, until the record has an id.
@@ -296,6 +307,50 @@ class PrivateMediaForm {
     _notify();
   }
 
+  /// Whether Save has something to send or remove.
+  bool get hasUnsavedChoice =>
+      _drafts.isNotEmpty ||
+      _removedExistingIds.isNotEmpty ||
+      _cancelledUploadIds.isNotEmpty;
+
+  /// What the form's draft keeps about its photos and videos.
+  Map<String, Object?> exportChoice() => {
+        'session': _pickSession,
+        'files': encodeMediaDrafts(_drafts),
+        'removed': _removedExistingIds.toList(),
+        'cancelled': _cancelledUploadIds.toList(),
+      };
+
+  /// Puts a kept choice back; false when a chosen file is gone.
+  Future<bool> restoreChoice(Object? kept) async {
+    if (kept is! Map) return true;
+    final session = kept['session'];
+    if (session is String) _pickSession = session;
+    try {
+      // A file already handed to the queue is not a missing file.
+      await _store.loadUploads();
+    } catch (_) {}
+    if (_disposed) return true;
+    final decoded = decodeMediaDrafts(kept['files'], skip: {
+      for (final draft in _drafts) draft.mediaObjectId,
+      for (final ref in _pendingUploads) ref.mediaObjectId,
+    });
+    _drafts.addAll(decoded.drafts);
+    _removedExistingIds.addAll(keptIds(kept['removed']));
+    _cancelledUploadIds.addAll(keptIds(kept['cancelled']));
+    _notify();
+    await _recoverLostSelection();
+    return decoded.complete;
+  }
+
+  /// Back to the media the record has.
+  void discardChoice() {
+    _drafts.clear();
+    _removedExistingIds.clear();
+    _cancelledUploadIds.clear();
+    _notify();
+  }
+
   /// Retries the queued upload at [index] of [items].
   void retryAt(int index) {
     final current = items;
@@ -334,6 +389,7 @@ class PrivateMediaForm {
             );
       if (source == null || !context.mounted) return;
       final origin = _pickOrigin;
+      await _beforePicker?.call();
       switch (source) {
         case OfferMediaSource.gallery:
           picked = await _picker.pickFromGallery(
@@ -358,6 +414,8 @@ class PrivateMediaForm {
         _toast(loc.translate('offerMediaPickerFailed'), Colors.red);
       }
       return;
+    } finally {
+      _afterPicker?.call();
     }
     if (picked.isEmpty) return; // Cancelled in the picker.
 

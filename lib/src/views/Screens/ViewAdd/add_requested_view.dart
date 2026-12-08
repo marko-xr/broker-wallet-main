@@ -18,6 +18,7 @@ import 'package:broker_wallet/src/common/localization/localization_delegate.dart
 import 'package:broker_wallet/src/common/enums/add_requested_mode.dart';
 import 'package:broker_wallet/src/common/data/room_count.dart';
 import 'package:broker_wallet/src/data/models/ScreensModel/request_model.dart';
+import 'package:broker_wallet/src/views/Widgets/unsaved_form_guard.dart';
 
 class AddRequestedView extends StatelessWidget {
   final AddRequestedMode mode;
@@ -51,7 +52,7 @@ class AddRequestedView extends StatelessWidget {
             resizeToAvoidBottomInset: false, // Prevent keyboard from moving
 
             appBar: AppBar(
-              leading: const BackArrowButton(),
+              leading: BackArrowButton(onPressed: () => vm.cancel(context)),
               title: Text(
                   vm.isEditMode
                       ? localization.translate('editRequest')
@@ -61,200 +62,206 @@ class AddRequestedView extends StatelessWidget {
               elevation: 0,
               backgroundColor: colors.formPage,
             ),
-            body: LayoutBuilder(
-              builder: (context, constraints) {
-                // Detect keyboard visibility
-                final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
-                // Save rests on the keyboard only while a field still fits
-                // above it; otherwise it stays hidden while typing.
-                final showActions = keyboardHeight == 0 ||
-                    SaveCancelButtons.fitsAboveKeyboard(context,
-                        bodyHeight: constraints.maxHeight,
-                        keyboard: keyboardHeight);
+            body: UnsavedFormGuard(
+              draft: vm.draft,
+              saving: vm.isLoading,
+              onLeave: () => vm.cancel(context),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // Detect keyboard visibility
+                  final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
+                  // Save rests on the keyboard only while a field still fits
+                  // above it; otherwise it stays hidden while typing.
+                  final showActions = keyboardHeight == 0 ||
+                      SaveCancelButtons.fitsAboveKeyboard(context,
+                          bodyHeight: constraints.maxHeight,
+                          keyboard: keyboardHeight);
 
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Scrollable content. With the keyboard open it ends
-                    // above the actions, so a focused field is never
-                    // scrolled in behind them.
-                    Positioned.fill(
-                      bottom: keyboardHeight > 0
-                          ? keyboardHeight +
-                              (showActions
-                                  ? SaveCancelButtons.heightOf(context)
-                                  : 0)
-                          : 0,
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.only(
-                          left: 16,
-                          right: 16,
-                          top: 8,
-                          bottom: keyboardHeight > 0
-                              ? 20
-                              : SaveCancelButtons.clearanceOf(context),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Rent/Sell tab
-                            _RentSellTabs(
-                              tab: vm.tab,
-                              onChanged: vm.setTab,
-                              localization: localization,
-                            ),
-                            // What the property is first, then its size and
-                            // budget, then where, and last the contact and the
-                            // broker's own notes.
-                            const SizedBox(height: 18),
-                            _Label(localization
-                                .translate('typeOfRequestPropertiesAlt')),
-                            _TypeChips(
-                              type: vm.propertyType,
-                              onSelect: vm.setPropertyType,
-                              localization: localization,
-                            ),
-                            // Dynamic label and chips for specific property type
-                            if (vm.propertyType != null) ...[
-                              const SizedBox(height: 18),
-                              // Dynamic label and chips for specific property type
-                              _Label(
-                                localization
-                                    .translate('selectSpecificPropertyFor')
-                                    .replaceFirst(
-                                        '{propertyType}',
-                                        localization.translate(
-                                            _propertyTypeLabel(
-                                                vm.propertyType))),
-                              ),
-                              _SpecificPropertyTypeChips(
-                                types: vm
-                                    .getSpecificPropertyTypes(vm.propertyType),
-                                selected: vm.selectedSpecificPropertyType,
-                                onSelect: vm.selectSpecificPropertyType,
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Scrollable content. With the keyboard open it ends
+                      // above the actions, so a focused field is never
+                      // scrolled in behind them.
+                      Positioned.fill(
+                        bottom: keyboardHeight > 0
+                            ? keyboardHeight +
+                                (showActions
+                                    ? SaveCancelButtons.heightOf(context)
+                                    : 0)
+                            : 0,
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.only(
+                            left: 16,
+                            right: 16,
+                            top: 8,
+                            bottom: keyboardHeight > 0
+                                ? 20
+                                : SaveCancelButtons.clearanceOf(context),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FormDraftNoticeBanner(vm.draft),
+                              // Rent/Sell tab
+                              _RentSellTabs(
+                                tab: vm.tab,
+                                onChanged: vm.setTab,
                                 localization: localization,
                               ),
-                            ],
-
-                            // Conditional rooms and bathrooms sections
-                            if (_shouldShowRoomsAndBaths(
-                                vm.selectedSpecificPropertyType)) ...[
+                              // What the property is first, then its size and
+                              // budget, then where, and last the contact and the
+                              // broker's own notes.
                               const SizedBox(height: 18),
-                              _Label(localization.translate('numberOfRooms')),
-                              _NumbersRow(
-                                count: RoomCount.orMore,
-                                selected: vm.rooms,
-                                onSelect: vm.selectRooms,
-                                lastIsOrMore: true,
+                              _Label(localization
+                                  .translate('typeOfRequestPropertiesAlt')),
+                              _TypeChips(
+                                type: vm.propertyType,
+                                onSelect: vm.setPropertyType,
+                                localization: localization,
                               ),
-                              const SizedBox(height: 18),
-                              _Label(
-                                  localization.translate('numberOfBathrooms')),
-                              _NumbersRow(
-                                count: 6,
-                                selected: vm.baths,
-                                onSelect: vm.selectBaths,
-                              ),
-                            ],
-                            const SizedBox(height: 18),
-                            _Label(localization.translate('squareFootage')),
-                            _SquareFootageBox(
-                              value: vm.squareFootage,
-                              onChanged: vm.setSquareFootage,
-                              hint: localization.translate('squareFootageHint'),
-                            ),
-                            const SizedBox(height: 18),
-                            _Label(localization.translate('priceRange')),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _PriceBox(
-                                    value: vm.minPrice,
-                                    onChanged: (v) => vm.minPrice = v,
-                                    hint:
-                                        localization.translate('minimumPrice'),
-                                  ),
+                              // Dynamic label and chips for specific property type
+                              if (vm.propertyType != null) ...[
+                                const SizedBox(height: 18),
+                                // Dynamic label and chips for specific property type
+                                _Label(
+                                  localization
+                                      .translate('selectSpecificPropertyFor')
+                                      .replaceFirst(
+                                          '{propertyType}',
+                                          localization.translate(
+                                              _propertyTypeLabel(
+                                                  vm.propertyType))),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _PriceBox(
-                                    value: vm.maxPrice,
-                                    onChanged: (v) => vm.maxPrice = v,
-                                    hint:
-                                        localization.translate('maximumPrice'),
-                                  ),
+                                _SpecificPropertyTypeChips(
+                                  types: vm
+                                      .getSpecificPropertyTypes(vm.propertyType),
+                                  selected: vm.selectedSpecificPropertyType,
+                                  onSelect: vm.selectSpecificPropertyType,
+                                  localization: localization,
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 18),
-                            _Label(localization.translate('selectTheCity')),
-                            _CityChips(
-                              cities: vm.cities,
-                              selected: vm.selectedCity,
-                              onSelect: vm.selectCity,
-                              localization: localization,
-                            ),
-                            const SizedBox(height: 18),
-                            _Label(localization.translate('locationDescription')),
-                            _LocationInput(
-                              value: vm.location,
-                              onChanged: (v) => vm.location = v,
-                              hint: localization.translate('locationHint'),
-                            ),
-                            const SizedBox(height: 18),
-                            _Label(localization.translate('phoneNumber')),
-                            PhoneInputWidget(
-                              countryCode: vm.countryCode,
-                              value: vm.phone,
-                              onChanged: vm.setPhone,
-                              localization: localization,
-                              phoneError: vm.phoneError,
-                              showError: vm.phone.isNotEmpty,
-                              filled: true,
-                            ),
-                            const SizedBox(height: 18),
-                            _Label(localization.translate('notes')),
-                            _NotesBox(
-                              value: vm.notes,
-                              onChanged: (v) => vm.notes = v,
-                              hint: localization.translate('notesHint'),
-                            ),
-                            // On Add only: a saved record's reminder is
-                            // changed on its Details screen.
-                            if (!vm.isEditMode) ...[
-                              const SizedBox(height: 18),
-                              _Label(
-                                  localization.translate('followUpReminder')),
-                              FollowUpReminderField(
-                                draft: vm.reminder,
-                                onChanged: vm.setReminder,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
 
-                    // Floating actions: nothing behind them. With the
-                    // keyboard open they sit just above it, so Save stays
-                    // in reach while typing.
-                    if (showActions)
-                      Positioned(
-                        bottom: keyboardHeight,
-                        left: 0,
-                        right: 0,
-                        child: SaveCancelButtons(
-                          pageColor: colors.formPage,
-                          isLoading: vm.isLoading,
-                          isEnabled: vm.hasAnyContent,
-                          isEditMode: mode == AddRequestedMode.edit,
-                          onSave: () => vm.save(context),
-                          onCancel: () => vm.cancel(context),
+                              // Conditional rooms and bathrooms sections
+                              if (_shouldShowRoomsAndBaths(
+                                  vm.selectedSpecificPropertyType)) ...[
+                                const SizedBox(height: 18),
+                                _Label(localization.translate('numberOfRooms')),
+                                _NumbersRow(
+                                  count: RoomCount.orMore,
+                                  selected: vm.rooms,
+                                  onSelect: vm.selectRooms,
+                                  lastIsOrMore: true,
+                                ),
+                                const SizedBox(height: 18),
+                                _Label(
+                                    localization.translate('numberOfBathrooms')),
+                                _NumbersRow(
+                                  count: 6,
+                                  selected: vm.baths,
+                                  onSelect: vm.selectBaths,
+                                ),
+                              ],
+                              const SizedBox(height: 18),
+                              _Label(localization.translate('squareFootage')),
+                              _SquareFootageBox(
+                                value: vm.squareFootage,
+                                onChanged: vm.setSquareFootage,
+                                hint: localization.translate('squareFootageHint'),
+                              ),
+                              const SizedBox(height: 18),
+                              _Label(localization.translate('priceRange')),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _PriceBox(
+                                      value: vm.minPrice,
+                                      onChanged: (v) => vm.minPrice = v,
+                                      hint:
+                                          localization.translate('minimumPrice'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _PriceBox(
+                                      value: vm.maxPrice,
+                                      onChanged: (v) => vm.maxPrice = v,
+                                      hint:
+                                          localization.translate('maximumPrice'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 18),
+                              _Label(localization.translate('selectTheCity')),
+                              _CityChips(
+                                cities: vm.cities,
+                                selected: vm.selectedCity,
+                                onSelect: vm.selectCity,
+                                localization: localization,
+                              ),
+                              const SizedBox(height: 18),
+                              _Label(localization.translate('locationDescription')),
+                              _LocationInput(
+                                value: vm.location,
+                                onChanged: (v) => vm.location = v,
+                                hint: localization.translate('locationHint'),
+                              ),
+                              const SizedBox(height: 18),
+                              _Label(localization.translate('phoneNumber')),
+                              PhoneInputWidget(
+                                countryCode: vm.countryCode,
+                                value: vm.phone,
+                                onChanged: vm.setPhone,
+                                localization: localization,
+                                phoneError: vm.phoneError,
+                                showError: vm.phone.isNotEmpty,
+                                filled: true,
+                              ),
+                              const SizedBox(height: 18),
+                              _Label(localization.translate('notes')),
+                              _NotesBox(
+                                value: vm.notes,
+                                onChanged: (v) => vm.notes = v,
+                                hint: localization.translate('notesHint'),
+                              ),
+                              // On Add only: a saved record's reminder is
+                              // changed on its Details screen.
+                              if (!vm.isEditMode) ...[
+                                const SizedBox(height: 18),
+                                _Label(
+                                    localization.translate('followUpReminder')),
+                                FollowUpReminderField(
+                                  draft: vm.reminder,
+                                  onChanged: vm.setReminder,
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
-                  ],
-                );
-              },
+
+                      // Floating actions: nothing behind them. With the
+                      // keyboard open they sit just above it, so Save stays
+                      // in reach while typing.
+                      if (showActions)
+                        Positioned(
+                          bottom: keyboardHeight,
+                          left: 0,
+                          right: 0,
+                          child: SaveCancelButtons(
+                            pageColor: colors.formPage,
+                            isLoading: vm.isLoading,
+                            isEnabled: vm.hasAnyContent,
+                            isEditMode: mode == AddRequestedMode.edit,
+                            onSave: () => vm.save(context),
+                            onCancel: () => vm.cancel(context),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           );
         },

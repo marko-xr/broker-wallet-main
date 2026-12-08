@@ -139,6 +139,10 @@ class PlanAttachmentFormController {
   /// withdrawal should tell it.
   bool _draftTouched = false;
   bool _removeRequested = false;
+
+  /// The plan a removal brought back from a draft is about, until the
+  /// server has said what the record holds.
+  String? _keptRemovalId;
   bool _working = false;
   PlanAttachmentFailure? _failure;
   int _refreshGeneration = 0;
@@ -243,7 +247,8 @@ class PlanAttachmentFormController {
       final current =
           await _transport.fetchCurrent(parent: parent, parentId: recordId);
       if (_disposed || generation != _refreshGeneration || _working) return;
-      final previousId = _existing?.mediaObjectId;
+      final previousId = _existing?.mediaObjectId ?? _keptRemovalId;
+      _keptRemovalId = null;
       _existing = current;
       _existingResolved = true;
       // A removal was asked for one plan; if another replaced it meanwhile the
@@ -308,6 +313,81 @@ class PlanAttachmentFormController {
     _failure = null;
     _notify();
   }
+
+  /// Whether the form chose something about the plan that is not saved.
+  bool get hasUnsavedChoice => _draft != null || _removeRequested;
+
+  /// The unsaved choice as a form's draft keeps it; null when there is none.
+  Map<String, Object?>? exportChoice() {
+    final draft = _draft;
+    if (draft != null) {
+      return {
+        'id': draft.mediaObjectId,
+        'path': draft.path,
+        'kind': draft.kind.name,
+        'type': draft.contentType,
+        'bytes': draft.byteLength,
+        'name': draft.displayName,
+        'temp': draft.ownedTempPath,
+        'sent': _draftTouched,
+      };
+    }
+    if (!_removeRequested) return null;
+    return {'remove': _existing?.mediaObjectId ?? _keptRemovalId};
+  }
+
+  /// Puts a kept choice back; false when the chosen file is gone.
+  bool restoreChoice(Object? kept) {
+    if (_disposed || _working || _draft != null || kept is! Map) return true;
+    if (kept.containsKey('remove')) {
+      final target = kept['remove'];
+      // Another plan since: the removal no longer means anything.
+      if (target is! String ||
+          (_existingResolved && _existing?.mediaObjectId != target)) {
+        return true;
+      }
+      _removeRequested = true;
+      _keptRemovalId = target;
+      _notify();
+      return true;
+    }
+    final id = kept['id'];
+    final path = kept['path'];
+    final type = kept['type'];
+    final bytes = kept['bytes'];
+    final kind = PlanAttachmentKind.values.asNameMap()[kept['kind']];
+    if (id is! String ||
+        path is! String ||
+        type is! String ||
+        bytes is! int ||
+        kind == null) {
+      return true;
+    }
+    if (!File(path).existsSync()) return false;
+    _draft = PlanAttachmentDraft(
+      mediaObjectId: id,
+      path: path,
+      kind: kind,
+      contentType: type,
+      byteLength: bytes,
+      displayName: kept['name'] as String?,
+      ownedTempPath: kept['temp'] as String?,
+    );
+    _draftTouched = kept['sent'] == true;
+    _removeRequested = false;
+    _failure = null;
+    _notify();
+    return true;
+  }
+
+  /// Back to the plan the record has.
+  void discardChoice() {
+    if (_draft != null) removeSelection();
+    keepExisting();
+  }
+
+  /// The form's draft keeps the chosen file: [dispose] must leave it be.
+  void detachForDraft() => _draft = null;
 
   /// Sends what the form chose, after the record itself has been saved.
   ///

@@ -44,9 +44,9 @@ class MediaPickOrigin {
   /// The record the picked media is for, when it exists.
   final String? recordId;
 
-  /// The form, while its record does not exist yet. A form lives only as long
-  /// as the app process, so a pick lost with the process can never return to
-  /// it.
+  /// The form, while its record does not exist yet. Its draft keeps this id,
+  /// so the form brought back after a restart is recognised as the same one,
+  /// and a form opened fresh is not.
   final String? formSessionId;
 
   Map<String, Object> toJson() => {
@@ -152,9 +152,9 @@ class ToolPickOrigin {
 /// 2. Once per process, at start-up and before any picker can open again,
 ///    [reconcile] takes Android's result and keeps it under the origin that
 ///    was pending when the app stopped. A result with no pending origin came
-///    from another picker in the app and is not adopted; one picked on a form
-///    for a record not yet saved is not adopted either, since that form did
-///    not survive the restart.
+///    from another picker in the app and is not adopted. One picked on a form
+///    for a record not yet saved waits for that form's own session id, which
+///    only its restored draft has.
 /// 3. A form asks with [take] for exactly its own origin — the same account,
 ///    kind of record and record. Anything else stays kept for its own form;
 ///    what is taken is handed out once.
@@ -225,7 +225,7 @@ class MediaPickRecovery {
         return;
       }
       final pending = _decodeOrigin(pendingRaw);
-      if (pending == null || pending.recordId == null) return;
+      if (pending == null) return;
       await prefs.setString(
         keptResultKey,
         jsonEncode({'origin': pending.toJson(), 'files': paths}),

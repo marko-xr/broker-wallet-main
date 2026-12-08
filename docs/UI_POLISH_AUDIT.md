@@ -132,6 +132,27 @@ Not checked: no analyzer, test run or build after this pass.
 
 Not checked: no analyzer, test run, build or device run.
 
+### Unsaved forms: ask before leaving, keep a draft (2026-12-08)
+
+Covers the seven forms (Offer, Request, Owner, Broker, Office, Watchman, Quotation), new and edit.
+
+- **Leaving** by the back arrow, Cancel or the phone's back asks "Discard changes?" only when something differs from
+  what the form opened with. While a save runs the form stays; a record still loading can be left. iOS swipe-back is
+  off while there is something to lose.
+- **Sudden exit** (app closed or killed, sent to the background, signed out, replaced by another screen): the form is
+  written to the phone, encrypted (`FormDraftStore`), and filled in again the next time **the same form** is opened,
+  with a banner and "Start over". The app still starts at Home.
+- A draft belongs to one account (and one record when editing), is removed on save, discard, Start over or account
+  deletion, and expires after 7 days. An edit draft is dropped if the record changed meanwhile.
+- Chosen photos, plans and the logo come back while their files are still on the phone; otherwise the banner says so.
+  A photo Android hands back after closing the app mid-pick now returns to the restored new form.
+- A retry after a lost answer does not create a second record: the draft keeps the new record's id.
+
+Not covered: Edit Profile and the one-field dialogs and sheets.
+
+Not checked: no analyzer, test run, build or device run (new `test/forms/form_draft_test.dart` and
+`unsaved_form_guard_test.dart` have never run).
+
 Everything below is the plan as approved in principle; ids refer to it.
 
 

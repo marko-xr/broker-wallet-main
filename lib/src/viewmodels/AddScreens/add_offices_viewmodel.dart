@@ -12,6 +12,8 @@ import '../../common/enums/add_offices_mode.dart';
 import '../../data/models/ScreensModel/offices_model.dart';
 import '../../services/ScreenServices/office_service.dart';
 import 'package:broker_wallet/src/common/routes/leave_form.dart';
+import 'package:broker_wallet/src/viewmodels/form_draft.dart';
+import 'package:broker_wallet/src/views/Widgets/unsaved_form_guard.dart';
 
 class AddOfficesViewModel extends ChangeNotifier
     implements LocationCapableViewModel {
@@ -27,6 +29,63 @@ class AddOfficesViewModel extends ChangeNotifier
   OfficeModel? _originalOffice;
   bool get isEditMode => _isEditMode;
 
+  /// What has not been saved: asked about on leaving, and kept on the phone
+  /// so that a sudden exit loses nothing.
+  late final FormDraft draft = FormDraft(
+    form: 'office',
+    changes: this,
+    fields: () => {
+      'officeName': officeName,
+      'managerName': managerName,
+      'countryCode': countryCode,
+      'phone': _phone,
+      'location': officeLocation,
+      'notes': notes,
+      'pickUp': _pickUpLocation,
+      'latitude': _pickUpLatitude,
+      'longitude': _pickUpLongitude,
+      'address': _pickUpAddress,
+    },
+    // A retry after a restart must name the same record, never a second one.
+    kept: () => {'createId': _pendingCreateId},
+    restore: (fields, kept) async {
+      _applyDraftFields(fields);
+      _pendingCreateId = kept['createId'] as String?;
+      notifyListeners();
+      return true;
+    },
+    reset: (fields) async {
+      _applyDraftFields(fields);
+      _pendingCreateId = null;
+      notifyListeners();
+    },
+  );
+
+  void _applyDraftFields(Map<String, dynamic> fields) {
+    String text(String key) => fields[key] as String? ?? '';
+    officeName = text('officeName');
+    managerName = text('managerName');
+    countryCode = text('countryCode');
+    _phone = text('phone');
+    officeLocation = text('location');
+    notes = text('notes');
+    _pickUpLocation = text('pickUp');
+    _pickUpLatitude = (fields['latitude'] as num?)?.toDouble();
+    _pickUpLongitude = (fields['longitude'] as num?)?.toDouble();
+    _pickUpAddress = text('address');
+    _validatePhone(_phone);
+  }
+
+  @override
+  void dispose() {
+    draft.dispose();
+    super.dispose();
+  }
+
+  void _startDraft() => unawaited(
+        draft.start(recordId: _isEditMode ? officeId : null),
+      );
+
   // Constructor
   AddOfficesViewModel({
     this.mode = AddOfficesMode.add,
@@ -38,10 +97,13 @@ class AddOfficesViewModel extends ChangeNotifier
       if (officeData != null) {
         // Use pre-loaded data for instant UI fill
         _prefillFormWithOffice(officeData);
+        _startDraft();
       } else if (officeId != null) {
         // Fallback: load from network (with delayed spinner)
         _loadOfficeForEdit();
       }
+    } else {
+      _startDraft();
     }
   }
 
@@ -322,12 +384,14 @@ class AddOfficesViewModel extends ChangeNotifier
 
     // Kept across retries: a lost answer can then never create a second one.
     _pendingCreateId ??= _officeService.newRecordId();
+    await draft.flush();
     final newOfficeId =
         await _officeService.saveOffice(office, recordId: _pendingCreateId);
     if (newOfficeId == null) {
       throw Exception('Failed to save office');
     }
     _pendingCreateId = null;
+    unawaited(draft.close());
     await CoreEntityQuotaBridge.recordCreated(section: 'offices');
     return true;
   }
@@ -335,6 +399,7 @@ class AddOfficesViewModel extends ChangeNotifier
   // Handle edit mode
   Future<void> _handleEditMode(OfficeModel office) async {
     await _officeService.updateOffice(officeId!, office);
+    unawaited(draft.close());
   }
 
   // Basic validation
@@ -365,6 +430,7 @@ class AddOfficesViewModel extends ChangeNotifier
 
       if (office != null) {
         _prefillFormWithOffice(office);
+        _startDraft();
       }
     } catch (e) {
       delayTimer.cancel();
@@ -408,35 +474,7 @@ class AddOfficesViewModel extends ChangeNotifier
     return phoneNumber;
   }
 
-  // Cancel with confirmation if there's data
-  void cancel(BuildContext context) {
-    if (hasAnyContent) {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          final loc = AppLocalizations.of(context);
-          return AlertDialog(
-            title: Text(loc.translate('discardChanges')),
-            content: Text(loc.translate('discardChangesCancelMessage')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(loc.translate('stay')),
-              ),
-              TextButton(
-                onPressed: () {
-                  final router = GoRouter.of(context);
-                  Navigator.of(context).pop();
-                  leaveForm(router);
-                },
-                child: Text(loc.translate('discard')),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      leaveForm(GoRouter.of(context));
-    }
-  }
+  /// Leaves the form, asking first when something would be lost.
+  void cancel(BuildContext context) =>
+      unawaited(leaveUnsavedForm(context, draft, saving: isLoading));
 }

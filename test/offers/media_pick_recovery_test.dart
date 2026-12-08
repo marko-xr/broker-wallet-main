@@ -248,15 +248,17 @@ void main() {
     });
 
     test(
-        'a pick on a form for a record not yet saved is not adopted after the '
-        'restart: that form is gone', () async {
+        'a pick on a form for a record not yet saved waits for that form: '
+        'only its restored draft has its session id', () async {
       final fresh = _origin(record: null);
-      final recovery = restart(pending: fresh, files: [_jpeg('new.jpg')]);
+      final photo = _jpeg('new.jpg');
+      final recovery = restart(pending: fresh, files: [photo]);
 
-      expect(await recovery.take(fresh), isEmpty);
       expect(await recovery.take(_origin(record: null, session: 'form-2')),
-          isEmpty);
-      expect(await _stored(MediaPickRecovery.keptResultKey), isNull);
+          isEmpty,
+          reason: 'a form opened fresh is another form');
+      expect((await recovery.take(fresh)).map((f) => f.path), [photo.path]);
+      expect(await recovery.take(fresh), isEmpty);
       expect(await _stored(MediaPickRecovery.pendingOriginKey), isNull);
     });
 

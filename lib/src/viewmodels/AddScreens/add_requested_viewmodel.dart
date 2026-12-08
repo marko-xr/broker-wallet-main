@@ -11,6 +11,8 @@ import '../../common/localization/localization_delegate.dart';
 import '../../data/models/ScreensModel/request_model.dart';
 import '../../services/ScreenServices/request_service.dart';
 import 'package:broker_wallet/src/common/routes/leave_form.dart';
+import 'package:broker_wallet/src/viewmodels/form_draft.dart';
+import 'package:broker_wallet/src/views/Widgets/unsaved_form_guard.dart';
 import 'package:broker_wallet/src/data/models/follow_up_reminder.dart';
 import 'package:broker_wallet/src/repositories/follow_up_reminder_repository.dart';
 import 'package:broker_wallet/src/viewmodels/follow_up_reminder_draft.dart';
@@ -27,6 +29,74 @@ class AddRequestedViewModel extends ChangeNotifier {
   final AddRequestedMode _mode;
   final String? _editRequestId;
   RequestModel? _originalRequest;
+
+  /// What has not been saved: asked about on leaving, and kept on the phone
+  /// so that a sudden exit loses nothing.
+  late final FormDraft draft = FormDraft(
+    form: 'request',
+    changes: this,
+    fields: () => {
+      'tab': tab.name,
+      'city': selectedCity,
+      'areas': List<String>.of(selectedAreas),
+      'location': _location,
+      'countryCode': countryCode,
+      'phone': _phone,
+      'minPrice': _minPrice,
+      'maxPrice': _maxPrice,
+      'squareFootage': _squareFootage,
+      'notes': _notes,
+      'propertyType': propertyType?.name,
+      'specificType': selectedSpecificPropertyType,
+      'rooms': rooms,
+      'baths': baths,
+      'remindAt': reminder.remindAt?.toIso8601String(),
+    },
+    // A retry after a restart must name the same record, never a second one.
+    kept: () => {'createId': _pendingCreateId},
+    restore: (fields, kept) async {
+      _applyDraftFields(fields);
+      _pendingCreateId = kept['createId'] as String?;
+      notifyListeners();
+      return true;
+    },
+    reset: (fields) async {
+      _applyDraftFields(fields);
+      _pendingCreateId = null;
+      notifyListeners();
+    },
+  );
+
+  void _applyDraftFields(Map<String, dynamic> fields) {
+    String text(String key) => fields[key] as String? ?? '';
+    tab = RequestTab.values.asNameMap()[fields['tab']] ?? RequestTab.rent;
+    selectedCity = text('city');
+    selectedAreas = [...?(fields['areas'] as List?)?.whereType<String>()];
+    _location = text('location');
+    countryCode = text('countryCode');
+    _phone = text('phone');
+    _minPrice = text('minPrice');
+    _maxPrice = text('maxPrice');
+    _squareFootage = text('squareFootage');
+    _notes = text('notes');
+    propertyType = PropertyType.values.asNameMap()[fields['propertyType']];
+    selectedSpecificPropertyType = text('specificType');
+    rooms = fields['rooms'] as int? ?? 1;
+    baths = fields['baths'] as int? ?? 1;
+    // A time that has passed meanwhile is said at once, under the field.
+    reminder.choose(DateTime.tryParse(text('remindAt')));
+    _validatePhone(_phone);
+  }
+
+  @override
+  void dispose() {
+    draft.dispose();
+    super.dispose();
+  }
+
+  void _startDraft() => unawaited(
+        draft.start(recordId: isEditMode ? _editRequestId : null),
+      );
 
   // Constructor
   AddRequestedViewModel({
@@ -45,10 +115,13 @@ class AddRequestedViewModel extends ChangeNotifier {
         // Use pre-loaded data for instant UI fill
         _originalRequest = requestData;
         _prefillFormWithRequest(requestData);
+        _startDraft();
       } else if (_editRequestId != null) {
         // Fallback: load from network (with delayed spinner)
         _loadRequestForEdit();
       }
+    } else {
+      _startDraft();
     }
   }
 
@@ -83,6 +156,7 @@ class AddRequestedViewModel extends ChangeNotifier {
       if (request != null) {
         _originalRequest = request;
         _prefillFormWithRequest(request);
+        _startDraft();
       }
     } catch (e) {
       delayTimer.cancel();
@@ -523,6 +597,7 @@ class AddRequestedViewModel extends ChangeNotifier {
     );
 
     await _requestService.updateRequest(_editRequestId!, updatedRequest);
+    unawaited(draft.close());
 
     if (context.mounted) {
       await _handleSuccessfulEditSave(context, updatedRequest);
@@ -556,11 +631,13 @@ class AddRequestedViewModel extends ChangeNotifier {
     final request = _createRequestModel();
     // Kept across retries: a lost answer can then never create a second one.
     _pendingCreateId ??= _requestService.newRecordId();
+    await draft.flush();
     final requestId =
         await _requestService.saveRequest(request, recordId: _pendingCreateId);
 
     if (requestId != null) {
       _pendingCreateId = null;
+      unawaited(draft.close());
       await CoreEntityQuotaBridge.recordCreated(section: 'requests');
       // The reminder never undoes the saved Request.
       final reminderFailure = await reminder.commit(requestId);
@@ -576,38 +653,9 @@ class AddRequestedViewModel extends ChangeNotifier {
     }
   }
 
-  // Cancel with confirmation if there's data
-  void cancel(BuildContext context) {
-    if (hasAnyContent || reminder.remindAt != null) {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          final loc = AppLocalizations.of(context);
-          return AlertDialog(
-            title: Text(loc.translate('discardChanges')),
-            content: Text(loc.translate('areYouSureDiscard')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(loc.translate('keepEditing')),
-              ),
-              TextButton(
-                onPressed: () {
-                  final router = GoRouter.of(context);
-                  Navigator.of(context).pop();
-                  leaveForm(router);
-                },
-                child: Text(loc.translate('discard')),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      leaveForm(GoRouter.of(context));
-    }
-  }
+  /// Leaves the form, asking first when something would be lost.
+  void cancel(BuildContext context) =>
+      unawaited(leaveUnsavedForm(context, draft, saving: isLoading));
 
   void _showToast(String message, Color bgColor) {
     Fluttertoast.showToast(

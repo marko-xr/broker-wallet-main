@@ -28,11 +28,101 @@ import 'package:broker_wallet/src/viewmodels/private_media_form.dart';
 import '../../data/models/ScreensModel/owners_model.dart';
 import '../../services/ScreenServices/owner_service.dart';
 import 'package:broker_wallet/src/common/routes/leave_form.dart';
+import 'package:broker_wallet/src/viewmodels/form_draft.dart';
+import 'package:broker_wallet/src/views/Widgets/unsaved_form_guard.dart';
 
 class AddOwnersViewModel extends ChangeNotifier
     implements LocationCapableViewModel {
   final OwnerService _ownerService;
   final CleanMediaService _cleanMediaService = CleanMediaService();
+
+  /// What has not been saved: asked about on leaving, and kept on the phone
+  /// so that a sudden exit loses nothing.
+  late final FormDraft draft = FormDraft(
+    form: 'owner',
+    changes: this,
+    fields: () => {
+      'name': name,
+      'countryCode': countryCode,
+      'phone': _phone,
+      'propertyType': typeOfProperties,
+      'location': propertyLocation,
+      'notes': notes,
+      'pickUp': _pickUpLocation,
+      'latitude': _pickUpLatitude,
+      'longitude': _pickUpLongitude,
+      'address': _pickUpAddress,
+    },
+    kept: () => {
+      // A retry after a restart must name the same Owner, never a second one.
+      'ownerId': _ownerId,
+      'createdId': _createdOwnerId,
+      'media': _media?.exportChoice(),
+      'plan': _plan?.exportChoice(),
+    },
+    hasPendingFiles: () =>
+        (_media?.hasUnsavedChoice ?? false) ||
+        _selectedFiles.isNotEmpty ||
+        _removedMediaUrls.isNotEmpty ||
+        (_plan?.hasUnsavedChoice ?? false),
+    restore: _restoreDraft,
+    reset: _resetDraft,
+  );
+
+  void _startDraft() => unawaited(
+        draft.start(recordId: isEditMode ? _editOwnerId : null),
+      );
+
+  void _applyDraftFields(Map<String, dynamic> fields) {
+    String text(String key) => fields[key] as String? ?? '';
+    name = text('name');
+    countryCode = text('countryCode');
+    _phone = text('phone');
+    typeOfProperties = text('propertyType');
+    propertyLocation = text('location');
+    _restoreLocationChips();
+    notes = text('notes');
+    _pickUpLocation = text('pickUp');
+    _pickUpLatitude = (fields['latitude'] as num?)?.toDouble();
+    _pickUpLongitude = (fields['longitude'] as num?)?.toDouble();
+    _pickUpAddress = text('address');
+    _validatePhone(_phone);
+  }
+
+  Future<bool> _restoreDraft(
+    Map<String, dynamic> fields,
+    Map<String, dynamic> kept,
+  ) async {
+    _applyDraftFields(fields);
+    final ownerId = kept['ownerId'] as String?;
+    if (ownerId != null) {
+      _ownerId = ownerId;
+      _media?.recordId = ownerId;
+    }
+    _createdOwnerId = kept['createdId'] as String?;
+    var complete = _plan?.restoreChoice(kept['plan']) ?? true;
+    notifyListeners();
+    final media = _media;
+    if (media != null) {
+      final filesBack = await media.restoreChoice(kept['media']);
+      complete = complete && filesBack;
+    }
+    return complete;
+  }
+
+  Future<void> _resetDraft(Map<String, dynamic> fields) async {
+    _applyDraftFields(fields);
+    if (!isEditMode) {
+      _ownerId = null;
+      _createdOwnerId = null;
+      _media?.recordId = null;
+    }
+    _media?.discardChoice();
+    _selectedFiles.clear();
+    _removedMediaUrls.clear();
+    _plan?.discardChoice();
+    notifyListeners();
+  }
 
   // Edit mode properties
   final AddOwnersMode _mode;
@@ -63,6 +153,8 @@ class AddOwnersViewModel extends ChangeNotifier
         onChanged: _onMediaChanged,
         picker: mediaPicker,
         chooseSource: chooseMediaSource,
+        beforePicker: () => draft.hold(),
+        afterPicker: () => draft.release(),
       );
       // The land / plot plan: its own attachment, never a gallery item.
       _plan = createPlanAttachmentForm(
@@ -84,6 +176,8 @@ class AddOwnersViewModel extends ChangeNotifier
     }
     _media?.start(editRecordId: isEditMode ? _editOwnerId : null);
     _plan?.start(editRecordId: isEditMode ? _editOwnerId : null);
+    // After the media and plan exist: a kept draft may hold chosen files.
+    if (!isEditMode || ownerData != null) _startDraft();
   }
 
   // ---------------------------------------------------------------------------
@@ -143,6 +237,9 @@ class AddOwnersViewModel extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    // First, while the chosen files are still here to be written down.
+    draft.dispose();
+    if (draft.keptOnDispose) _plan?.detachForDraft();
     _media?.dispose();
     _plan?.dispose();
     super.dispose();
@@ -171,6 +268,7 @@ class AddOwnersViewModel extends ChangeNotifier
       if (owner != null) {
         _originalOwner = owner;
         _prefillFormWithOwner(owner);
+        _startDraft();
       }
     } catch (e) {
       delayTimer.cancel();
@@ -708,6 +806,7 @@ class AddOwnersViewModel extends ChangeNotifier
       }
       recordId = _ownerId ??= _ownerService.generateNewOwnerId();
     }
+    await draft.flush();
     media.recordId = recordId;
 
     final removed = media.removedIds;
@@ -733,6 +832,8 @@ class AddOwnersViewModel extends ChangeNotifier
       failedRemovalIds: result.failedRemovalIds,
       failedToQueueIds: result.failedToQueueIds,
     );
+    // The Owner is saved: only what did not go through is still unsaved.
+    draft.markSaved();
 
     // The land / plot plan is sent only now that the Owner is saved. It never
     // throws: a failure stays in the plan section with the chosen file, can be
@@ -741,6 +842,9 @@ class AddOwnersViewModel extends ChangeNotifier
     final planOutcome = plan == null
         ? const PlanCommitOutcome.nothing()
         : await plan.commit(recordId: recordId);
+    if (result.isComplete && planOutcome.isComplete) {
+      unawaited(draft.close());
+    }
 
     if (!context.mounted) return;
     if (!result.isComplete || !planOutcome.isComplete) {
@@ -798,6 +902,7 @@ class AddOwnersViewModel extends ChangeNotifier
 
     final updatedOwner = _createOwnerModel();
     await _ownerService.updateOwner(_editOwnerId, updatedOwner);
+    unawaited(draft.close());
 
     if (context.mounted) {
       await _handleSuccessfulEditSave(context, updatedOwner);
@@ -848,6 +953,7 @@ class AddOwnersViewModel extends ChangeNotifier
     );
 
     if (savedOwnerId.isNotEmpty) {
+      unawaited(draft.close());
       await CoreEntityQuotaBridge.recordCreated(section: 'owners');
 
       if (context.mounted) {
@@ -874,38 +980,9 @@ class AddOwnersViewModel extends ChangeNotifier
     return hasAnyContent;
   }
 
-  // Cancel with confirmation if there's data
-  void cancel(BuildContext context) {
-    if (hasAnyContent) {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          final loc = AppLocalizations.of(context);
-          return AlertDialog(
-            title: Text(loc.translate('discardChanges')),
-            content: Text(loc.translate('areYouSureDiscard')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(loc.translate('keepEditing')),
-              ),
-              TextButton(
-                onPressed: () {
-                  final router = GoRouter.of(context);
-                  Navigator.of(context).pop();
-                  leaveForm(router);
-                },
-                child: Text(loc.translate('discard')),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      leaveForm(GoRouter.of(context));
-    }
-  }
+  /// Leaves the form, asking first when something would be lost.
+  void cancel(BuildContext context) =>
+      unawaited(leaveUnsavedForm(context, draft, saving: isLoading));
 
   void _showToast(String message, Color bgColor) {
     Fluttertoast.showToast(

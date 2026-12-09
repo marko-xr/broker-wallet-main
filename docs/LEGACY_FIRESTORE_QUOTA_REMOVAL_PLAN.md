@@ -74,6 +74,45 @@ not undeploy it, and deleting a rules file does not change the rules that are
 live. Both still need the owner at a console — see
 `docs/FIRESTORE_SECURITY_FINDING.md` §10.
 
+## Verification, and the two failures that are not from this cleanup
+
+Run on this branch after the removal (Windows, `flutter test`):
+
+| Suite | Result |
+|---|---|
+| `flutter analyze` | **67 issues, every one `info`** - the same count as the baseline, and none in a file this cleanup touched |
+| `firebase_push_only_test` + `app_access_policy_test` | **39/39 pass** |
+| The four Toolkit source guards | **99/99 pass** |
+| `test/auth` | **829/829 pass** |
+| `test/notifications` | **103/103 pass** |
+| `test/subscription` + the Profile subscription UI | **pass** |
+| `test/android` signing guards | pass |
+
+Green tests here prove wiring and configuration. **They prove nothing about FCM or APNs delivery**, which is
+device acceptance and is recorded in `docs/NOTIFICATIONS_PRODUCTION_PLAN.md`.
+
+### FU-QUOTATION-EN-QUOTATIONID - confirmed pre-existing
+
+`test/quotation/quotation_legacy_removal_test.dart` fails with `en is missing quotationId`. Proven independent of
+this cleanup: the commit `81f59da` tree was exported read-only to a scratch directory with `git archive` (the
+working tree was never touched, reset or stashed) and the same test fails there with the **identical** message and
+the identical count, `+25 -1`. `quotationId` is a payload key in `add_quotation_viewmodel.dart`, not a localization
+key. Not fixed here: unrelated Quotation work is out of scope.
+
+### FU-IMAGEPDF-FLAKY-UNDER-LOAD - flaky, not a regression
+
+`test/image_to_pdf` fails differently from run to run, and never on a file this cleanup touched:
+
+- Under the full regression load on this branch: `image_pdf_viewmodel_test` failed twice
+  ("Clear all removes every private copy", "any change discards the draft").
+- The same suite run **alone** on this branch: those two pass and a different test fails
+  (`image_pdf_engine_test`, "a 24 megapixel photograph is processed and bounded by quality").
+- The baseline `81f59da`, same suite alone, run **twice**: **263/263 pass both times**.
+
+A different test failing on each run, and none of the three reading any changed file, makes this machine load and
+timing - the 24-megapixel case is the expensive one. It needs its own task: give those tests deterministic budgets
+instead of wall-clock tolerance.
+
 ## Generated plugin registrants — a policy conflict, left unresolved on purpose
 
 Removing `cloud_firestore` changed four files nobody writes by hand:

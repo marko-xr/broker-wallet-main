@@ -1,0 +1,14 @@
+# Cloudflare Pages headers for the public brand assets.
+#
+# Public, cacheable, immutable images. Nothing here is user data and nothing
+# here is ever personalised, so there is no Vary, no cookie and no signed URL.
+
+/brand/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+  Access-Control-Allow-Origin: *
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer

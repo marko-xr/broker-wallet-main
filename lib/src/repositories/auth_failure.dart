@@ -536,6 +536,108 @@ class AuthFailure implements Exception {
   /// [sb.AuthException] branch because it is a subclass of it, and its
   /// `reasons` list is deliberately not carried: the local policy already
   /// tells the user what a password needs, in their own language.
+  /// Maps a Supabase **email one-time code** failure to a typed outcome.
+  ///
+  /// Kept apart from the phone mapping, which reports an SMS provider
+  /// problem, and from [AuthFailure.fromSupabase], which matches on message
+  /// text. Only the code travels: the message is a fixed internal string and
+  /// the exception is not attached, so no provider text and no code value can
+  /// reach a screen or a log.
+  ///
+  /// **Account enumeration.** A wrong code, a code for an address that has no
+  /// account and an expired code must be indistinguishable to the caller, so
+  /// every one of them becomes [AuthFailureCode.otpInvalidOrExpired] -
+  /// `user_not_found` included, which is the one GoTrue answer that would
+  /// otherwise confirm an address exists. Rate limiting is reported as
+  /// itself, because the user has to be told to wait.
+  factory AuthFailure.fromSupabaseEmailOtp(Object exception) {
+    if (exception is AuthFailure) return exception;
+
+    AuthFailure typed(AuthFailureCode code, String message) =>
+        AuthFailure(code: code, message: message);
+
+    if (exception is TimeoutException) {
+      return typed(AuthFailureCode.network, 'The request did not complete.');
+    }
+    if (exception is sb.AuthRetryableFetchException) {
+      if (exception.statusCode == null) {
+        return typed(AuthFailureCode.network, 'The request did not complete.');
+      }
+      final serverCode = _errorCodeInBody(exception.message);
+      if (serverCode == 'email_send_failed' ||
+          serverCode == 'hook_timeout' ||
+          serverCode == 'hook_timeout_after_retry') {
+        return typed(
+          AuthFailureCode.providerUnavailable,
+          'Email is unavailable.',
+        );
+      }
+      return typed(AuthFailureCode.unknown, 'Email verification failed.');
+    }
+    if (exception is sb.AuthException) {
+      switch (exception.code) {
+        // Wrong, already used, expired, or sent to an address with no
+        // account: one answer for all of them.
+        case 'otp_expired':
+        case 'otp_disabled':
+        case 'user_not_found':
+          return typed(
+            AuthFailureCode.otpInvalidOrExpired,
+            'The verification code is invalid or has expired.',
+          );
+        case 'over_email_send_rate_limit':
+        case 'over_request_rate_limit':
+          return typed(AuthFailureCode.tooManyRequests, 'Rate limited.');
+        case 'email_exists':
+          return typed(
+            AuthFailureCode.emailAlreadyInUse,
+            'The email belongs to another account.',
+          );
+        case 'email_address_invalid':
+        case 'validation_failed':
+          return typed(
+            AuthFailureCode.invalidEmail,
+            'The email address was rejected.',
+          );
+        case 'email_provider_disabled':
+        case 'provider_disabled':
+        case 'email_send_failed':
+          return typed(
+            AuthFailureCode.providerUnavailable,
+            'Email is unavailable.',
+          );
+        case 'reauthentication_needed':
+        case 'reauthentication_not_valid':
+          return typed(
+            AuthFailureCode.otpInvalidOrExpired,
+            'The verification code is invalid or has expired.',
+          );
+        case 'same_password':
+          return typed(
+            AuthFailureCode.weakPassword,
+            'The new password must differ from the current one.',
+          );
+        case 'weak_password':
+          return typed(AuthFailureCode.weakPassword, 'The password is weak.');
+        case 'session_not_found':
+        case 'session_expired':
+        case 'session_missing':
+        case 'bad_jwt':
+          return typed(AuthFailureCode.sessionExpired, 'Session is invalid.');
+      }
+      if (exception.statusCode == '429') {
+        return typed(AuthFailureCode.tooManyRequests, 'Rate limited.');
+      }
+      if (exception.statusCode == '403' || exception.statusCode == '401') {
+        return typed(
+          AuthFailureCode.otpInvalidOrExpired,
+          'The verification code is invalid or has expired.',
+        );
+      }
+    }
+    return typed(AuthFailureCode.unknown, 'Email verification failed.');
+  }
+
   factory AuthFailure.fromSupabasePassword(Object exception) {
     if (exception is AuthFailure) return exception;
 

@@ -4,13 +4,13 @@ import 'package:pinput/pinput.dart';
 
 import '../../services/sms_user_consent_retriever.dart';
 
-/// Broker Wallet's one shared six-digit code input (Pinput).
+/// Broker Wallet's one shared one-time-code input (Pinput).
 ///
 /// Presentation and input only. It never verifies, stores or logs a code:
 /// each flow keeps its own state, single-flight rules and server-side
 /// verification, and decides what happens on [onCompleted].
 ///
-/// * Six equal cells that fit the available width (no overflow on narrow
+/// * [length] equal cells that fit the available width (no overflow on narrow
 ///   screens or with large text) and grow with the text scale up to 1.6×.
 /// * Neutral borders at rest; Broker Wallet green (the theme's primary) for
 ///   focus; distinct filled, error, disabled and verifying looks; short fades
@@ -35,20 +35,30 @@ class OtpCodeField extends StatefulWidget {
     this.errorText,
     this.autofocus = false,
     this.closeKeyboardWhenCompleted = true,
+    this.length = defaultLength,
     this.smsAutofill = false,
     this.smsRetriever,
     this.onChanged,
     this.onCompleted,
   });
 
-  /// Codes are six digits in every Broker Wallet flow.
-  static const int length = 6;
+  /// Six digits: the phone code's fixed length, and Supabase's documented
+  /// default for an emailed code.
+  static const int defaultLength = 6;
 
   final TextEditingController controller;
   final FocusNode? focusNode;
 
   /// Read by screen readers for the whole field, e.g. "Enter OTP".
   final String semanticLabel;
+
+  /// How many digits this code has.
+  ///
+  /// Phone codes are always [defaultLength]. An emailed code is whatever the
+  /// hosted project is set to - GoTrue allows 6 to 10 - so that flow passes
+  /// the mirrored setting rather than assuming six, which would draw the
+  /// wrong number of boxes and never complete.
+  final int length;
 
   final bool enabled;
 
@@ -162,7 +172,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
 
   /// Once the code is no longer complete, the next completion counts again.
   void _onText() {
-    if (widget.controller.text.length < OtpCodeField.length) {
+    if (widget.controller.text.length < widget.length) {
       _lastCompleted = null;
     }
     // Flutter scrolls only the cursor into view while typing; keep the whole
@@ -172,7 +182,8 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
 
   void _handleCompleted(String value) {
     if (!_accepting) return;
-    if (!RegExp(r'^\d{6}$').hasMatch(value)) return;
+    if (value.length != widget.length) return;
+    if (!RegExp(r'^\d+$').hasMatch(value)) return;
     if (_lastCompleted == value) return;
     _lastCompleted = value;
     widget.onCompleted?.call(value);
@@ -189,7 +200,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
     final calm = MediaQuery.disableAnimationsOf(context);
 
     // Natural size; a narrower place scales the whole row down (FittedBox)
-    // so the six cells stay equal and never overflow. No LayoutBuilder:
+    // so the cells stay equal and never overflow. No LayoutBuilder:
     // dialogs measure their content's intrinsic width.
     final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     // A little less space between cells on narrow phones keeps the cells
@@ -288,7 +299,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Pinput(
-              length: OtpCodeField.length,
+              length: widget.length,
               controller: widget.controller,
               focusNode: _focus,
               enabled: inputEnabled,
@@ -363,7 +374,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
 /// Phone).
 ///
 /// Flutter's dialog keeps 40 dp on each side and 24 dp inside, which on a
-/// narrow phone leaves the six cells very small. Narrower phones get narrower
+/// narrow phone leaves the cells very small. Narrower phones get narrower
 /// margins instead, so the cells stay readable:
 ///  * under 390 dp wide: 24 dp outer margins;
 ///  * under 360 dp wide: 16 dp outer margins and 16 dp inner padding.

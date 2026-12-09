@@ -152,6 +152,39 @@ abstract final class SupabaseConfig {
       deploymentEnvironment == 'staging' &&
       !url.contains(productionProjectRef);
 
+  /// Whether this build asks for an emailed CODE instead of following an
+  /// emailed LINK, for the flows that support it.
+  ///
+  /// Off in the repository, and it must stay off until the hosted email
+  /// templates send `{{ .Token }}`: with the templates still sending
+  /// `{{ .ConfirmationURL }}` there is no code in the message to type. The
+  /// link handlers are never removed, so a build with this on still accepts a
+  /// link that is already in someone's inbox, and turning it back off is a
+  /// rebuild with no migration.
+  static const bool emailOtpEnabled = bool.fromEnvironment('EMAIL_OTP_ENABLED');
+
+  /// Mirrors the hosted GoTrue email OTP length
+  /// (Authentication -> Providers -> Email -> OTP Length).
+  ///
+  /// **This does not configure Supabase; it only tells the app what to draw.**
+  /// A build that disagrees with the dashboard shows the wrong number of
+  /// boxes, so the value must be read from the dashboard and supplied with
+  /// `--dart-define=BW_EMAIL_OTP_LENGTH=...`. The default is Supabase's own
+  /// documented default and is NOT a verified reading of this project.
+  static const int emailOtpLength =
+      int.fromEnvironment('BW_EMAIL_OTP_LENGTH', defaultValue: 6);
+
+  /// Mirrors the hosted GoTrue email OTP expiry, in seconds
+  /// (Authentication -> Providers -> Email -> OTP Expiry). Same caveat as
+  /// [emailOtpLength]: it describes, it does not decide.
+  static const int emailOtpExpirySeconds =
+      int.fromEnvironment('BW_EMAIL_OTP_EXPIRY_SECONDS', defaultValue: 3600);
+
+  /// Mirrors the hosted minimum gap between two auth emails
+  /// (`max_frequency`), in seconds.
+  static const int emailOtpResendCooldownSeconds =
+      int.fromEnvironment('BW_EMAIL_OTP_RESEND_SECONDS', defaultValue: 60);
+
   /// Set only on the build that goes to the public stores.
   static const bool isPublicRelease = bool.fromEnvironment('BW_PUBLIC_RELEASE');
 

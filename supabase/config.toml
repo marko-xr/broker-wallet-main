@@ -157,6 +157,16 @@ max_indexes = 5
 # Vector Buckets is available to Supabase Pro plan.
 # [storage.vector.buckets.documents-openai]
 
+# ---------------------------------------------------------------------------
+# DANGER: `supabase config push` would overwrite the HOSTED auth settings with
+# everything in this file. The values here are the CLI's local defaults, not a
+# copy of production: `site_url` below is http://127.0.0.1:3000 and
+# `enable_confirmations` is false. Pushing them would break every
+# authentication email and every OAuth return at once.
+#
+# This file configures `supabase start` (local development) only. Hosted
+# settings are changed in the dashboard, deliberately, one at a time.
+# ---------------------------------------------------------------------------
 [auth]
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
@@ -248,16 +258,46 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# The Broker Wallet authentication emails. Bilingual, and they carry
+# `{{ .Token }}` - a code to type - instead of a link to follow: a link in an
+# authentication email points at the Supabase project host while the message
+# comes from brokerwallet.ae, which is the shape of a phishing mail, and a
+# scanner that follows it burns a one-time link before the user sees it.
+#
+# These entries apply to `supabase start`, so the flow can be exercised end to
+# end against Inbucket before anything hosted is touched. The hosted templates
+# are NOT changed by having these files here; see
+# docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md for the staged switch-over.
+[auth.email.template.confirmation]
+subject = "Broker Wallet verification code"
+content_path = "./supabase/templates/confirm_signup.html"
+
+[auth.email.template.recovery]
+subject = "Broker Wallet password reset code"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "Broker Wallet email change code"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.reauthentication]
+subject = "Broker Wallet confirmation code"
+content_path = "./supabase/templates/reauthentication.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
-# Uncomment to customize notification email template
+# OPTIONAL, AND DELIBERATELY LEFT OFF. Supabase can email an account when its
+# password changes - a genuine security notification, and the file is ready at
+# supabase/templates/password_changed_notification.html. Turning it on is an
+# owner decision because it starts sending mail to real people and adds to the
+# project's hourly email budget. Enable it in the dashboard, not here.
 # [auth.email.notification.password_changed]
 # enabled = true
-# subject = "Your password has been changed"
-# content_path = "./templates/password_changed_notification.html"
+# subject = "Your Broker Wallet password was changed"
+# content_path = "./supabase/templates/password_changed_notification.html"
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.

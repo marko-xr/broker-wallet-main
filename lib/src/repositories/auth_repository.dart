@@ -1,5 +1,7 @@
 import 'package:broker_wallet/src/data/models/user_model.dart';
+import 'package:broker_wallet/src/services/auth/email_otp_codes.dart';
 export 'auth_failure.dart';
+export 'package:broker_wallet/src/services/auth/email_otp_codes.dart';
 
 /// Authoritative email state for the currently signed-in account.
 ///
@@ -325,6 +327,99 @@ abstract class AppleSignInCapability {
 
 /// The Sign in with Apple of [repository], or null when its backend has none.
 /// The cast is explicit for the same reason as [passwordCapabilityOf].
+/// What verifying an emailed one-time code actually did.
+///
+/// Deliberately not a [UserModel]: two of the operations do not sign anyone
+/// in, and returning a user for them would invite a caller to treat an email
+/// change as a sign-in.
+class EmailOtpOutcome {
+  const EmailOtpOutcome({
+    required this.purpose,
+    required this.signedIn,
+    required this.secondCodeOwed,
+    this.ownerUid,
+  });
+
+  /// The operation the code was sent for.
+  final EmailOtpPurpose purpose;
+
+  /// A session now exists because of this verification. True only for sign-up
+  /// confirmation and password recovery.
+  final bool signedIn;
+
+  /// The hosted project has "Secure email change" on and the other address
+  /// has not confirmed yet, so the change is NOT complete.
+  final bool secondCodeOwed;
+
+  /// The account the verification applied to, when there is one.
+  final String? ownerUid;
+}
+
+/// Emailed one-time codes, as an alternative to the emailed link.
+///
+/// A separate capability, like [PasswordCapability]: a backend that cannot
+/// email a code simply does not implement it, and no existing implementation
+/// of [AuthRepository] has to change. Nothing here generates, stores or
+/// validates a code: every method is a call to an official Supabase
+/// verification endpoint, and GoTrue remains the only thing that decides
+/// whether a code is right.
+abstract class EmailOtpCapability {
+  /// Whether this build asks for codes at all.
+  ///
+  /// False while the hosted templates still send a link: with no code in the
+  /// message there is nothing for the user to type, so the screens must keep
+  /// to the link flow.
+  bool get isEmailOtpEnabled;
+
+  /// What this build believes the hosted code length, expiry and resend gap
+  /// are. It mirrors the dashboard and does not control it.
+  EmailOtpSettings get emailOtpSettings;
+
+  /// Asks Supabase to email a code for [purpose] to [email].
+  ///
+  /// Throws [AuthFailure]. The answer is deliberately the same whether or not
+  /// the address has an account, except for [AuthFailureCode.tooManyRequests],
+  /// which the user must be told about.
+  Future<void> requestEmailCode({
+    required EmailOtpPurpose purpose,
+    required String email,
+  });
+
+  /// Verifies [code], which was emailed to [email] for [purpose].
+  ///
+  /// Throws [AuthFailure]; a wrong, used, expired or unknown-address code is
+  /// one and the same [AuthFailureCode.otpInvalidOrExpired].
+  Future<EmailOtpOutcome> verifyEmailCode({
+    required EmailOtpPurpose purpose,
+    required String email,
+    required String code,
+  });
+
+  /// Asks Supabase to email the signed-in account a reauthentication code.
+  ///
+  /// This is GoTrue's own `/reauthenticate`, not a second recovery mail: the
+  /// code it sends is the nonce [changePasswordWithEmailCode] needs, and it
+  /// can only be requested for a live session.
+  Future<void> requestReauthenticationCode();
+
+  /// Sets [newPassword], proving the request with the reauthentication
+  /// [code].
+  ///
+  /// The code is passed to Supabase as the update's nonce; it is never
+  /// compared here. Throws [AuthFailure].
+  Future<void> changePasswordWithEmailCode({
+    required String newPassword,
+    required String code,
+  });
+}
+
+/// The emailed-code capability of [repository], or null when its backend has
+/// none. The cast is explicit for the same reason as [passwordCapabilityOf].
+EmailOtpCapability? emailOtpOf(AuthRepository? repository) {
+  if (repository is! EmailOtpCapability) return null;
+  return repository as EmailOtpCapability;
+}
+
 AppleSignInCapability? appleSignInOf(AuthRepository? repository) {
   if (repository is! AppleSignInCapability) return null;
   return repository as AppleSignInCapability;

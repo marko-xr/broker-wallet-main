@@ -36,6 +36,7 @@ class SupabaseAuthRepository
         PhoneNumberChangeCapability,
         EmailChangeCapability,
         PasswordCapability,
+        EmailOtpCapability,
         AccountExistenceProbe,
         AppSessionEvents,
         AppSessionCheckProgress,
@@ -1134,6 +1135,199 @@ class SupabaseAuthRepository
   /// step of a recovery, because Supabase treats a recovery session as a
   /// normal session â which is exactly why the recovery *context* is tracked
   /// separately by the application rather than inferred here.
+  // ---------------------------------------------------------------------
+  // Emailed one-time codes (EmailOtpCapability).
+  //
+  // Every method below is one call to an official Supabase verification
+  // endpoint. Nothing here generates a code, stores one, compares one or
+  // keeps a verification table: GoTrue decides, and this class only asks and
+  // reports. The link flows above are untouched, so a build with codes on
+  // still accepts a link that is already in an inbox.
+  // ---------------------------------------------------------------------
+
+  @override
+  bool get isEmailOtpEnabled => SupabaseConfig.emailOtpEnabled;
+
+  @override
+  EmailOtpSettings get emailOtpSettings => EmailOtpSettings(
+        length: SupabaseConfig.emailOtpLength,
+        expiry: Duration(seconds: SupabaseConfig.emailOtpExpirySeconds),
+        resendCooldown:
+            Duration(seconds: SupabaseConfig.emailOtpResendCooldownSeconds),
+      );
+
+  /// The SDK enum for a purpose's official verification type.
+  ///
+  /// The purpose carries the wire name so the pure module stays free of the
+  /// Supabase packages; this is the only place the two meet, and an
+  /// unrecognised name is a programming error, not a runtime answer.
+  static OtpType _otpTypeFor(EmailOtpPurpose purpose) {
+    switch (purpose.gotrueTypeName) {
+      case 'signup':
+        return OtpType.signup;
+      case 'recovery':
+        return OtpType.recovery;
+      case 'email_change':
+        return OtpType.emailChange;
+    }
+    throw ArgumentError.value(purpose, 'purpose', 'no Supabase OTP type');
+  }
+
+  @override
+  Future<void> requestEmailCode({
+    required EmailOtpPurpose purpose,
+    required String email,
+  }) async {
+    final address = email.trim().toLowerCase();
+    try {
+      switch (purpose) {
+        case EmailOtpPurpose.passwordRecovery:
+          // The same call the link flow makes, with the same redirect. The
+          // template decides whether the message carries a code or a link,
+          // so this must not stop supplying the recovery address: while the
+          // templates are still being migrated, a link built from the
+          // default Site URL instead of the recovery callback would break
+          // the expiry handling that is already in production.
+          await _client.auth.resetPasswordForEmail(
+            address,
+            redirectTo: SupabaseConfig.passwordRecoveryCallbackUri,
+          );
+        case EmailOtpPurpose.signUpConfirmation:
+        case EmailOtpPurpose.emailChangeCurrent:
+        case EmailOtpPurpose.emailChangeNew:
+        case EmailOtpPurpose.addEmail:
+          await _client.auth.resend(
+            type: _otpTypeFor(purpose),
+            email: address,
+            emailRedirectTo: SupabaseConfig.authCallbackUri,
+          );
+      }
+    } catch (e) {
+      throw AuthFailure.fromSupabaseEmailOtp(e);
+    }
+  }
+
+  @override
+  Future<EmailOtpOutcome> verifyEmailCode({
+    required EmailOtpPurpose purpose,
+    required String email,
+    required String code,
+  }) async {
+    final normalized =
+        normalizeEmailOtpCode(code, length: SupabaseConfig.emailOtpLength);
+    if (normalized == null) {
+      // Not a code at all: refused here rather than spending one of the
+      // account's attempts at the server.
+      throw const AuthFailure(
+        code: AuthFailureCode.otpInvalidOrExpired,
+        message: 'The verification code is invalid or has expired.',
+      );
+    }
+
+    final AuthResponse response;
+    try {
+      response = await _client.auth.verifyOTP(
+        type: _otpTypeFor(purpose),
+        email: email.trim().toLowerCase(),
+        token: normalized,
+      );
+    } catch (e) {
+      throw AuthFailure.fromSupabaseEmailOtp(e);
+    }
+
+    // A secure email change verifies in two steps and the server issues no
+    // session until the second code lands. That absence is the signal, and
+    // the SDK documents it; a caller must not call the change finished while
+    // a code is still owed.
+    final session = response.session;
+    if (purpose.isHalfOfAPair || purpose == EmailOtpPurpose.addEmail) {
+      return EmailOtpOutcome(
+        purpose: purpose,
+        signedIn: false,
+        secondCodeOwed: session == null,
+        ownerUid: _client.auth.currentUser?.id,
+      );
+    }
+
+    // Sign-up confirmation and recovery both establish a session. Recovery
+    // arrives on the auth stream as `passwordRecovery`, so the existing
+    // recovery gate - and the reset screen it guards - needs no change.
+    if (session == null) {
+      throw const AuthFailure(
+        code: AuthFailureCode.otpInvalidOrExpired,
+        message: 'The verification code is invalid or has expired.',
+      );
+    }
+    return EmailOtpOutcome(
+      purpose: purpose,
+      signedIn: true,
+      secondCodeOwed: false,
+      ownerUid: response.user?.id ?? _client.auth.currentUser?.id,
+    );
+  }
+
+  @override
+  Future<void> requestReauthenticationCode() async {
+    if (_client.auth.currentSession == null) {
+      throw const AuthFailure(
+        code: AuthFailureCode.sessionExpired,
+        message: 'No active session.',
+      );
+    }
+    try {
+      await _client.auth.reauthenticate();
+    } catch (e) {
+      throw AuthFailure.fromSupabaseEmailOtp(e);
+    }
+  }
+
+  @override
+  Future<void> changePasswordWithEmailCode({
+    required String newPassword,
+    required String code,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null || _client.auth.currentSession == null) {
+      throw const AuthFailure(
+        code: AuthFailureCode.sessionExpired,
+        message: 'No active session.',
+      );
+    }
+    final ownerUid = user.id;
+    final nonce =
+        normalizeEmailOtpCode(code, length: SupabaseConfig.emailOtpLength);
+    if (nonce == null) {
+      throw const AuthFailure(
+        code: AuthFailureCode.otpInvalidOrExpired,
+        message: 'The verification code is invalid or has expired.',
+      );
+    }
+
+    final UserResponse response;
+    try {
+      // The nonce is Supabase's own reauthentication mechanism: the server
+      // checks it against what it emailed. It is never compared here, and it
+      // replaces the current password as the proof of intent - so this path
+      // does not weaken `REQUIRE_CURRENT_PASSWORD`, it satisfies it by
+      // another officially supported means.
+      response = await _client.auth.updateUser(
+        UserAttributes(password: newPassword, nonce: nonce),
+      );
+    } catch (e) {
+      throw AuthFailure.fromSupabaseEmailOtp(e);
+    }
+
+    final updated = response.user;
+    if (updated == null ||
+        updated.id != ownerUid ||
+        _client.auth.currentUser?.id != ownerUid) {
+      throw const AuthFailure(
+        code: AuthFailureCode.accountChanged,
+        message: 'The authenticated account changed.',
+      );
+    }
+  }
+
   @override
   Future<void> changePassword({
     required String newPassword,

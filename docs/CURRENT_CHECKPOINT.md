@@ -399,6 +399,51 @@ form, selectors are one pill chip, and Arabic dates use 0-9. Screens were checke
 fonts and no map tiles. Details: `docs/UI_POLISH_AUDIT.md`, `docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device
 check in both appearances, and an iOS build.
 
+## Corporate email OTP, branding and deliverability (2026-12-09, branch `feature/corporate-email-otp-branding`)
+
+Its own task, deliberately kept out of the Android signing, legacy Firebase
+and subscription work. Owner-approved direction: **official Supabase email
+OTP, no paid Supabase Custom Domain**. Built locally; **nothing hosted has
+been changed**, no DNS record exists and no template has been replaced.
+
+- **Built.** `EmailOtpCapability` on the Supabase repository covering sign-up
+  confirmation and resend, password recovery, both sides of a secure email
+  change, adding an email to a provider-only account, and reauthentication
+  before a password change (GoTrue `reauthenticate` + the `updateUser` nonce).
+  Every call is an official Supabase endpoint: nothing generates, stores or
+  compares a code here.
+- **Off by default.** `EMAIL_OTP_ENABLED` is off, because the hosted
+  templates still send a link and a build asking for a code would show an
+  empty box. The link handlers and PKCE flows are untouched.
+- **Not assumed.** The code length, expiry and resend gap are `--dart-define`
+  values that mirror the dashboard; the hosted ones have **not been read**
+  yet. `OtpCodeField` now takes a length instead of hard-coding six.
+- **Templates.** Five bilingual files under `supabase/templates/`, each with
+  one `{{ .Token }}` and **no link at all**, which is what removes both
+  Resend warnings and the phishing shape. Wired into `supabase/config.toml`
+  for `supabase start` only, with a warning block: **`supabase config push`
+  would overwrite the hosted auth settings with local defaults.**
+- **Logo.** The old URL returns `200 text/html` (the NMO Digital home page)
+  because the site was rebuilt without WordPress and the catch-all hides the
+  404. `app.brokerwallet.ae` has the same trap. Recommendation: a dedicated
+  `assets.brokerwallet.ae` Cloudflare Pages project, deployable folder ready
+  at `brand-assets/`, at no recurring cost.
+- **Tests.** 41 email-OTP tests (pure rules and the GoTrue wire, including the
+  two-step email change and account-enumeration equality) and 14 template and
+  brand-asset guards. `test/auth` is 884 green (829 before), `test/account`
+  134, subscription and signing gates 118, notifications 103, and the analyzer
+  is unchanged at 67 `info`.
+- **Status: AWAITING OWNER ACTIONS.** Read the hosted OTP length and expiry,
+  the Resend tracking state and the current templates (the rollback copy),
+  then the staged switch-over. Steps in
+  `docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md` §7.
+- Open, and deliberately separate: root SPF is absent, `_dmarc` is `p=none`
+  with no `rua=`, and the root MX means `verify@brokerwallet.ae` probably
+  cannot receive. Each needs an approved sending inventory first.
+- `api.brokerwallet.ae` (the paid Supabase Custom Domain) stays recorded as an
+  optional future improvement; it would break `publicReleaseProblem` as
+  written and is not needed for email.
+
 ## NOW / NEXT
 
 The current NOW and NEXT are the last two paragraphs of this section.

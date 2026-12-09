@@ -2,7 +2,10 @@ import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
+import 'package:broker_wallet/src/repositories/auth_repository.dart';
+import 'package:broker_wallet/src/viewmodels/email_code_entry_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/password_reset_request_viewmodel.dart';
+import 'package:broker_wallet/src/views/Widgets/email_code_entry.dart';
 import 'package:broker_wallet/src/views/Widgets/app_input_decoration.dart';
 import 'package:broker_wallet/src/views/Widgets/password_form_field.dart';
 import 'package:flutter/material.dart';
@@ -17,10 +20,17 @@ class PasswordResetRequestSheet extends StatefulWidget {
     super.key,
     required this.viewModel,
     this.initialEmail = '',
+    this.emailCodes,
   });
 
   final PasswordResetRequestViewModel viewModel;
   final String initialEmail;
+
+  /// Takes the emailed recovery code here when given and switched on.
+  ///
+  /// A verified code opens a RECOVERY session: the router then shows only
+  /// the reset screen, exactly as after the link, and this sheet closes.
+  final EmailOtpCapability? emailCodes;
 
   @override
   State<PasswordResetRequestSheet> createState() =>
@@ -31,9 +41,14 @@ class _PasswordResetRequestSheetState extends State<PasswordResetRequestSheet> {
   late final TextEditingController _emailController =
       TextEditingController(text: widget.initialEmail);
 
+  /// The code entry for the address the request went to, once it went.
+  EmailCodeEntryViewModel? _code;
+  String _sentTo = '';
+
   @override
   void dispose() {
     _emailController.dispose();
+    _code?.dispose();
     super.dispose();
   }
 
@@ -174,6 +189,16 @@ class _PasswordResetRequestSheetState extends State<PasswordResetRequestSheet> {
         textAlign: TextAlign.center,
         style: texts.bodySmall?.copyWith(color: colors.onSurfaceVariant),
       ),
+      if (_code != null) ...[
+        const SizedBox(height: 18),
+        EmailCodeEntry(
+          viewModel: _code!,
+          // The same words whether or not the address has an account.
+          instructions: loc.translate('passwordResetCodeInstructions'),
+          address: _sentTo,
+          autofocus: true,
+        ),
+      ],
       const SizedBox(height: 18),
       FilledButton(
         onPressed: () => Navigator.of(context).pop(true),
@@ -184,6 +209,30 @@ class _PasswordResetRequestSheetState extends State<PasswordResetRequestSheet> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    await widget.viewModel.submit(_emailController.text);
+    final address = _emailController.text.trim().toLowerCase();
+    final sent = await widget.viewModel.submit(address);
+    final codes = usableEmailCodes(widget.emailCodes);
+    if (!sent || !mounted || codes == null) return;
+    _code?.dispose();
+    setState(() {
+      _sentTo = address;
+      _code = EmailCodeEntryViewModel(
+        settings: codes.emailOtpSettings,
+        verify: (code) async {
+          await codes.verifyEmailCode(
+            purpose: EmailOtpPurpose.passwordRecovery,
+            email: address,
+            code: code,
+          );
+          // The recovery session is latched; the router now allows only the
+          // reset screen. This sheet has nothing left to do.
+          if (mounted) Navigator.of(context).maybePop(true);
+        },
+        resend: () => codes.requestEmailCode(
+          purpose: EmailOtpPurpose.passwordRecovery,
+          email: address,
+        ),
+      );
+    });
   }
 }

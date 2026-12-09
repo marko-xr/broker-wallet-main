@@ -160,9 +160,10 @@ max_indexes = 5
 # ---------------------------------------------------------------------------
 # DANGER: `supabase config push` would overwrite the HOSTED auth settings with
 # everything in this file. The values here are the CLI's local defaults, not a
-# copy of production: `site_url` below is http://127.0.0.1:3000 and
-# `enable_confirmations` is false. Pushing them would break every
-# authentication email and every OAuth return at once.
+# copy of production: `site_url` below is http://127.0.0.1:3000, and the
+# [auth.email] values are a LOCAL TEST PROFILE (see there), not production's.
+# Pushing them would break every authentication email and every OAuth return
+# at once.
 #
 # This file configures `supabase start` (local development) only. Hosted
 # settings are changed in the dashboard, deliberately, one at a time.
@@ -232,17 +233,26 @@ web3 = 30
 # secret = ""
 
 [auth.email]
+# LOCAL TEST PROFILE for the email-code acceptance run (2026-12-10). These
+# values make the local stack exercise the same paths the app must handle:
+# confirmation by code, secure email change, the reauthentication request
+# and a real resend gap. They are NOT a record of production, whose values
+# are unverified until the owner reads them in the dashboard
+# (docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md, hosted-settings checklist).
 # Allow/disallow new user signups via email to your project.
 enable_signup = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# Local test profile: on, so sign-up is confirmed by the emailed code.
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
-secure_password_change = false
+# Local test profile: on, so the emailed reauthentication code is exercised.
+secure_password_change = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "1s"
+# Local test profile: 60s, the gap the app mirrors (BW_EMAIL_OTP_RESEND_SECONDS).
+max_frequency = "60s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
@@ -265,23 +275,23 @@ otp_expiry = 3600
 # scanner that follows it burns a one-time link before the user sees it.
 #
 # These entries apply to `supabase start`, so the flow can be exercised end to
-# end against Inbucket before anything hosted is touched. The hosted templates
+# end against Mailpit ([local_smtp]) before anything hosted is touched. The hosted templates
 # are NOT changed by having these files here; see
 # docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md for the staged switch-over.
 [auth.email.template.confirmation]
-subject = "Broker Wallet verification code"
+subject = "Broker Wallet verification code · رمز التحقق من بروكر واليت"
 content_path = "./supabase/templates/confirm_signup.html"
 
 [auth.email.template.recovery]
-subject = "Broker Wallet password reset code"
+subject = "Broker Wallet password reset code · رمز إعادة تعيين كلمة المرور"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
-subject = "Broker Wallet email change code"
+subject = "Broker Wallet email change code · رمز تغيير البريد الإلكتروني"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.reauthentication]
-subject = "Broker Wallet confirmation code"
+subject = "Broker Wallet confirmation code · رمز تأكيد العملية"
 content_path = "./supabase/templates/reauthentication.html"
 
 # Uncomment to customize email template
@@ -296,7 +306,7 @@ content_path = "./supabase/templates/reauthentication.html"
 # project's hourly email budget. Enable it in the dashboard, not here.
 # [auth.email.notification.password_changed]
 # enabled = true
-# subject = "Your Broker Wallet password was changed"
+# subject = "Your Broker Wallet password was changed · تم تغيير كلمة مرور بروكر واليت"
 # content_path = "./supabase/templates/password_changed_notification.html"
 
 [auth.sms]

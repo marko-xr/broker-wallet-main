@@ -1,6 +1,9 @@
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/viewmodels/change_password_viewmodel.dart';
+import 'package:broker_wallet/src/viewmodels/email_code_entry_viewmodel.dart';
+import 'package:broker_wallet/src/views/Widgets/email_code_entry.dart';
 import 'package:broker_wallet/src/views/Widgets/password_form_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,12 +30,138 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
   final _newController = TextEditingController();
   final _confirmController = TextEditingController();
 
+  /// The emailed reauthentication code, once it was requested.
+  EmailCodeEntryViewModel? _code;
+  bool _sendingCode = false;
+  String? _sendErrorKey;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.addListener(_onViewModel);
+  }
+
   @override
   void dispose() {
+    widget.viewModel.removeListener(_onViewModel);
+    _code?.dispose();
     _currentController.dispose();
     _newController.dispose();
     _confirmController.dispose();
     super.dispose();
+  }
+
+  void _onViewModel() {
+    final vm = widget.viewModel;
+    if (vm.hasSucceeded) {
+      _close();
+      return;
+    }
+    // Back at the passwords (asked to, or the code was spent on a wrong
+    // current password): the old code entry goes, after this frame.
+    if (!vm.needsEmailCode && _code != null) {
+      final stale = _code;
+      _code = null;
+      _sendErrorKey = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => stale?.dispose());
+    }
+  }
+
+  void _close() {
+    if (_closing || !mounted) return;
+    _closing = true;
+    // The password manager is told the change landed only after Supabase
+    // confirmed it, so a saved credential can never get ahead of the account.
+    TextInput.finishAutofillContext();
+    Navigator.of(context).pop(true);
+  }
+
+  Future<void> _sendCode() async {
+    final vm = widget.viewModel;
+    final settings = vm.emailCodeSettings;
+    if (settings == null || _sendingCode) return;
+    setState(() {
+      _sendingCode = true;
+      _sendErrorKey = null;
+    });
+    try {
+      await vm.requestEmailCode();
+      if (!mounted) return;
+      setState(() {
+        _code = EmailCodeEntryViewModel(
+          settings: settings,
+          verify: (code) => vm.changeWithEmailCode(
+            code: code,
+            // Read at verify time from the fields, never kept anywhere else.
+            currentPassword: _currentController.text,
+            newPassword: _newController.text,
+            confirmPassword: _confirmController.text,
+          ),
+          resend: vm.requestEmailCode,
+        );
+      });
+    } on AuthFailure catch (failure) {
+      if (mounted) setState(() => _sendErrorKey = emailCodeErrorKey(failure.code));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _sendErrorKey = emailCodeErrorKey(AuthFailureCode.unknown));
+      }
+    } finally {
+      if (mounted) setState(() => _sendingCode = false);
+    }
+  }
+
+  List<Widget> _codeStep(BuildContext context, ChangePasswordViewModel vm) {
+    final colors = Theme.of(context).colorScheme;
+    final texts = Theme.of(context).textTheme;
+    final loc = AppLocalizations.of(context);
+    final code = _code;
+    return [
+      const SizedBox(height: 16),
+      Text(
+        loc.translate('passwordChangeConfirmWithCode'),
+        style: texts.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      const SizedBox(height: 12),
+      if (code == null) ...[
+        Text(
+          vm.emailCodeAddress,
+          textDirection: TextDirection.ltr,
+          style: texts.bodyMedium?.copyWith(color: colors.primary),
+        ),
+        if (_sendErrorKey != null) ...[
+          const SizedBox(height: 8),
+          PasswordErrorLine(messageKey: _sendErrorKey!),
+        ],
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: _sendingCode ? null : _sendCode,
+          child: _sendingCode
+              ? SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(
+                    semanticsLabel: loadingSemanticsLabel(context),
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(loc.translate('passwordChangeSendCode')),
+        ),
+      ] else
+        EmailCodeEntry(
+          viewModel: code,
+          instructions: loc.translate('passwordChangeCodeInstructions'),
+          address: vm.emailCodeAddress,
+          autofocus: true,
+        ),
+      TextButton(
+        onPressed: (code?.isBusy ?? false) || _sendingCode
+            ? null
+            : vm.leaveEmailCode,
+        child: Text(loc.translate('passwordChangeEditPasswords')),
+      ),
+    ];
   }
 
   @override
@@ -94,7 +223,7 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
                           label: loc.translate('currentPassword'),
                           hint: loc.translate('enterCurrentPassword'),
                           autofillHints: const [AutofillHints.password],
-                          enabled: !vm.isSubmitting,
+                          enabled: !vm.isSubmitting && !vm.needsEmailCode,
                           autofocus: true,
                           onChanged: (_) => vm.clearError(),
                         ),
@@ -105,7 +234,7 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
                         label: loc.translate('newPassword'),
                         hint: loc.translate('enterNewPassword'),
                         autofillHints: const [AutofillHints.newPassword],
-                        enabled: !vm.isSubmitting,
+                        enabled: !vm.isSubmitting && !vm.needsEmailCode,
                         autofocus: !vm.requiresCurrentPassword,
                         onChanged: (_) {
                           vm.clearError();
@@ -122,7 +251,7 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
                         label: loc.translate('confirmNewPassword'),
                         hint: loc.translate('enterConfirmNewPassword'),
                         autofillHints: const [AutofillHints.newPassword],
-                        enabled: !vm.isSubmitting,
+                        enabled: !vm.isSubmitting && !vm.needsEmailCode,
                         textInputAction: TextInputAction.done,
                         onChanged: (_) => vm.clearError(),
                         onSubmitted: vm.isSubmitting ? null : (_) => _submit(),
@@ -131,6 +260,9 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
                         const SizedBox(height: 12),
                         PasswordErrorLine(messageKey: vm.errorKey!),
                       ],
+                      if (vm.needsEmailCode)
+                        ..._codeStep(context, vm)
+                      else ...[
                       const SizedBox(height: 18),
                       FilledButton(
                         onPressed: vm.isSubmitting ? null : _submit,
@@ -144,6 +276,7 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
                               )
                             : Text(loc.translate('updatePassword')),
                       ),
+                      ],
                       const SizedBox(height: 4),
                       TextButton(
                         onPressed: vm.isSubmitting
@@ -170,9 +303,6 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
       confirmPassword: _confirmController.text,
     );
     if (!succeeded || !mounted) return;
-    // The password manager is told the change landed only after Supabase
-    // confirmed it, so a saved credential can never get ahead of the account.
-    TextInput.finishAutofillContext();
-    Navigator.of(context).pop(true);
+    _close();
   }
 }

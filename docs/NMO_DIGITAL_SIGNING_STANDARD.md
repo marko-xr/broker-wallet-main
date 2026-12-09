@@ -1,11 +1,17 @@
-# NMO DIGITAL application signing and credential standard
+# NMO DIGITAL engineering standard: signing, credentials, infrastructure and delivery
 
-A company standard, written to be reused by every NMO DIGITAL mobile application, not only Broker Wallet. Broker
-Wallet's own state lives in `docs/ANDROID_RELEASE_SIGNING.md`; copy this file into a new project and fill in its
-inventory.
+A company standard, written to be reused by every NMO DIGITAL application, not only Broker Wallet. Copy this file into
+a new project and fill in its inventories. Each product keeps its own state in its own documents; for Broker Wallet,
+signing is in `docs/ANDROID_RELEASE_SIGNING.md`, and authentication email and brand assets are in
+`docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md`.
 
-Version 1.0, 2026-12-09. It describes rules, not any secret: this file is safe to commit and to share inside the
-company.
+- Version 1.0, 2026-12-09: sections 1-8, application signing and credentials.
+- Version 1.1, 2026-12-10: sections 9-20, ownership, environments, domains, transactional email, public brand assets,
+  configuration, security review, testing, deployment, monitoring. Extended here rather than started as a second
+  master document.
+
+It describes rules, not any secret: this file is safe to commit and to share inside the company. The filename is kept
+from version 1.0 so that existing references keep working.
 
 ## 1. Principles
 
@@ -149,3 +155,225 @@ so the root file must carry these too. Verify with `git check-ignore -v --no-ind
 7. Keep development, production-testing and store builds as three named commands, not as remembered flags.
 8. Before the first public release: confirm who holds the credentials, that the offline backup opens, and that the
    inventory in the repository matches the consoles.
+
+---
+
+# Part II: infrastructure and delivery (version 1.1)
+
+## 9. Ownership and naming
+
+1. **Every resource belongs to the company**, in an NMO DIGITAL organization account: domains, DNS zones, cloud
+   projects, email providers, store accounts, repositories. Never a personal account, even temporarily. Each resource
+   also has a named owner role recorded in the product's documentation, and at least two people who can reach it
+   (section 1.7).
+2. **Names say product, purpose and, where several exist, environment**: lowercase and hyphenated,
+   `<product>-<purpose>[-<environment>]`. For example `broker-wallet-assets` or `broker-wallet-media-staging`.
+3. **A working resource is not renamed just to match the convention.** Record it as an exception in the product's
+   inventory instead. A rename breaks references, links and history for no functional gain.
+4. **Human accounts and service accounts are separate.** A person signs in as themselves. An automated job, a
+   deployment or a server-to-server call uses a service account or a scoped token created for that one purpose. It is
+   named after that purpose and owned by a role, not by whoever created it.
+
+## 10. Product and environment separation
+
+1. **Products share nothing that holds data or identity**: no shared database, storage bucket, authentication project,
+   API key, sender address or signing key. A shared company account (the Cloudflare account, the email provider
+   account) is fine; the resources inside it are per product.
+2. **Environments are named and never blurred**: `local` (a developer's machine), `staging` where one exists, and
+   `production`.
+   - A configuration file written for `local` says so at the top, and is never applied to a hosted environment.
+   - A CLI command that would push it there (for example `supabase config push`) is forbidden against production
+     unless that exact step was approved.
+3. **The app mirrors the hosted configuration; it does not assume it.** When behaviour depends on a hosted setting (a
+   code length, an expiry, a policy switch), the app has a named build constant for it.
+   - Its default matches **confirmed** production, with the confirmation date recorded.
+   - If production has not been read, the constant is marked unconfirmed, and any feature that depends on it stays
+     off by default.
+   - The app never silently falls back to a guessed value.
+4. **Public and private never share a host or a bucket.** Public brand files, private user media and authenticated
+   storage each live in their own place with their own access rules (section 13).
+
+## 11. Domains
+
+1. **One role per host.** A host that serves the app does not also serve brand assets, and a host that serves
+   authenticated media does not serve anything public.
+2. **Role conventions** for a product domain:
+
+| Host or address | Role | Notes |
+|---|---|---|
+| `nmodigital.com` | The company site | Never used for product email links or product assets. |
+| `www.<product domain>` | The product's public site | |
+| `app.<product domain>` | The product's web app | A single-page app answers unknown paths with 200, so nothing else may be served from it. |
+| `assets.<product domain>` | Public static brand assets | Section 13. |
+| `media-api.<product domain>` | Authenticated or signed media access | Never public listing, never brand assets. |
+| `api.<product domain>` | A custom domain for the backend | Only when bought and approved; reserved until then. |
+| `verify@<product domain>` | Sender of authentication email | Section 12. |
+| `support@<product domain>` | Human support mailbox | Reserved until there is someone to answer it. |
+
+3. **A reserved name is recorded, not created.** It exists in the inventory as "future, inactive" until its activation
+   is approved.
+4. **DNS changes are inventory-driven.** SPF, MX and DMARC records change only against a written, approved inventory
+   of every legitimate sending and receiving service for that domain. Keep one SPF record per name, use no hard-coded
+   IP addresses unless a provider requires them, and never add a second SPF record.
+5. **Every DNS change is its own approved step**, recorded with the date and who made it. Its rollback is "remove or
+   restore this one record".
+
+## 12. Transactional email
+
+1. **One sender per product, on the product's own domain** (`verify@<product domain>`), through the company's
+   transactional email provider. SPF and DKIM are aligned with the From domain, and DMARC is published.
+   - DMARC starts at `p=none` with aggregate reporting (`rua=`).
+   - Enforcement (`quarantine`, then `reject`) comes only after the reports show that every legitimate source aligns.
+2. **Authentication email carries a code, not a link, where the authentication provider supports it officially.**
+   - Where a link is still required, it points at the sending domain or at the authentication provider's own verified
+     custom domain, never at an unrelated host.
+   - Click and open tracking stay **off** for authentication email: tracking rewrites links through a third domain,
+     and a security message needs no open measurement.
+3. **Content rules for authentication templates**:
+   - bilingual where the product is;
+   - no tracking pixel, no external stylesheet, font or script;
+   - the only remote resource is the brand logo, from the product's asset host (section 13);
+   - no fixed promise of validity ("valid for 60 minutes") unless that number is mirrored from the confirmed hosted
+     setting; the app shows the configured value instead.
+4. **Deliverability claims come from evidence.**
+   - A message is judged from its raw MIME source (for example "Show original"), not from assumptions about what a
+     provider sends. A text/plain part, for instance, may be added by the email provider, not the template.
+   - No single cause of spam placement is called proven when it was only inferred from outside the mailbox provider.
+5. **Templates are version-controlled.**
+   - Each template file carries its version in a comment.
+   - An inventory in the repository records, per template: its purpose, the provider's template type, the subject in
+     each language, the variables it uses, the operation and verification method it serves, its version and previous
+     version, its deployment status, and its rollback.
+   - Before a hosted template is replaced, the hosted copy is saved. The repository and the hosted copy are kept
+     identical, and any difference is a defect.
+6. **Security notifications are approved before activation.** A new notification (for example "your password was
+   changed") goes to real people. It is prepared and tested first, and switched on only with the owner's approval and
+   after checking the provider's sending allowance.
+
+## 13. Public brand assets
+
+1. **A separate static host per product** (`assets.<product domain>`), deployed as its own project on the company's
+   existing web infrastructure, with no build step and no application code.
+2. **A missing file is a real 404.** A host that answers unknown paths with 200 and an HTML page hides a broken image
+   from every monitor. On Cloudflare Pages, that means a top-level `404.html` (without one, Pages treats the project as
+   a single-page app). Check it with a request for a path that does not exist, before and after every deployment.
+3. **Versioned, immutable paths** (`/brand/v1/...`).
+   - A published version is never changed or deleted while an email or a document might still refer to it.
+   - It is cached as `public, max-age=31536000, immutable`.
+   - New artwork gets a new version.
+4. **A manifest in the repository** records each file's sha256, size, dimensions, content type and transparency, its
+   provenance (the approved source file and the tool that produced it), its URL and its deployment status. A guard
+   test checks the manifest against the bytes.
+5. **Only the deploy root is uploaded.** Documentation and manifests sit outside it, because a static host may serve
+   any file it is given.
+6. **Email logos are checked on light and dark backgrounds** before an export is chosen. Transparency is not a problem
+   in itself; a mark that disappears on a dark background is, and then the email copy carries its own opaque plate.
+7. **Nothing private, nothing secret**: no user media, no signed or expiring URL, no key, token or configuration value.
+
+## 14. Credential and service-account ownership
+
+This extends sections 1, 3 and 7 from signing keys to every credential:
+
+- email provider API keys and SMTP passwords;
+- backend service-role keys;
+- DNS and hosting API tokens;
+- store service accounts;
+- webhook secrets.
+
+1. **In the company password manager**, in an entry named after the product, the purpose and the environment, with
+   the creation date, the owner role and what it can reach. Never in Git, a chat with an AI assistant, a ticket, an
+   email or a screenshot.
+2. **Scoped to one purpose.** Use a token that can deploy one hosting project, not an account-wide key. Use a sending
+   key restricted to sending, not a full-access key.
+3. **An inventory per product** lists each credential by name and purpose, with no value: where it is used, who owns
+   it, when it was created and when it was last rotated.
+4. **Rotation** follows section 7. A credential that may have been exposed is rotated, not discussed.
+
+## 15. Version-controlled configuration
+
+1. **The repository is the reviewable record** of every configuration that can be expressed as a file: templates, auth
+   settings, headers, build flags, deployment manifests.
+2. **A hosted dashboard that cannot be driven from a file** is mirrored by a dated record in the product's
+   documentation, giving each setting's value, when it was read and by whom. A record that was never read from the
+   hosted side says "unverified", never a guessed value.
+3. **Drift is a defect.** Before any hosted change, read the current hosted value and compare it with the record.
+   After the change, update the record in the same step.
+
+## 16. Security review
+
+1. **Changes that touch authentication, sessions, account recovery, email, storage access, DNS or credentials get a
+   written review**, in the product's topic document. It covers:
+   - the threat model: account enumeration, replay, brute force, session fixation, recovery misuse, cross-account
+     confusion, downgrade of an existing policy;
+   - what the **server** enforces;
+   - what the client adds only for user experience;
+   - the evidence for each claim.
+2. **Client-side counters, timers and cooldowns are user-experience controls, never security boundaries.** The server's
+   limits are the boundary. A reinstall, a restart or a second device must not be able to bypass anything that matters.
+3. **An existing security policy is preserved or strengthened, never weakened to make a test or a flow pass.** Two
+   security mechanisms are not assumed to satisfy each other. For example, an emailed reauthentication code does not
+   replace a required current password.
+4. **One authoritative answer for "is it done?"** A multi-step operation reports completion only after reading the
+   authoritative state back from the server, never from the absence of an error or of a returned session.
+
+## 17. Testing and acceptance
+
+1. **Levels**, each proving something different:
+
+| Level | Proves | Never proves |
+|---|---|---|
+| Unit and widget tests with fakes | Logic, wire shapes, screen behaviour | That the real server agrees |
+| A real local backend (for example the Supabase local stack with Mailpit), synthetic accounts only | That the real server accepts the requests, sends the mail and enforces its limits | Hosted configuration, delivery, real devices |
+| Production acceptance on real devices, by the owner, with the owner's test accounts | That it works for a user | Anything not tried |
+
+2. **Automated tests never use production accounts or production data.**
+3. **Status vocabulary**, used in every report, checkpoint and inventory:
+   - *proposed*;
+   - *implemented locally*;
+   - *tested locally*, with the level from the table above;
+   - *deployed*;
+   - *accepted in production*.
+
+   Nothing is called "production-ready" before *accepted in production*.
+4. **A failing security test is never weakened or removed to pass.** For a flaky test, record a reproducible baseline
+   (the failure on the unchanged commit) and isolated reruns before calling it flaky.
+
+## 18. Deployment and rollback
+
+1. **A compatibility matrix comes before any change that alters what clients receive.** It covers old and new clients
+   against old and new server behaviour, plus the rollback state. Every installed build counts: development builds,
+   internal testing builds, store builds and future releases, not only the owner's devices.
+2. **Staged rollout.**
+   - Compatible clients first.
+   - Then a transition stage that serves both the old and the new method.
+   - Then the final stage, once no client that needs the old method remains.
+   - No client is ever sent somewhere it cannot complete the operation.
+3. **Each hosted step is individually approved** and has its rollback written before it runs, with the previous state
+   saved (a template copy, a DNS record, a deployment id).
+4. **Existing working paths are kept** (deep links, callbacks, handlers) until their removal is its own approved step.
+
+## 19. Monitoring
+
+After any change to authentication, email or public assets, for a defined watch window (at least the first day, and
+the first real use of each flow):
+
+- the email provider's delivery, bounce and complaint figures;
+- the authentication provider's logs for refusals and rate limits;
+- the asset host's response for a known file (200 and the correct content type) and for a missing one (404);
+- DMARC aggregate reports, once they are configured.
+
+A failed acceptance check during the window triggers the written rollback, not a fix made in place.
+
+## 20. Checklist for a new product's infrastructure
+
+1. Record the product's domains and the role of each host (section 11), active and reserved.
+2. Create the transactional email sender on the product domain. Publish SPF (one record), DKIM and DMARC `p=none`
+   with `rua=`. Keep tracking off for authentication mail.
+3. Put the authentication templates and their inventory in the repository before anything is pasted into a dashboard.
+4. Create the public asset host with a top-level `404.html`, versioned paths, a manifest and a guard test.
+5. Mirror every hosted authentication setting the app depends on as a build constant, with a dated record of the
+   value read.
+6. Create a scoped credential for each automated purpose, recorded per section 14.
+7. Write the compatibility matrix and the staged rollout before switching what clients receive.
+8. Run the local real-backend tests, then the production acceptance, and record each result with the status
+   vocabulary.

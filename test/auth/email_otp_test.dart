@@ -4,9 +4,14 @@ import 'package:broker_wallet/src/config/supabase_config.dart';
 import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/repositories/supabase_auth_repository.dart';
 import 'package:broker_wallet/src/repositories/user_repository.dart';
+import 'package:broker_wallet/src/services/offline_pass_lifecycle.dart';
+import 'package:broker_wallet/src/services/offline_session_lease.dart';
+import 'package:broker_wallet/src/services/password_recovery_state_store.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 const _uid = '550e8400-e29b-41d4-a716-446655440000';
@@ -17,35 +22,81 @@ const _newEmail = 'new@example.test';
 /// The provider text a failure must never carry to a screen or a log.
 const _providerSecret = 'secret-provider-text';
 
+/// GoTrue's real answer to the first code of a secure email change: HTTP 200,
+/// a message, and neither a user nor a session.
+const _firstHalfAccepted = {
+  'msg': 'Confirmation link accepted. Please proceed to confirm link sent to '
+      'the other email',
+  'code': '200',
+};
+
+/// Six Arabic-Indic digits, one to six.
+final String _arabicDigits =
+    String.fromCharCodes(const [0x661, 0x662, 0x663, 0x664, 0x665, 0x666]);
+
+var _sessions = 0;
+
+/// A token for a NEW server session each time: the app's Single Active
+/// Device check identifies a session by the token's `session_id` claim.
 String _fakeJwt(String uid) {
   String part(Map<String, dynamic> value) =>
       base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
   final exp = DateTime.now().add(const Duration(hours: 1));
+  _sessions++;
+  final sid = '00000000-0000-4000-8000-${_sessions.toString().padLeft(12, '0')}';
   return '${part({'alg': 'HS256', 'typ': 'JWT'})}.'
-      '${part({'sub': uid, 'exp': exp.millisecondsSinceEpoch ~/ 1000})}.sig';
+      '${part({
+        'sub': uid,
+        'session_id': sid,
+        'role': 'authenticated',
+        'exp': exp.millisecondsSinceEpoch ~/ 1000,
+      })}.sig';
 }
 
-Map<String, dynamic> _userJson({String uid = _uid, String email = _email}) => {
+Map<String, dynamic> _userJson({
+  String uid = _uid,
+  String email = _email,
+  String? newEmail,
+  bool emailConfirmed = true,
+  String? phone,
+}) =>
+    {
       'id': uid,
       'aud': 'authenticated',
       'role': 'authenticated',
       'email': email,
-      'email_confirmed_at': '2026-12-01T10:00:00Z',
-      'app_metadata': {'provider': 'email'},
+      if (emailConfirmed && email.isNotEmpty)
+        'email_confirmed_at': '2026-12-01T10:00:00Z',
+      if (newEmail != null) 'new_email': newEmail,
+      if (newEmail != null) 'email_change_sent_at': '2026-12-09T10:00:00Z',
+      if (phone != null) 'phone': phone,
+      if (phone != null) 'phone_confirmed_at': '2026-12-01T10:00:00Z',
+      'app_metadata': {'provider': phone != null ? 'phone' : 'email'},
       'user_metadata': <String, dynamic>{},
       'created_at': '2026-12-01T10:00:00Z',
     };
 
-Map<String, dynamic> _sessionJson({Map<String, dynamic>? user}) => {
-      'access_token': _fakeJwt(_uid),
-      'token_type': 'bearer',
-      'expires_in': 3600,
-      'expires_at':
-          DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
-              1000,
-      'refresh_token': 'refresh',
-      'user': user ?? _userJson(),
-    };
+/// A phone-primary account that has asked to add [_newEmail].
+Map<String, dynamic> _phoneAccountAddingEmail() => _userJson(
+      email: '',
+      newEmail: _newEmail,
+      emailConfirmed: false,
+      phone: '971500000000',
+    );
+
+Map<String, dynamic> _sessionJson({Map<String, dynamic>? user}) {
+  final account = user ?? _userJson();
+  return {
+    'access_token': _fakeJwt(account['id'] as String),
+    'token_type': 'bearer',
+    'expires_in': 3600,
+    'expires_at':
+        DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
+            1000,
+    'refresh_token': 'refresh',
+    'user': account,
+  };
+}
 
 http.Response _json(Object body, int status) => http.Response(
       jsonEncode(body),
@@ -58,37 +109,70 @@ http.Response _authError(int status, String code) => _json(
       status,
     );
 
-class _Backend {
-  _Backend(this.handler);
+bool _isSessionCheck(http.Request request) =>
+    request.url.path.endsWith('/rpc/is_current_app_session') ||
+    request.url.path.endsWith('/rpc/claim_current_app_session');
 
-  final http.Response Function(http.Request request) handler;
+class _NoSocket {
+  Never call(String url, Map<String, String> headers) =>
+      throw StateError('test transport: no WebSocket is opened');
+}
+
+class _MemoryStore implements OfflinePassStore {
+  String? value;
+  @override
+  Future<String?> read() async => value;
+  @override
+  Future<void> write(String v) async => value = v;
+  @override
+  Future<void> delete() async => value = null;
+}
+
+class _Backend {
+  /// [handler] answers the Auth requests (null means an empty 200); the
+  /// Single Active Device checks answer [sessionIsCurrent].
+  _Backend(this.handler, {this.sessionIsCurrent = true});
+
+  final http.Response? Function(http.Request request) handler;
+  final bool sessionIsCurrent;
   final List<http.Request> requests = [];
-  final List<String> bodies = [];
 
   late final sb.SupabaseClient client = sb.SupabaseClient(
     'https://unit-test.supabase.co',
     'unit-test-publishable-key',
     httpClient: MockClient((request) async {
       requests.add(request);
-      bodies.add(request.body);
-      return handler(request);
+      final reply = _isSessionCheck(request)
+          ? _json(sessionIsCurrent, 200)
+          : handler(request) ?? _json({}, 200);
+      // PostgREST reads the request back from the response.
+      return http.Response(reply.body, reply.statusCode,
+          headers: reply.headers, request: request);
     }),
     authOptions: const sb.AuthClientOptions(
       autoRefreshToken: false,
       authFlowType: sb.AuthFlowType.implicit,
     ),
+    realtimeClientOptions:
+        sb.RealtimeClientOptions(transport: _NoSocket().call),
   );
 
-  Future<void> signIn() =>
-      client.auth.setInitialSession(jsonEncode(_sessionJson()));
+  Future<void> signIn([Map<String, dynamic>? user]) =>
+      client.auth.setInitialSession(jsonEncode(_sessionJson(user: user)));
 
-  /// The requests made after a sign-in, which itself makes none.
-  List<http.Request> get calls => requests;
+  /// The Auth requests, without the Single Active Device checks.
+  List<http.Request> get calls =>
+      requests.where((r) => !_isSessionCheck(r)).toList();
+
+  /// The Single Active Device CLAIMS (not mere checks) that were made.
+  int get claims => requests
+      .where((r) => r.url.path.endsWith('/rpc/claim_current_app_session'))
+      .length;
 
   Map<String, dynamic> bodyOf(int index) =>
-      jsonDecode(bodies[index]) as Map<String, dynamic>;
+      jsonDecode(calls[index].body) as Map<String, dynamic>;
 
-  String pathOf(int index) => requests[index].url.path;
+  String pathOf(int index) => calls[index].url.path;
 }
 
 class _NoProfiles implements UserRepository {
@@ -101,6 +185,26 @@ SupabaseAuthRepository _repository(_Backend backend) => SupabaseAuthRepository(
       client: backend.client,
     );
 
+/// A repository whose identity pipeline is running, as in the app, with
+/// [user]'s restored session already through its session check (or signed
+/// out when [user] is null). Requests made getting there are forgotten.
+Future<SupabaseAuthRepository> _running(
+  _Backend backend, {
+  Map<String, dynamic>? user,
+}) async {
+  if (user != null) await backend.signIn(user);
+  final repository = _repository(backend);
+  final subscription =
+      repository.authStateChanges.listen((_) {}, onError: (Object _) {});
+  addTearDown(() async {
+    await subscription.cancel();
+    await repository.dispose();
+  });
+  await pumpEventQueue(times: 40);
+  backend.requests.clear();
+  return repository;
+}
+
 const _settings = EmailOtpSettings(
   length: 6,
   expiry: Duration(hours: 1),
@@ -108,6 +212,17 @@ const _settings = EmailOtpSettings(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    await PasswordRecoveryStateStore.forget();
+    OfflinePassLifecycle.debugShared =
+        OfflinePassLifecycle(OfflineSessionLease(store: _MemoryStore()));
+  });
+  tearDown(() => OfflinePassLifecycle.debugShared = null);
+
   group('a typed code becomes what GoTrue will accept, or nothing', () {
     test('Arabic-Indic digits are the same code', () {
       // An Arabic keyboard produces these. GoTrue would reject them as a
@@ -302,7 +417,7 @@ void main() {
   group('the repository asks Supabase, and only Supabase', () {
     test('a sign-up code is GoTrue resend, with the address lowercased',
         () async {
-      final backend = _Backend((_) => _json({}, 200));
+      final backend = _Backend((_) => null);
       await _repository(backend).requestEmailCode(
         purpose: EmailOtpPurpose.signUpConfirmation,
         email: '  OWNER@Example.Test ',
@@ -317,53 +432,179 @@ void main() {
       // The templates are migrated in stages: while a message still carries a
       // link, dropping this redirect would send the user to the Site URL and
       // break the expiry handling already in production.
-      final backend = _Backend((_) => _json({}, 200));
+      final backend = _Backend((_) => null);
       await _repository(backend).requestEmailCode(
         purpose: EmailOtpPurpose.passwordRecovery,
         email: _email,
       );
       expect(backend.pathOf(0), '/auth/v1/recover');
-      expect(backend.requests[0].url.queryParameters['redirect_to'],
+      expect(backend.calls[0].url.queryParameters['redirect_to'],
           SupabaseConfig.passwordRecoveryCallbackUri);
     });
 
-    test('every purpose can be requested, so none is left unmapped', () async {
-      // Adding a purpose and forgetting the repository's switch would throw
-      // an ArgumentError at the user, not a failure they could act on.
-      for (final purpose in EmailOtpPurpose.values) {
-        final backend = _Backend((_) => _json({}, 200));
+    test('either half of a change is re-sent through the CONFIRMED address',
+        () async {
+      // GoTrue finds the account by users.email; the pending address matches
+      // nothing there, and a resend to it silently sends nothing.
+      for (final purpose in [
+        EmailOtpPurpose.emailChangeCurrent,
+        EmailOtpPurpose.emailChangeNew,
+      ]) {
+        final backend = _Backend((_) => null);
         final repository = _repository(backend);
-        await backend.signIn();
-        await repository.requestEmailCode(purpose: purpose, email: _email);
-        expect(backend.calls, isNotEmpty, reason: '$purpose sent nothing');
+        await backend.signIn(_userJson(newEmail: _newEmail));
+        await repository.requestEmailCode(
+          purpose: purpose,
+          email: purpose == EmailOtpPurpose.emailChangeCurrent
+              ? _email
+              : _newEmail,
+        );
+        expect(backend.pathOf(0), '/auth/v1/resend');
+        expect(backend.bodyOf(0)['type'], 'email_change');
+        expect(backend.bodyOf(0)['email'], _email, reason: '$purpose');
       }
     });
 
-    test('a verified sign-up code signs the account in', () async {
-      final backend = _Backend((request) {
-        if (request.url.path == '/auth/v1/verify') {
-          return _json(_sessionJson(), 200);
-        }
-        return _json({}, 200);
-      });
-      final outcome = await _repository(backend).verifyEmailCode(
+    test('a change code is never re-sent when nothing is pending', () async {
+      final backend = _Backend((_) => null);
+      final repository = _repository(backend);
+      await backend.signIn();
+      await expectLater(
+        repository.requestEmailCode(
+          purpose: EmailOtpPurpose.emailChangeNew,
+          email: _newEmail,
+        ),
+        throwsA(isA<AuthFailure>().having(
+            (f) => f.code, 'code', AuthFailureCode.noPendingEmailChange)),
+      );
+      expect(backend.calls, isEmpty);
+    });
+
+    test('an Add Email code is re-sent by requesting the same address again',
+        () async {
+      // The account has no confirmed address for /resend to find.
+      final backend = _Backend((_) => null);
+      final repository =
+          await _running(backend, user: _phoneAccountAddingEmail());
+      await repository.requestEmailCode(
+        purpose: EmailOtpPurpose.addEmail,
+        email: _newEmail,
+      );
+      expect(backend.pathOf(0), '/auth/v1/user');
+      expect(backend.calls[0].method, 'PUT');
+      expect(backend.bodyOf(0)['email'], _newEmail);
+    });
+
+    test('a verified sign-up code signs in only through the device claim',
+        () async {
+      final backend = _Backend((request) =>
+          request.url.path == '/auth/v1/verify'
+              ? _json(_sessionJson(), 200)
+              : null);
+      final repository = await _running(backend);
+      final outcome = await repository.verifyEmailCode(
         purpose: EmailOtpPurpose.signUpConfirmation,
         email: _email,
         code: '123456',
       );
-      expect(backend.bodyOf(0)['type'], 'signup');
+      expect(backend.bodyOf(0)['type'], 'signup',
+          reason: 'never `email`, which accepts a recovery code as a sign-in');
       expect(backend.bodyOf(0)['token'], '123456');
       expect(outcome.signedIn, isTrue);
+      expect(outcome.completed, isTrue);
       expect(outcome.secondCodeOwed, isFalse);
       expect(outcome.ownerUid, _uid);
+      expect(backend.claims, greaterThan(0));
+    });
+
+    test('a sign-up session the device may not keep is not a sign-in',
+        () async {
+      final backend = _Backend(
+        (request) => request.url.path == '/auth/v1/verify'
+            ? _json(_sessionJson(), 200)
+            : null,
+        sessionIsCurrent: false,
+      );
+      final repository = await _running(backend);
+      await expectLater(
+        repository.verifyEmailCode(
+          purpose: EmailOtpPurpose.signUpConfirmation,
+          email: _email,
+          code: '123456',
+        ),
+        throwsA(isA<AuthFailure>()),
+      );
+    });
+
+    test('a sign-up session for another address is never kept', () async {
+      final backend = _Backend((request) =>
+          request.url.path == '/auth/v1/verify'
+              ? _json(_sessionJson(user: _userJson(email: _newEmail)), 200)
+              : null);
+      final repository = await _running(backend);
+      await expectLater(
+        repository.verifyEmailCode(
+          purpose: EmailOtpPurpose.signUpConfirmation,
+          email: _email,
+          code: '123456',
+        ),
+        throwsA(isA<AuthFailure>()),
+      );
+      expect(backend.client.auth.currentSession, isNull);
+      await pumpEventQueue();
+      expect(repository.currentUser, isNull,
+          reason: 'no identity is left published for it');
+    });
+
+    test('a recovery code opens a recovery-only session, never Home',
+        () async {
+      final backend = _Backend((request) =>
+          request.url.path == '/auth/v1/verify'
+              ? _json(_sessionJson(), 200)
+              : null);
+      final repository = await _running(backend);
+      final outcome = await repository.verifyEmailCode(
+        purpose: EmailOtpPurpose.passwordRecovery,
+        email: _email,
+        code: '123456',
+      );
+      expect(backend.bodyOf(0)['type'], 'recovery');
+      expect(outcome.signedIn, isTrue);
+      expect(outcome.ownerUid, _uid);
+      expect(repository.isPasswordRecoveryActive, isTrue,
+          reason: 'the router allows only the reset screen');
+      expect(backend.claims, 0,
+          reason: 'a recovery session is never claimed as the device session');
+    });
+
+    test('a recovery session for another address is ended, not kept',
+        () async {
+      final backend = _Backend((request) =>
+          request.url.path == '/auth/v1/verify'
+              ? _json(_sessionJson(user: _userJson(email: _newEmail)), 200)
+              : null);
+      final repository = await _running(backend);
+      await expectLater(
+        repository.verifyEmailCode(
+          purpose: EmailOtpPurpose.passwordRecovery,
+          email: _email,
+          code: '123456',
+        ),
+        throwsA(isA<AuthFailure>()),
+      );
+      expect(backend.client.auth.currentSession, isNull);
     });
 
     test('Arabic digits reach the server as ASCII', () async {
-      final backend = _Backend((_) => _json(_sessionJson(), 200));
-      await _repository(backend).verifyEmailCode(
+      final backend = _Backend((request) =>
+          request.url.path == '/auth/v1/verify'
+              ? _json(_sessionJson(), 200)
+              : null);
+      final repository = await _running(backend);
+      await repository.verifyEmailCode(
         purpose: EmailOtpPurpose.signUpConfirmation,
         email: _email,
-        code: '\u0661\u0662\u0663\u0664\u0665\u0666',
+        code: _arabicDigits,
       );
       expect(backend.bodyOf(0)['token'], '123456');
     });
@@ -380,42 +621,149 @@ void main() {
             (f) => f.code, 'code', AuthFailureCode.otpInvalidOrExpired)),
       );
       expect(backend.calls, isEmpty,
-          reason: 'it would spend one of the account\'s attempts');
+          reason: "it would spend one of the account's attempts");
     });
 
-    test('a secure email change is not finished until the second code',
+    test('a secure email change is finished only when the server says so',
         () async {
-      // GoTrue answers the first code with no session at all; that absence is
-      // the only signal that the other address has still to confirm.
       var verifications = 0;
+      var changed = false;
       final backend = _Backend((request) {
         if (request.url.path == '/auth/v1/verify') {
           verifications++;
-          return verifications == 1
-              ? _json({'user': null, 'session': null}, 200)
-              : _json(_sessionJson(), 200);
+          if (verifications == 1) return _json(_firstHalfAccepted, 200);
+          changed = true;
+          return _json(_sessionJson(user: _userJson(email: _newEmail)), 200);
         }
-        return _json({}, 200);
+        if (request.url.path == '/auth/v1/user' && request.method == 'GET') {
+          return _json(
+            changed
+                ? _userJson(email: _newEmail)
+                : _userJson(newEmail: _newEmail),
+            200,
+          );
+        }
+        return null;
       });
-      final repository = _repository(backend);
-      await backend.signIn();
+      final repository =
+          await _running(backend, user: _userJson(newEmail: _newEmail));
 
       final first = await repository.verifyEmailCode(
         purpose: EmailOtpPurpose.emailChangeCurrent,
         email: _email,
         code: '111111',
       );
+      expect(first.completed, isFalse);
       expect(first.secondCodeOwed, isTrue);
       expect(first.signedIn, isFalse);
+      expect(
+        backend.calls.where((r) => r.method == 'GET').length,
+        1,
+        reason: 'the outcome is read back from the server',
+      );
 
       final second = await repository.verifyEmailCode(
         purpose: EmailOtpPurpose.emailChangeNew,
         email: _newEmail,
         code: '222222',
       );
+      expect(second.completed, isTrue);
       expect(second.secondCodeOwed, isFalse);
-      expect(second.signedIn, isFalse,
-          reason: 'confirming a change is not a sign-in');
+      expect(second.signedIn, isTrue,
+          reason: 'completing a change issues a session, as the link does');
+      expect(backend.claims, greaterThan(0));
+      expect(repository.currentEmailChange?.confirmedEmail, _newEmail);
+      expect(repository.currentEmailChange?.isPending, isFalse);
+    });
+
+    test('an accepted code is not a finished change if nothing is pending',
+        () async {
+      // The change was cancelled or replaced elsewhere: the server's account
+      // state, not the 200, decides what the screen says.
+      final backend = _Backend((request) {
+        if (request.url.path == '/auth/v1/verify') {
+          return _json(_firstHalfAccepted, 200);
+        }
+        if (request.url.path == '/auth/v1/user') return _json(_userJson(), 200);
+        return null;
+      });
+      final repository =
+          await _running(backend, user: _userJson(newEmail: _newEmail));
+      await expectLater(
+        repository.verifyEmailCode(
+          purpose: EmailOtpPurpose.emailChangeCurrent,
+          email: _email,
+          code: '111111',
+        ),
+        throwsA(isA<AuthFailure>().having(
+            (f) => f.code, 'code', AuthFailureCode.noPendingEmailChange)),
+      );
+    });
+
+    test('a change code is only checked against its own mailbox', () async {
+      final backend = _Backend((_) => null);
+      final repository =
+          await _running(backend, user: _userJson(newEmail: _newEmail));
+      for (final attempt in [
+        (EmailOtpPurpose.emailChangeCurrent, _newEmail),
+        (EmailOtpPurpose.emailChangeNew, _email),
+        (EmailOtpPurpose.emailChangeNew, 'someone-else@example.test'),
+      ]) {
+        await expectLater(
+          repository.verifyEmailCode(
+            purpose: attempt.$1,
+            email: attempt.$2,
+            code: '123456',
+          ),
+          throwsA(isA<AuthFailure>().having(
+              (f) => f.code, 'code', AuthFailureCode.noPendingEmailChange)),
+        );
+      }
+      expect(backend.calls, isEmpty);
+    });
+
+    test('a verify answer for another account is refused', () async {
+      final backend = _Backend((request) =>
+          request.url.path == '/auth/v1/verify'
+              ? _json(
+                  _sessionJson(
+                      user: _userJson(uid: _otherUid, email: _newEmail)),
+                  200)
+              : null);
+      final repository =
+          await _running(backend, user: _userJson(newEmail: _newEmail));
+      await expectLater(
+        repository.verifyEmailCode(
+          purpose: EmailOtpPurpose.emailChangeNew,
+          email: _newEmail,
+          code: '123456',
+        ),
+        throwsA(isA<AuthFailure>()
+            .having((f) => f.code, 'code', AuthFailureCode.accountChanged)),
+      );
+    });
+
+    test('Add Email completes on its one code, confirmed by the server',
+        () async {
+      final added = _userJson(email: _newEmail, phone: '971500000000');
+      final backend = _Backend((request) {
+        if (request.url.path == '/auth/v1/verify') {
+          return _json(_sessionJson(user: added), 200);
+        }
+        if (request.url.path == '/auth/v1/user') return _json(added, 200);
+        return null;
+      });
+      final repository =
+          await _running(backend, user: _phoneAccountAddingEmail());
+      final outcome = await repository.verifyEmailCode(
+        purpose: EmailOtpPurpose.addEmail,
+        email: _newEmail,
+        code: '123456',
+      );
+      expect(backend.bodyOf(0)['type'], 'email_change');
+      expect(backend.bodyOf(0)['email'], _newEmail);
+      expect(outcome.completed, isTrue);
+      expect(outcome.secondCodeOwed, isFalse);
     });
   });
 
@@ -464,9 +812,9 @@ void main() {
     });
   });
 
-  group('reauthentication is Supabase\'s own, not a second recovery mail', () {
+  group("reauthentication is Supabase's own, not a second recovery mail", () {
     test('it needs a live session, and makes no request without one', () async {
-      final backend = _Backend((_) => _json({}, 200));
+      final backend = _Backend((_) => null);
       await expectLater(
         _repository(backend).requestReauthenticationCode(),
         throwsA(isA<AuthFailure>()
@@ -476,28 +824,79 @@ void main() {
     });
 
     test('it calls GoTrue reauthenticate', () async {
-      final backend = _Backend((_) => _json({}, 200));
+      final backend = _Backend((_) => null);
       final repository = _repository(backend);
       await backend.signIn();
       await repository.requestReauthenticationCode();
       expect(backend.pathOf(0), '/auth/v1/reauthenticate');
+      expect(backend.calls[0].method, 'GET');
     });
 
-    test('the code is sent as the update nonce, with no current password',
+    test('an account without a confirmed email is never sent an SMS instead',
+        () async {
+      // GoTrue sends the nonce to the phone when there is no email; these
+      // screens promise an email.
+      final backend = _Backend((_) => null);
+      final repository = _repository(backend);
+      await backend.signIn(_phoneAccountAddingEmail());
+      await expectLater(
+        repository.requestReauthenticationCode(),
+        throwsA(isA<AuthFailure>().having(
+            (f) => f.code, 'code', AuthFailureCode.operationNotAllowed)),
+      );
+      await expectLater(
+        repository.changePasswordWithEmailCode(
+          newPassword: 'a-long-enough-new-password',
+          code: '123456',
+        ),
+        throwsA(isA<AuthFailure>().having(
+            (f) => f.code, 'code', AuthFailureCode.operationNotAllowed)),
+      );
+      expect(backend.calls, isEmpty);
+    });
+
+    test('the code is the update nonce, normalized and never checked here',
         () async {
       final backend = _Backend((_) => _json(_userJson(), 200));
       final repository = _repository(backend);
       await backend.signIn();
       await repository.changePasswordWithEmailCode(
         newPassword: 'a-long-enough-new-password',
-        code: '\u0661\u0662\u0663\u0664\u0665\u0666',
+        code: _arabicDigits,
       );
       expect(backend.pathOf(0), '/auth/v1/user');
       final body = backend.bodyOf(0);
-      expect(body['nonce'], '123456',
-          reason: 'normalized, and checked by the server - never here');
+      expect(body['nonce'], '123456');
       expect(body['password'], 'a-long-enough-new-password');
-      expect(body.containsKey('current_password'), isFalse);
+    });
+
+    test('the code never replaces the current password', () async {
+      // GoTrue checks reauthentication and "require current password" as two
+      // independent conditions. Whatever this build sends as the current
+      // password without a code, it sends with one too.
+      final backend = _Backend((_) => _json(_userJson(), 200));
+      final repository = _repository(backend);
+      await backend.signIn();
+      await repository.changePassword(
+        newPassword: 'a-long-enough-new-password',
+        currentPassword: 'the-current-password',
+      );
+      await repository.changePasswordWithEmailCode(
+        newPassword: 'a-long-enough-new-password',
+        code: '123456',
+        currentPassword: 'the-current-password',
+      );
+      final plain = backend.bodyOf(0);
+      final withCode = backend.bodyOf(1);
+      expect(withCode.containsKey('current_password'),
+          plain.containsKey('current_password'));
+      expect(withCode['current_password'], plain['current_password']);
+      expect(
+        plain.containsKey('current_password'),
+        repository.verifiesCurrentPassword,
+        reason: 'sent exactly when the project requires it',
+      );
+      expect(plain.containsKey('nonce'), isFalse);
     });
 
     test('a response for another account is refused', () async {
@@ -514,19 +913,50 @@ void main() {
       );
     });
 
-    test('a wrong nonce is a bad code, not a weak password', () async {
-      final backend =
-          _Backend((_) => _authError(401, 'reauthentication_not_valid'));
+    Future<AuthFailureCode> codeFor(String errorCode, int status,
+        {bool withCode = true}) async {
+      final backend = _Backend((_) => _authError(status, errorCode));
       final repository = _repository(backend);
       await backend.signIn();
-      await expectLater(
-        repository.changePasswordWithEmailCode(
-          newPassword: 'a-long-enough-new-password',
-          code: '123456',
-        ),
-        throwsA(isA<AuthFailure>().having(
-            (f) => f.code, 'code', AuthFailureCode.otpInvalidOrExpired)),
-      );
+      try {
+        if (withCode) {
+          await repository.changePasswordWithEmailCode(
+            newPassword: 'a-long-enough-new-password',
+            code: '123456',
+          );
+        } else {
+          await repository.changePassword(
+            newPassword: 'a-long-enough-new-password',
+          );
+        }
+      } on AuthFailure catch (failure) {
+        expect(failure.message, isNot(contains(_providerSecret)));
+        return failure.code;
+      }
+      fail('expected an AuthFailure');
+    }
+
+    test('a wrong, used or expired code is a bad code', () async {
+      expect(await codeFor('reauthentication_not_valid', 422),
+          AuthFailureCode.otpInvalidOrExpired);
+    });
+
+    test('the password answers keep their own meaning with a code', () async {
+      expect(await codeFor('same_password', 422), AuthFailureCode.samePassword);
+      expect(await codeFor('weak_password', 422), AuthFailureCode.weakPassword);
+      expect(await codeFor('over_request_rate_limit', 429),
+          AuthFailureCode.tooManyRequests);
+    });
+
+    test("GoTrue's current-password codes are a wrong current password",
+        () async {
+      for (final withCode in [true, false]) {
+        expect(await codeFor('current_password_invalid', 400, withCode: withCode),
+            AuthFailureCode.invalidCurrentPassword);
+        expect(
+            await codeFor('current_password_required', 400, withCode: withCode),
+            AuthFailureCode.invalidCurrentPassword);
+      }
     });
   });
 
@@ -539,7 +969,7 @@ void main() {
     });
 
     test('the repository reports the mirrored settings, not its own guess', () {
-      final backend = _Backend((_) => _json({}, 200));
+      final backend = _Backend((_) => null);
       final settings = _repository(backend).emailOtpSettings;
       expect(settings.length, SupabaseConfig.emailOtpLength);
       expect(settings.expiry.inSeconds, SupabaseConfig.emailOtpExpirySeconds);
@@ -549,7 +979,7 @@ void main() {
     });
 
     test('the repository still offers the link flow unchanged', () async {
-      final backend = _Backend((_) => _json({}, 200));
+      final backend = _Backend((_) => null);
       await _repository(backend).requestPasswordReset(_email);
       expect(backend.pathOf(0), '/auth/v1/recover');
       expect(backend.requests[0].url.queryParameters['redirect_to'],
@@ -557,7 +987,7 @@ void main() {
     });
 
     test('the capability is discovered the way the others are', () {
-      final backend = _Backend((_) => _json({}, 200));
+      final backend = _Backend((_) => null);
       final AuthRepository repository = _repository(backend);
       expect(emailOtpOf(repository), isNotNull);
       expect(emailOtpOf(null), isNull);

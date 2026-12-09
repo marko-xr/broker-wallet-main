@@ -960,3 +960,21 @@ section of `docs/archive/CURRENT_CHECKPOINT_HISTORY_TO_2026-11-27.md`.
   - A deletion is reported complete only after Apple revocation, Supabase Storage, R2 and an auth delete confirmed by
     reading the user back all succeeded; any earlier failure cancels the job and keeps the account.
   - Tax and payment records are kept unlinked (`ON DELETE SET NULL`), never deleted with the account.
+- Authentication email by code (owner, 2026-12-09 Option B; screens and corrections approved 2026-12-10;
+  `docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md`):
+  - Supabase's official email OTP only. No paid Custom Domain, no reverse proxy, no OTP generator, verification table
+    or second authentication backend. `api.brokerwallet.ae` stays a recorded future option.
+  - Sign-up is verified with type `signup` and resent with `signup`. Recovery uses `recovery`. Email change and Add
+    Email use `email_change`. Type `email` is never used, because it accepts a recovery code as a plain sign-in.
+  - The emailed reauthentication code is an **addition**. The current password is still sent whenever the mirrored
+    policy (`REQUIRE_CURRENT_PASSWORD`) requires it; GoTrue checks the two independently.
+  - An email-change stage is reported from the account read back from the server, never from the absence of a
+    session.
+  - Templates move in stages: code and link first; code only once no installed build needs the link. No template
+    promises a fixed expiry. Git and hosted templates are kept identical through `supabase/templates/inventory.json`.
+  - Public brand assets live on their own Cloudflare Pages project (`broker-wallet-assets` →
+    `assets.brokerwallet.ae`): versioned immutable paths, a real 404, separate from private media.
+  - `EMAIL_OTP_ENABLED` stays off in every build until stage 1 templates are live.
+- Company engineering standard (owner, 2026-12-10): `docs/NMO_DIGITAL_SIGNING_STANDARD.md` is extended, not
+  duplicated, to cover infrastructure and delivery for every NMO DIGITAL product (Part II, sections 9–20). It holds
+  company policy; product-specific detail stays in each product's topic documents.

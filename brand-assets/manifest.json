@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "status": "implemented locally; not deployed",
+  "host": "assets.brokerwallet.ae",
+  "cloudflare_pages_project": "broker-wallet-assets",
+  "deploy_root": "brand-assets/public",
+  "not_deployed": [
+    "brand-assets/README.md",
+    "brand-assets/manifest.json"
+  ],
+  "source": {
+    "path": "assets/images/app-logo.png",
+    "last_changed_in_commit": "732467f9",
+    "note": "The approved app mark already shipped in the app.",
+    "sha256": "34899f659b2e1f03b3a557f2c733d0811a8fdaa92f57cb0b724ee500bc99451a",
+    "bytes": 114396,
+    "width": 1024,
+    "height": 1024,
+    "png_color_type": "RGBA (transparent)"
+  },
+  "generator": {
+    "command": "dart run tool/brand_email_logo.dart",
+    "operations": "resize to 320 px wide (cubic), PNG level 9; the email export is composited on an opaque #F4F7F6 plate. No recolouring, cropping or new artwork.",
+    "reproducible": true
+  },
+  "assets": [
+    {
+      "path": "brand/v1/broker-wallet-logo-email.png",
+      "url": "https://assets.brokerwallet.ae/brand/v1/broker-wallet-logo-email.png",
+      "version": "v1",
+      "content_type": "image/png",
+      "cache_control": "public, max-age=31536000, immutable",
+      "use": "Authentication email templates (rendered at 160x160). Opaque so it reads the same in light and dark mail clients.",
+      "sha256": "8f3c1aec9ab7818874d8149bfcfa9722f2abd1c1e8d227561df6df52c839a85b",
+      "bytes": 18885,
+      "width": 320,
+      "height": 320,
+      "png_color_type": "RGB (opaque)"
+    },
+    {
+      "path": "brand/v1/broker-wallet-logo.png",
+      "url": "https://assets.brokerwallet.ae/brand/v1/broker-wallet-logo.png",
+      "version": "v1",
+      "content_type": "image/png",
+      "cache_control": "public, max-age=31536000, immutable",
+      "use": "General use where the background is known. Keeps transparency.",
+      "sha256": "fad8024396474b836c057030f460a4b04bd739c049b815d3a8b0102a69006f19",
+      "bytes": 21466,
+      "width": 320,
+      "height": 320,
+      "png_color_type": "RGBA (transparent)"
+    }
+  ]
+}

@@ -30,6 +30,19 @@ Documentation map: `docs/README.md`.
 
 Never promote a status without the evidence named in this page or in a linked document.
 
+The company standard (`docs/NMO_DIGITAL_SIGNING_STANDARD.md`, section 17) names the same stages for every NMO DIGITAL
+product. They map onto this page's terms as follows:
+
+| Company standard | This page |
+|---|---|
+| proposed | (not yet code) |
+| implemented locally | CODE |
+| tested locally | LOCAL_TESTED |
+| deployed | HOSTED_VERIFIED |
+| accepted in production | DEVICE_VERIFIED on a production-configured build, after deployment |
+
+Neither vocabulary reaches PRODUCTION_READY without the store gates.
+
 ## Git map (read 2026-12-02; remote tips read with `git ls-remote`, no fetch)
 
 - **Task 03, iOS push and app icon badge (closed 2026-12-05):** `feature/ios-push-apns`, cut from Unified `5a2d32f`:
@@ -399,50 +412,44 @@ form, selectors are one pill chip, and Arabic dates use 0-9. Screens were checke
 fonts and no map tiles. Details: `docs/UI_POLISH_AUDIT.md`, `docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device
 check in both appearances, and an iOS build.
 
-## Corporate email OTP, branding and deliverability (2026-12-09, branch `feature/corporate-email-otp-branding`)
+## Corporate email OTP, branding and deliverability (updated 2026-12-10, branch `feature/corporate-email-otp-branding`)
 
-Its own task, deliberately kept out of the Android signing, legacy Firebase
-and subscription work. Owner-approved direction: **official Supabase email
-OTP, no paid Supabase Custom Domain**. Built locally; **nothing hosted has
-been changed**, no DNS record exists and no template has been replaced.
+Its own task, kept out of the Android signing, legacy Firebase and subscription work. Owner-approved direction
+(2026-12-09): **official Supabase email OTP, no paid Custom Domain**. On 2026-12-10 the owner approved connecting the
+screens and completing local development and testing. **Nothing hosted has changed**: no setting, template, Resend
+option, DNS record or Cloudflare project.
 
-- **Built.** `EmailOtpCapability` on the Supabase repository covering sign-up
-  confirmation and resend, password recovery, both sides of a secure email
-  change, adding an email to a provider-only account, and reauthentication
-  before a password change (GoTrue `reauthenticate` + the `updateUser` nonce).
-  Every call is an official Supabase endpoint: nothing generates, stores or
-  compares a code here.
-- **Off by default.** `EMAIL_OTP_ENABLED` is off, because the hosted
-  templates still send a link and a build asking for a code would show an
-  empty box. The link handlers and PKCE flows are untouched.
-- **Not assumed.** The code length, expiry and resend gap are `--dart-define`
-  values that mirror the dashboard; the hosted ones have **not been read**
-  yet. `OtpCodeField` now takes a length instead of hard-coding six.
-- **Templates.** Five bilingual files under `supabase/templates/`, each with
-  one `{{ .Token }}` and **no link at all**, which is what removes both
-  Resend warnings and the phishing shape. Wired into `supabase/config.toml`
-  for `supabase start` only, with a warning block: **`supabase config push`
-  would overwrite the hosted auth settings with local defaults.**
-- **Logo.** The old URL returns `200 text/html` (the NMO Digital home page)
-  because the site was rebuilt without WordPress and the catch-all hides the
-  404. `app.brokerwallet.ae` has the same trap. Recommendation: a dedicated
-  `assets.brokerwallet.ae` Cloudflare Pages project, deployable folder ready
-  at `brand-assets/`, at no recurring cost.
-- **Tests.** 41 email-OTP tests (pure rules and the GoTrue wire, including the
-  two-step email change and account-enumeration equality) and 14 template and
-  brand-asset guards. `test/auth` is 884 green (829 before), `test/account`
-  134, subscription and signing gates 118, notifications 103, and the analyzer
-  is unchanged at 67 `info`.
-- **Status: AWAITING OWNER ACTIONS.** Read the hosted OTP length and expiry,
-  the Resend tracking state and the current templates (the rollback copy),
-  then the staged switch-over. Steps in
-  `docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md` §7.
-- Open, and deliberately separate: root SPF is absent, `_dmarc` is `p=none`
-  with no `rua=`, and the root MX means `verify@brokerwallet.ae` probably
-  cannot receive. Each needs an approved sending inventory first.
-- `api.brokerwallet.ae` (the paid Supabase Custom Domain) stays recorded as an
-  optional future improvement; it would break `publicReleaseProblem` as
-  written and is not needed for email.
+| Part | Status |
+|---|---|
+| Code entry on every applicable screen: sign-up, forgot password, both email-change addresses, Add Email, and the password-change reauthentication | **LOCAL_TESTED** (mock HTTP, widget and guard tests); off by default (`EMAIL_OTP_ENABLED`) |
+| Security corrections: the current password is still sent with the emailed code; email-change completion is read back from the server; recovery waits for the latch; addresses are bound before any request | **LOCAL_TESTED** |
+| Real local Supabase and Mailpit acceptance (`test/integration_local/`) | **CODE**: blocked, no container engine on this machine; downloading one needs the owner's permission |
+| Templates: stage 1 (code and link) and stage 2 (code only), versioned, with an inventory; no fixed expiry promise; bilingual subjects | **LOCAL_TESTED** (guards); **not deployed** |
+| Brand-asset package `brand-assets/public/` for Pages `broker-wallet-assets` / `assets.brokerwallet.ae`, with a real `404.html` and the versioned `brand/v1/` | **LOCAL_TESTED** (guards, reproducible export); **not deployed** |
+| Hosted settings (OTP length and expiry, secure change policies, rate limits, SMTP gap, tracking) | **Unverified**: owner read-only checks H1–H10 |
+| Production acceptance | **Not started.** Not production-ready |
+
+The details are in `docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md`:
+
+- section 0, corrections to the 2026-12-09 claims;
+- section 7, the compatibility matrix;
+- section 9, the 12-step migration and the local-stack owner action;
+- section 13, the test results;
+- section 14, integration readiness.
+
+- Full suite: 9,069 pass, 13 skipped, 11 failed.
+  - 1 failure was caused here and fixed.
+  - 2 are a flaky Windows temp-folder lock that passes in isolation.
+  - 8 are pre-existing from `73ac27e`: `test/forms/unsaved_form_guard_test.dart` and the quotation localization
+    scan. They fail identically on `73117cb`.
+- The analyzer is unchanged at 67 `info`.
+- Open, and deliberately separate:
+  - root SPF is absent;
+  - `_dmarc` is `p=none` with no `rua=`;
+  - the root MX means `verify@brokerwallet.ae` probably cannot receive.
+
+  Each needs an approved sending inventory first.
+- `api.brokerwallet.ae` stays an optional future improvement.
 
 ## NOW / NEXT
 

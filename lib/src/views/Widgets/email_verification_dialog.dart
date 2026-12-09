@@ -6,15 +6,23 @@ import 'package:broker_wallet/src/constants/app_control_sizes.dart';
 import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/repositories/repository_provider.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:broker_wallet/src/viewmodels/email_code_entry_viewmodel.dart';
+import 'package:broker_wallet/src/views/Widgets/email_code_entry.dart';
 
 class EmailVerificationDialog extends StatefulWidget {
   final String email;
   final String password;
 
+  /// Takes the emailed code here when given and switched on. The address is
+  /// added by Supabase when the code is accepted; the chosen password is set
+  /// only after that, by the same completion as the link flow.
+  final EmailOtpCapability? emailCodes;
+
   const EmailVerificationDialog({
     super.key,
     required this.email,
     required this.password,
+    this.emailCodes,
   });
 
   @override
@@ -24,6 +32,37 @@ class EmailVerificationDialog extends StatefulWidget {
 
 class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
   bool _isVerifying = false;
+  EmailCodeEntryViewModel? _code;
+
+  @override
+  void initState() {
+    super.initState();
+    final codes = usableEmailCodes(widget.emailCodes);
+    if (codes == null) return;
+    _code = EmailCodeEntryViewModel(
+      settings: codes.emailOtpSettings,
+      verify: (code) async {
+        await codes.verifyEmailCode(
+          purpose: EmailOtpPurpose.addEmail,
+          email: widget.email,
+          code: code,
+        );
+        if (mounted) await _handleVerificationCheck();
+      },
+      // An account being given its first address cannot use /resend; the
+      // repository requests the same address again instead.
+      resend: () => codes.requestEmailCode(
+        purpose: EmailOtpPurpose.addEmail,
+        email: widget.email,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _code?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +152,20 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
 
                     const SizedBox(height: 20),
 
-                    // Instructions
+                    if (_code != null) ...[
+                      EmailCodeEntry(
+                        viewModel: _code!,
+                        instructions:
+                            loc.translate('addEmailCodeInstructions'),
+                        // Shown in full: the user typed it moments ago.
+                        address: widget.email,
+                        autofocus: true,
+                      ),
+                      const SizedBox(height: 20),
+                    ],
+
+                    // Instructions (the link flow)
+                    if (_code == null)
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(

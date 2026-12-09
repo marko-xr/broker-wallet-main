@@ -673,6 +673,10 @@ class AuthFailure implements Exception {
         // mismatch. This branch is only reachable once the hosted
         // "require current password" setting is enabled, which is also the
         // only configuration in which the app collects a current password.
+        // GoTrue's own codes when "require current password" is on: a missing
+        // or wrong current password. Both are the same thing to the user.
+        case 'current_password_required':
+        case 'current_password_invalid':
         case 'invalid_credentials':
           return typed(
             AuthFailureCode.invalidCurrentPassword,

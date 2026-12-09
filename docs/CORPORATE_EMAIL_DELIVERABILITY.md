@@ -172,19 +172,25 @@ with no real inbound mail less favourably.
 
 ### Why Gmail classified the forwarded copy as Spam — ranked, and honestly labelled
 
-No single cause can be proven from outside Gmail. Ranked by the strength of the evidence here:
+No single cause can be proven from outside Gmail. The list below is ordered by how directly each item was observed,
+**not** by proven effect on placement.
+
+> **Correction, 2026-12-10.** Item 4 is withdrawn. Resend Deliverability Insights showed the "Include plain text
+> version" check **passing**. A plain-text part can be added by the provider after GoTrue hands over the HTML, so it
+> is judged only from a received message's raw MIME source, never from the template. Nothing here proves that the
+> link-domain mismatch was the sole or the strongest cause.
 
 1. **The link domain does not match the sender domain** (section 2.1) — VERIFIED, and the classic phishing shape.
 2. **The logo is a broken remote image** (section 3) — VERIFIED; a failing remote fetch in an otherwise sparse HTML
    body is a negative signal.
 3. **Click/open tracking, if it is on**, rewrites the links to a *third* domain — **UNVERIFIED (owner console)**.
-4. **No `text/plain` alternative.** Supabase's default templates are HTML-only — HTML-only mail scores worse.
+4. ~~No `text/plain` alternative.~~ **Withdrawn (2026-12-10)**: Resend's own check passed; see the correction above.
 5. **Forwarding plus a brand-new sending domain.** The message reaches Gmail from Apple's relay IPs with no history
    between that Gmail account and `brokerwallet.ae`; reputation is near zero either way.
 6. **Missing root SPF**, as a lost positive signal (not a failure).
 
-**Resolving the two Resend warnings will not guarantee inbox placement.** It removes the two strongest negative
-signals under our control; reputation builds only with volume and time.
+**Resolving the two Resend warnings will not guarantee inbox placement.** It removes two known negative signals
+under our control; reputation builds only with volume and time.
 
 ---
 
@@ -258,7 +264,7 @@ That is free, needs no decision, and removes one of the two verified signals on 
 | Point the template's `<img>` at that URL | Supabase dashboard templates | hosted |
 | Export the logo for email: **flattened on an opaque background**, PNG, around 480 px wide at 2x | from `assets/icons/app-logo.svg` (light) and `app-logo-dark.svg` | repo + asset |
 | Turn **click and open tracking off** for auth email | Resend dashboard | hosted |
-| Add a `text/plain` alternative to every auth template | Supabase dashboard templates | hosted |
+| ~~Add a `text/plain` alternative to every auth template~~ **Withdrawn (2026-12-10)**: Resend's plain-text check passed; verify from raw MIME only | n/a | n/a |
 | Add `rua=` to `_dmarc.brokerwallet.ae` so reports start arriving | Cloudflare DNS | hosted |
 | Add an SPF record at the **root** so Apple can verify `verify@brokerwallet.ae` | Cloudflare DNS — **one record only**, no duplicate SPF, no hard-coded IPs, no arbitrary includes | hosted |
 

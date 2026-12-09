@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pinput/pinput.dart';
 
+import '../../services/auth/email_otp_codes.dart' show foldLocalDigits;
 import '../../services/sms_user_consent_retriever.dart';
 
 /// Broker Wallet's one shared one-time-code input (Pinput).
@@ -37,6 +38,7 @@ class OtpCodeField extends StatefulWidget {
     this.closeKeyboardWhenCompleted = true,
     this.length = defaultLength,
     this.smsAutofill = false,
+    this.foldLocalDigits = false,
     this.smsRetriever,
     this.onChanged,
     this.onCompleted,
@@ -73,6 +75,12 @@ class OtpCodeField extends StatefulWidget {
 
   final bool autofocus;
   final bool closeKeyboardWhenCompleted;
+
+  /// Accept Arabic-Indic and Persian digits as typed, as their ASCII digit.
+  ///
+  /// Off by default, so the phone code keeps exactly its current input
+  /// behaviour; the emailed code turns it on.
+  final bool foldLocalDigits;
 
   /// Listen for the code with Android's SMS User Consent while mounted.
   final bool smsAutofill;
@@ -321,7 +329,10 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
               animationCurve: Curves.easeOut,
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [
+                if (widget.foldLocalDigits) const _LocalDigitsToAscii(),
+                FilteringTextInputFormatter.digitsOnly,
+              ],
               autofillHints: const [AutofillHints.oneTimeCode],
               enableSuggestions: false,
               closeKeyboardWhenCompleted: widget.closeKeyboardWhenCompleted,
@@ -398,4 +409,20 @@ abstract final class OtpDialogSpacing {
 
   static EdgeInsets? actionsPadding(BuildContext context) =>
       _width(context) < 360 ? const EdgeInsets.fromLTRB(16, 0, 16, 24) : null;
+}
+
+/// Rewrites Arabic-Indic and Persian digits as ASCII before the digits-only
+/// filter runs, one character for one, so the selection stays where it was.
+class _LocalDigitsToAscii extends TextInputFormatter {
+  const _LocalDigitsToAscii();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final folded = foldLocalDigits(newValue.text);
+    if (folded == newValue.text) return newValue;
+    return newValue.copyWith(text: folded);
+  }
 }

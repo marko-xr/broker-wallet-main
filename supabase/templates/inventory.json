@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "note": "Status vocabulary: proposed, implemented locally, tested locally, deployed, accepted in production. Nothing here is deployed. Templates carry no expiry number: the app shows the configured expiry, which must mirror the hosted Email OTP Expiration.",
+  "templates": [
+    {
+      "file": "confirm_signup.html",
+      "supabase_template": "confirmation",
+      "dashboard_name": "Confirm signup",
+      "purpose": "Confirm a new account email address",
+      "subject": "Broker Wallet verification code · رمز التحقق من بروكر واليت",
+      "subject_en": "Broker Wallet verification code",
+      "subject_ar": "رمز التحقق من بروكر واليت",
+      "variables": [
+        "{{ .Token }}"
+      ],
+      "verification": "verifyOTP type=signup; resend type=signup",
+      "version": 2,
+      "stage": "stage 2: code only",
+      "previous_version": "v1 (73117cb): promised a fixed 60-minute validity and loaded the logo from an unversioned path",
+      "rollback_to": "stage1-hybrid/confirm_signup.html v1",
+      "rollback": "Paste back the hosted template backed up in migration step 3 (Dashboard > Authentication > Emails), then the previous subject.",
+      "deployment_status": "implemented locally; not deployed"
+    },
+    {
+      "file": "recovery.html",
+      "supabase_template": "recovery",
+      "dashboard_name": "Reset password",
+      "purpose": "Password recovery: opens a recovery-only session",
+      "subject": "Broker Wallet password reset code · رمز إعادة تعيين كلمة المرور",
+      "subject_en": "Broker Wallet password reset code",
+      "subject_ar": "رمز إعادة تعيين كلمة المرور",
+      "variables": [
+        "{{ .Token }}"
+      ],
+      "verification": "resetPasswordForEmail; verifyOTP type=recovery",
+      "version": 2,
+      "stage": "stage 2: code only",
+      "previous_version": "v1 (73117cb): promised a fixed 60-minute validity and loaded the logo from an unversioned path",
+      "rollback_to": "stage1-hybrid/recovery.html v1",
+      "rollback": "Paste back the hosted template backed up in migration step 3 (Dashboard > Authentication > Emails), then the previous subject.",
+      "deployment_status": "implemented locally; not deployed"
+    },
+    {
+      "file": "email_change.html",
+      "supabase_template": "email_change",
+      "dashboard_name": "Change email address",
+      "purpose": "Secure email change: one code to the current and one to the new address (or one code when adding a first address)",
+      "subject": "Broker Wallet email change code · رمز تغيير البريد الإلكتروني",
+      "subject_en": "Broker Wallet email change code",
+      "subject_ar": "رمز تغيير البريد الإلكتروني",
+      "variables": [
+        "{{ .Token }}",
+        "{{ .NewEmail }}"
+      ],
+      "verification": "verifyOTP type=email_change (each address); resend type=email_change via the confirmed address",
+      "version": 2,
+      "stage": "stage 2: code only",
+      "previous_version": "v1 (73117cb): promised a fixed 60-minute validity and loaded the logo from an unversioned path",
+      "rollback_to": "stage1-hybrid/email_change.html v1",
+      "rollback": "Paste back the hosted template backed up in migration step 3 (Dashboard > Authentication > Emails), then the previous subject.",
+      "deployment_status": "implemented locally; not deployed"
+    },
+    {
+      "file": "reauthentication.html",
+      "supabase_template": "reauthentication",
+      "dashboard_name": "Reauthentication",
+      "purpose": "Nonce for a password change Supabase asks to reauthenticate (an addition to, never a replacement of, the current password)",
+      "subject": "Broker Wallet confirmation code · رمز تأكيد العملية",
+      "subject_en": "Broker Wallet confirmation code",
+      "subject_ar": "رمز تأكيد العملية",
+      "variables": [
+        "{{ .Token }}"
+      ],
+      "verification": "reauthenticate (GET); updateUser(password, nonce, current_password as configured)",
+      "version": 2,
+      "stage": "code only in every stage (the Supabase default is already code only)",
+      "previous_version": "v1 (73117cb): promised a fixed 60-minute validity and loaded the logo from an unversioned path",
+      "rollback_to": "hosted template as backed up in step 3",
+      "rollback": "Paste back the hosted template backed up in migration step 3 (Dashboard > Authentication > Emails), then the previous subject.",
+      "deployment_status": "implemented locally; not deployed"
+    },
+    {
+      "file": "password_changed_notification.html",
+      "supabase_template": "password_changed_notification",
+      "dashboard_name": "Password changed (security notification)",
+      "purpose": "Security notice after a password change; carries no code",
+      "subject": "Your Broker Wallet password was changed · تم تغيير كلمة مرور بروكر واليت",
+      "subject_en": "Your Broker Wallet password was changed",
+      "subject_ar": "تم تغيير كلمة مرور بروكر واليت",
+      "variables": [],
+      "verification": "none (notification)",
+      "version": 2,
+      "stage": "notification (inactive)",
+      "previous_version": "v1 (73117cb): promised a fixed 60-minute validity and loaded the logo from an unversioned path",
+      "rollback_to": "none: not active",
+      "rollback": "Paste back the hosted template backed up in migration step 3 (Dashboard > Authentication > Emails), then the previous subject.",
+      "deployment_status": "implemented locally; not deployed"
+    },
+    {
+      "file": "stage1-hybrid/confirm_signup.html",
+      "supabase_template": "confirmation",
+      "dashboard_name": "Confirm signup",
+      "purpose": "Transition: code plus the existing link",
+      "subject": "Broker Wallet verification code · رمز التحقق من بروكر واليت",
+      "subject_en": "Broker Wallet verification code",
+      "subject_ar": "رمز التحقق من بروكر واليت",
+      "variables": [
+        "{{ .Token }}",
+        "{{ .ConfirmationURL }}"
+      ],
+      "verification": "verifyOTP type=signup, or the existing link",
+      "version": 1,
+      "stage": "stage 1: code and link (transition)",
+      "previous_version": "hosted template as backed up in step 3",
+      "rollback_to": "hosted template as backed up in step 3",
+      "rollback": "Paste back the hosted template backed up in migration step 3 (Dashboard > Authentication > Emails), then the previous subject.",
+      "deployment_status": "implemented locally; not deployed"
+    },
+    {
+      "file": "stage1-hybrid/recovery.html",
+      "supabase_template": "recovery",
+      "dashboard_name": "Reset password",
+      "purpose": "Transition: code plus the existing link",
+      "subject": "Broker Wallet password reset code · رمز إعادة تعيين كلمة المرور",
+      "subject_en": "Broker Wallet password reset code",
+      "subject_ar": "رمز إعادة تعيين كلمة المرور",
+      "variables": [
+        "{{ .Token }}",
+        "{{ .ConfirmationURL }}"
+      ],
+      "verification": "verifyOTP type=recovery, or the existing link",
+      "version": 1,
+      "stage": "stage 1: code and link (transition)",
+      "previous_version": "hosted template as backed up in step 3",
+      "rollback_to": "hosted template as backed up in step 3",
+      "rollback": "Paste back the hosted template backed up in migration step 3 (Dashboard > Authentication > Emails), then the previous subject.",
+      "deployment_status": "implemented locally; not deployed"
+    },
+    {
+      "file": "stage1-hybrid/email_change.html",
+      "supabase_template": "email_change",
+      "dashboard_name": "Change email address",
+      "purpose": "Transition: code plus the existing link",
+      "subject": "Broker Wallet email change code · رمز تغيير البريد الإلكتروني",
+      "subject_en": "Broker Wallet email change code",
+      "subject_ar": "رمز تغيير البريد الإلكتروني",
+      "variables": [
+        "{{ .Token }}",
+        "{{ .NewEmail }}",
+        "{{ .ConfirmationURL }}"
+      ],
+      "verification": "verifyOTP type=email_change, or the existing link",
+      "version": 1,
+      "stage": "stage 1: code and link (transition)",
+      "previous_version": "hosted template as backed up in step 3",
+      "rollback_to": "hosted template as backed up in step 3",
+      "rollback": "Paste back the hosted template backed up in migration step 3 (Dashboard > Authentication > Emails), then the previous subject.",
+      "deployment_status": "implemented locally; not deployed"
+    }
+  ]
+}

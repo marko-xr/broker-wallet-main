@@ -33,6 +33,7 @@ import 'package:broker_wallet/src/viewmodels/edit_profile_viewmodel.dart';
 import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/repositories/user_repository.dart';
 import 'package:broker_wallet/src/repositories/repository_provider.dart';
+import 'package:broker_wallet/src/viewmodels/email_code_entry_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/change_password_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/email_change_viewmodel.dart';
 import 'package:broker_wallet/src/viewmodels/locale_viewmodel.dart';
@@ -761,7 +762,9 @@ class _EditProfileViewState extends State<EditProfileView> {
                   barrierDismissible: false,
                   builder: (BuildContext context) {
                     return EmailVerificationDialog(
-                        email: email, password: password);
+                        email: email,
+                        password: password,
+                        emailCodes: appEmailCodes());
                   },
                 );
                 final verified = outcome == true ||
@@ -861,6 +864,7 @@ class _EditProfileViewState extends State<EditProfileView> {
       builder: (_) => EmailChangePendingSheet(
         viewModel: flow,
         onUseDifferentEmail: _showEmailChangeSheet,
+        emailCodes: appEmailCodes(),
       ),
     );
     if (completed == true && mounted) {
@@ -1323,6 +1327,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     final viewModel = ChangePasswordViewModel(
       gateway: passwordCapabilityOf(repository),
       authRepository: repository,
+      emailCodes: appEmailCodes(),
     );
     final changed = await showModalBottomSheet<bool>(
       context: context,

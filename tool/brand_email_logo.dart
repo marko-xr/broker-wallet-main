@@ -34,8 +34,8 @@ void main(List<String> args) {
     interpolation: img.Interpolation.cubic,
   );
 
-  Directory('brand-assets/brand').createSync(recursive: true);
-  final out = File('brand-assets/brand/broker-wallet-logo.png');
+  Directory('brand-assets/public/brand/v1').createSync(recursive: true);
+  final out = File('brand-assets/public/brand/v1/broker-wallet-logo.png');
   out.writeAsBytesSync(img.encodePng(resized, level: 9));
   stdout.writeln('wrote ${out.path}: ${resized.width}x${resized.height}, '
       '${out.lengthSync()} bytes');
@@ -63,7 +63,8 @@ void main(List<String> args) {
   );
   img.fill(plate, color: img.ColorRgb8(0xF4, 0xF7, 0xF6));
   img.compositeImage(plate, resized);
-  final plated = File('brand-assets/brand/broker-wallet-logo-email.png');
+  final plated =
+      File('brand-assets/public/brand/v1/broker-wallet-logo-email.png');
   plated.writeAsBytesSync(img.encodePng(plate, level: 9));
   stdout.writeln('wrote ${plated.path}: ${plate.width}x${plate.height}, '
       '${plated.lengthSync()} bytes, opaque');

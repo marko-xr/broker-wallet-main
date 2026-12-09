@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:broker_wallet/src/viewmodels/email_code_entry_viewmodel.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -417,6 +418,7 @@ class SignInViewModel extends ChangeNotifier {
       builder: (_) => PasswordResetRequestSheet(
         viewModel: viewModel,
         initialEmail: initialEmail,
+        emailCodes: appEmailCodes(),
       ),
     );
     viewModel.dispose();

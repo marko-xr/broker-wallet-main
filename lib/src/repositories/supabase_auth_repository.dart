@@ -1156,32 +1156,15 @@ class SupabaseAuthRepository
             Duration(seconds: SupabaseConfig.emailOtpResendCooldownSeconds),
       );
 
-  /// The SDK enum for a purpose's official verification type.
-  ///
-  /// The purpose carries the wire name so the pure module stays free of the
-  /// Supabase packages; this is the only place the two meet, and an
-  /// unrecognised name is a programming error, not a runtime answer.
-  static OtpType _otpTypeFor(EmailOtpPurpose purpose) {
-    switch (purpose.gotrueTypeName) {
-      case 'signup':
-        return OtpType.signup;
-      case 'recovery':
-        return OtpType.recovery;
-      case 'email_change':
-        return OtpType.emailChange;
-    }
-    throw ArgumentError.value(purpose, 'purpose', 'no Supabase OTP type');
-  }
-
   @override
   Future<void> requestEmailCode({
     required EmailOtpPurpose purpose,
     required String email,
   }) async {
     final address = email.trim().toLowerCase();
-    try {
-      switch (purpose) {
-        case EmailOtpPurpose.passwordRecovery:
+    switch (purpose) {
+      case EmailOtpPurpose.passwordRecovery:
+        try {
           // The same call the link flow makes, with the same redirect. The
           // template decides whether the message carries a code or a link,
           // so this must not stop supplying the recovery address: while the
@@ -1192,19 +1175,97 @@ class SupabaseAuthRepository
             address,
             redirectTo: SupabaseConfig.passwordRecoveryCallbackUri,
           );
-        case EmailOtpPurpose.signUpConfirmation:
-        case EmailOtpPurpose.emailChangeCurrent:
-        case EmailOtpPurpose.emailChangeNew:
-        case EmailOtpPurpose.addEmail:
+        } catch (e) {
+          throw AuthFailure.fromSupabaseEmailOtp(e);
+        }
+      case EmailOtpPurpose.signUpConfirmation:
+        try {
+          // Resend type `signup`: GoTrue's /resend accepts only signup,
+          // email_change, sms and phone_change, and answers 200 with an
+          // empty body for an unknown or already-confirmed address alike.
           await _client.auth.resend(
-            type: _otpTypeFor(purpose),
+            type: OtpType.signup,
             email: address,
             emailRedirectTo: SupabaseConfig.authCallbackUri,
           );
-      }
-    } catch (e) {
-      throw AuthFailure.fromSupabaseEmailOtp(e);
+        } catch (e) {
+          throw AuthFailure.fromSupabaseEmailOtp(e);
+        }
+      case EmailOtpPurpose.emailChangeCurrent:
+      case EmailOtpPurpose.emailChangeNew:
+        // The two codes are one server operation. GoTrue's resend looks the
+        // account up by its CONFIRMED address, regenerates BOTH codes and
+        // resets the change to "nothing confirmed yet", so a half that was
+        // already accepted must be confirmed again. The existing resend path
+        // already addresses the confirmed mailbox and refuses when nothing
+        // is pending; this only checks that the caller is asking about the
+        // change that is actually pending.
+        final state = currentEmailChange;
+        final expected = purpose == EmailOtpPurpose.emailChangeCurrent
+            ? state?.confirmedEmail
+            : state?.pendingEmail;
+        if (state == null || !state.isPending || address != expected) {
+          throw const AuthFailure(
+            code: AuthFailureCode.noPendingEmailChange,
+            message: 'There is no pending email change for this address.',
+          );
+        }
+        await resendEmailChange();
+      case EmailOtpPurpose.addEmail:
+        await _resendAddEmailCode(address);
     }
+  }
+
+  /// Sends the Add Email code again.
+  ///
+  /// GoTrue's `/resend` finds the account by its confirmed address, and an
+  /// account being given its first address has none: a resend there answers
+  /// 200 and sends nothing. The supported way to send the code again is to
+  /// request the same address again, which regenerates the code and is held
+  /// to the same per-account send frequency.
+  Future<void> _resendAddEmailCode(String address) async {
+    final session = _client.auth.currentSession;
+    final user = _client.auth.currentUser;
+    final ownerUid = user?.id;
+    if (session == null ||
+        user == null ||
+        ownerUid == null ||
+        !_appSession.isAuthorized(session)) {
+      throw const AuthFailure(
+        code: AuthFailureCode.sessionExpired,
+        message: 'No active session.',
+      );
+    }
+    if ((user.email ?? '').trim().isNotEmpty) {
+      throw const AuthFailure(
+        code: AuthFailureCode.operationNotAllowed,
+        message: 'This account already has an email address.',
+      );
+    }
+    if (_addEmailTarget(user) != address) {
+      throw const AuthFailure(
+        code: AuthFailureCode.noPendingEmailChange,
+        message: 'There is no pending email addition for this address.',
+      );
+    }
+    try {
+      await _client.auth.updateUser(
+        UserAttributes(email: address),
+        emailRedirectTo: SupabaseConfig.authCallbackUri,
+      );
+    } catch (error) {
+      throw AuthFailure.fromSupabaseEmailChange(error);
+    }
+    _requireAccount(ownerUid);
+  }
+
+  /// The address an Add Email in progress is moving to, from what this
+  /// process requested or, after a restart, from the server's pending value.
+  String? _addEmailTarget(User user) {
+    final held = _pendingAddEmail;
+    if (held != null && held.uid == user.id) return held.email;
+    final raw = user.newEmail?.trim().toLowerCase() ?? '';
+    return raw.isEmpty ? null : raw;
   }
 
   @override
@@ -1223,57 +1284,303 @@ class SupabaseAuthRepository
         message: 'The verification code is invalid or has expired.',
       );
     }
+    final address = email.trim().toLowerCase();
+    switch (purpose) {
+      case EmailOtpPurpose.signUpConfirmation:
+        return _verifySignUpCode(address, normalized);
+      case EmailOtpPurpose.passwordRecovery:
+        return _verifyRecoveryCode(address, normalized);
+      case EmailOtpPurpose.emailChangeCurrent:
+      case EmailOtpPurpose.emailChangeNew:
+      case EmailOtpPurpose.addEmail:
+        return _verifyEmailChangeCode(purpose, address, normalized);
+    }
+  }
 
+  /// Verification type `signup`, deliberately not `email`.
+  ///
+  /// On the server `email` is resolved by which stored token matches: the
+  /// confirmation token makes it a sign-up, but a RECOVERY token makes it a
+  /// magic-link sign-in, which the SDK announces as an ordinary `signedIn`.
+  /// Verifying a sign-up with `email` would therefore let a password-reset
+  /// code sign straight in, past the recovery gate. `signup` checks only the
+  /// confirmation token.
+  Future<EmailOtpOutcome> _verifySignUpCode(String address, String code) async {
     final AuthResponse response;
     try {
       response = await _client.auth.verifyOTP(
-        type: _otpTypeFor(purpose),
-        email: email.trim().toLowerCase(),
-        token: normalized,
+        type: OtpType.signup,
+        email: address,
+        token: code,
       );
     } catch (e) {
       throw AuthFailure.fromSupabaseEmailOtp(e);
     }
 
-    // A secure email change verifies in two steps and the server issues no
-    // session until the second code lands. That absence is the signal, and
-    // the SDK documents it; a caller must not call the change finished while
-    // a code is still owed.
     final session = response.session;
-    if (purpose.isHalfOfAPair || purpose == EmailOtpPurpose.addEmail) {
-      return EmailOtpOutcome(
-        purpose: purpose,
-        signedIn: false,
-        secondCodeOwed: session == null,
-        ownerUid: _client.auth.currentUser?.id,
+    final user = response.user ?? session?.user;
+    if (session == null || user == null) {
+      throw const AuthFailure(
+        code: AuthFailureCode.unknown,
+        message: 'Supabase did not return a session.',
       );
     }
-
-    // Sign-up confirmation and recovery both establish a session. Recovery
-    // arrives on the auth stream as `passwordRecovery`, so the existing
-    // recovery gate - and the reset screen it guards - needs no change.
-    if (session == null) {
+    // The session must belong to the address that was confirmed; anything
+    // else is never kept.
+    if (user.emailConfirmedAt == null ||
+        (user.email ?? '').trim().toLowerCase() != address) {
+      await _endLocalSessionIfCurrent(session);
       throw const AuthFailure(
-        code: AuthFailureCode.otpInvalidOrExpired,
-        message: 'The verification code is invalid or has expired.',
+        code: AuthFailureCode.unknown,
+        message: 'Supabase did not confirm this address.',
+      );
+    }
+    // A session is not access until its Single Active Device claim succeeds,
+    // exactly as for the link flow and every other sign-in.
+    if (!(await _authorizeAndPublish(session, claim: true))) {
+      throw const AuthFailure(
+        code: AuthFailureCode.sessionExpired,
+        message: 'This sign-in session is no longer active.',
+      );
+    }
+    if (AppSessionCoordinator.sessionId(_client.auth.currentSession) !=
+        AppSessionCoordinator.sessionId(session)) {
+      throw const AuthFailure(
+        code: AuthFailureCode.sessionExpired,
+        message: 'The session changed during sign-in.',
       );
     }
     return EmailOtpOutcome(
-      purpose: purpose,
+      purpose: EmailOtpPurpose.signUpConfirmation,
       signedIn: true,
+      completed: true,
       secondCodeOwed: false,
-      ownerUid: response.user?.id ?? _client.auth.currentUser?.id,
+      ownerUid: user.id,
     );
   }
 
-  @override
-  Future<void> requestReauthenticationCode() async {
-    if (_client.auth.currentSession == null) {
+  /// A recovery code opens a RECOVERY session, never an ordinary one.
+  ///
+  /// The SDK announces a verified recovery code as `passwordRecovery`, the
+  /// event the link flow produces, and the identity pipeline latches the
+  /// session as recovery-only from it: the router then allows nothing but the
+  /// reset screen. The event arrives after `verifyOTP` returns, so this
+  /// listens first and does not report success until that latch exists for
+  /// the very account the code was for. If it never does, the session is
+  /// ended here rather than left to act as a normal sign-in.
+  Future<EmailOtpOutcome> _verifyRecoveryCode(
+      String address, String code) async {
+    final latched = Completer<String>();
+    final subscription = passwordRecoverySessions.listen(
+      (started) {
+        if (!latched.isCompleted) latched.complete(started.ownerUid);
+      },
+      onError: (Object _) {},
+    );
+    try {
+      final AuthResponse response;
+      try {
+        response = await _client.auth.verifyOTP(
+          type: OtpType.recovery,
+          email: address,
+          token: code,
+        );
+      } catch (e) {
+        throw AuthFailure.fromSupabaseEmailOtp(e);
+      }
+
+      final session = response.session;
+      final user = response.user ?? session?.user;
+      if (session == null || user == null) {
+        throw const AuthFailure(
+          code: AuthFailureCode.unknown,
+          message: 'Supabase did not return a recovery session.',
+        );
+      }
+      if ((user.email ?? '').trim().toLowerCase() != address) {
+        await _endLocalSessionIfCurrent(session);
+        throw const AuthFailure(
+          code: AuthFailureCode.unknown,
+          message: 'The recovery session is for another address.',
+        );
+      }
+
+      String? owner;
+      try {
+        owner = await latched.future.timeout(const Duration(seconds: 10));
+      } on TimeoutException {
+        owner = null;
+      }
+      if (owner != user.id || !isPasswordRecoveryActive) {
+        await _endLocalSessionIfCurrent(session);
+        throw const AuthFailure(
+          code: AuthFailureCode.unknown,
+          message: 'The recovery session could not be established.',
+        );
+      }
+      return EmailOtpOutcome(
+        purpose: EmailOtpPurpose.passwordRecovery,
+        signedIn: true,
+        completed: true,
+        secondCodeOwed: false,
+        ownerUid: user.id,
+      );
+    } finally {
+      await subscription.cancel();
+    }
+  }
+
+  /// Verifies one emailed code of a change of address.
+  ///
+  /// The address is bound to the signed-in account's own pending change
+  /// before anything is sent: a code is only ever checked against the
+  /// mailbox it was sent to for THIS account. The outcome is then read back
+  /// from the server with `getUser()`, never inferred from whether a session
+  /// came back: the first half of a secure change answers 200 with a message
+  /// and no session, and only the server's account state says whether the
+  /// change is finished, still owes the other code, or is gone.
+  Future<EmailOtpOutcome> _verifyEmailChangeCode(
+    EmailOtpPurpose purpose,
+    String address,
+    String code,
+  ) async {
+    final session = _client.auth.currentSession;
+    final user = _client.auth.currentUser;
+    final ownerUid = user?.id;
+    if (session == null || user == null || ownerUid == null) {
       throw const AuthFailure(
         code: AuthFailureCode.sessionExpired,
         message: 'No active session.',
       );
     }
+
+    final String? target;
+    final String? expected;
+    if (purpose == EmailOtpPurpose.addEmail) {
+      if ((user.email ?? '').trim().isNotEmpty) {
+        throw const AuthFailure(
+          code: AuthFailureCode.operationNotAllowed,
+          message: 'This account already has an email address.',
+        );
+      }
+      target = _addEmailTarget(user);
+      expected = target;
+    } else {
+      final state = currentEmailChange;
+      target = state != null && state.ownerUid == ownerUid
+          ? state.pendingEmail
+          : null;
+      expected = purpose == EmailOtpPurpose.emailChangeCurrent
+          ? state?.confirmedEmail
+          : target;
+    }
+    if (target == null ||
+        target.isEmpty ||
+        expected == null ||
+        expected.isEmpty ||
+        address != expected) {
+      throw const AuthFailure(
+        code: AuthFailureCode.noPendingEmailChange,
+        message: 'There is no pending change for this address.',
+      );
+    }
+
+    final AuthResponse response;
+    try {
+      response = await _client.auth.verifyOTP(
+        type: OtpType.emailChange,
+        email: address,
+        token: code,
+      );
+    } catch (e) {
+      throw AuthFailure.fromSupabaseEmailOtp(e);
+    }
+
+    final issued = response.session;
+    final responseUser = response.user ?? issued?.user;
+    if (responseUser != null && responseUser.id != ownerUid) {
+      if (issued != null) await _endLocalSessionIfCurrent(issued);
+      throw const AuthFailure(
+        code: AuthFailureCode.accountChanged,
+        message: 'The authenticated account changed.',
+      );
+    }
+    // Completing the change issues a new session, as the link flow does. It
+    // is not access until its Single Active Device claim succeeds.
+    if (issued != null && !(await _authorizeAndPublish(issued, claim: true))) {
+      throw const AuthFailure(
+        code: AuthFailureCode.sessionExpired,
+        message: 'This session is no longer active.',
+      );
+    }
+
+    final User fresh;
+    try {
+      final fetched = (await _client.auth.getUser()).user;
+      if (fetched == null) throw AuthSessionMissingException();
+      fresh = fetched;
+    } catch (error) {
+      throw AuthFailure.fromSupabaseEmailChange(error);
+    }
+    if (fresh.id != ownerUid || _client.auth.currentUser?.id != ownerUid) {
+      throw const AuthFailure(
+        code: AuthFailureCode.accountChanged,
+        message: 'The authenticated account changed.',
+      );
+    }
+    // Refresh the published email-change state from the authoritative read,
+    // but never publish an identity for a session that is not authorized.
+    if (_appSession.isAuthorized(_client.auth.currentSession)) {
+      _publishIdentity(fresh);
+    }
+
+    final freshEmail = (fresh.email ?? '').trim().toLowerCase();
+    final freshPending = fresh.newEmail?.trim().toLowerCase() ?? '';
+    final completed = freshEmail == target &&
+        (purpose != EmailOtpPurpose.addEmail || fresh.emailConfirmedAt != null);
+    final owed = !completed &&
+        purpose != EmailOtpPurpose.addEmail &&
+        freshPending == target;
+    if (!completed && !owed && purpose != EmailOtpPurpose.addEmail) {
+      throw const AuthFailure(
+        code: AuthFailureCode.noPendingEmailChange,
+        message: 'The change is no longer pending.',
+      );
+    }
+    return EmailOtpOutcome(
+      purpose: purpose,
+      signedIn: issued != null,
+      completed: completed,
+      secondCodeOwed: owed,
+      ownerUid: ownerUid,
+    );
+  }
+
+  /// The account can receive an emailed reauthentication code.
+  ///
+  /// GoTrue sends the nonce to the account's email when it has one and to its
+  /// phone otherwise; these screens promise an email, so an account without a
+  /// confirmed address is refused here instead of being sent an SMS.
+  User _requireEmailReauthenticationAccount() {
+    final user = _client.auth.currentUser;
+    if (user == null || _client.auth.currentSession == null) {
+      throw const AuthFailure(
+        code: AuthFailureCode.sessionExpired,
+        message: 'No active session.',
+      );
+    }
+    if ((user.email ?? '').trim().isEmpty || user.emailConfirmedAt == null) {
+      throw const AuthFailure(
+        code: AuthFailureCode.operationNotAllowed,
+        message: 'This account has no confirmed email to send a code to.',
+      );
+    }
+    return user;
+  }
+
+  @override
+  Future<void> requestReauthenticationCode() async {
+    _requireEmailReauthenticationAccount();
     try {
       await _client.auth.reauthenticate();
     } catch (e) {
@@ -1285,15 +1592,9 @@ class SupabaseAuthRepository
   Future<void> changePasswordWithEmailCode({
     required String newPassword,
     required String code,
+    String? currentPassword,
   }) async {
-    final user = _client.auth.currentUser;
-    if (user == null || _client.auth.currentSession == null) {
-      throw const AuthFailure(
-        code: AuthFailureCode.sessionExpired,
-        message: 'No active session.',
-      );
-    }
-    final ownerUid = user.id;
+    final ownerUid = _requireEmailReauthenticationAccount().id;
     final nonce =
         normalizeEmailOtpCode(code, length: SupabaseConfig.emailOtpLength);
     if (nonce == null) {
@@ -1305,16 +1606,23 @@ class SupabaseAuthRepository
 
     final UserResponse response;
     try {
-      // The nonce is Supabase's own reauthentication mechanism: the server
-      // checks it against what it emailed. It is never compared here, and it
-      // replaces the current password as the proof of intent - so this path
-      // does not weaken `REQUIRE_CURRENT_PASSWORD`, it satisfies it by
-      // another officially supported means.
+      // Two independent server checks, and this path satisfies both, never
+      // one in place of the other. GoTrue's UserUpdate asks for the nonce
+      // when "secure password change" is on and the session is older than
+      // its reauthentication window, and it SEPARATELY asks for the current
+      // password when "require current password" is on and the account has
+      // a password (recovery sessions excepted). The nonce is therefore sent
+      // together with exactly the current password [changePassword] would
+      // send; the code is never compared here.
       response = await _client.auth.updateUser(
-        UserAttributes(password: newPassword, nonce: nonce),
+        UserAttributes(
+          password: newPassword,
+          nonce: nonce,
+          currentPassword: verifiesCurrentPassword ? currentPassword : null,
+        ),
       );
     } catch (e) {
-      throw AuthFailure.fromSupabaseEmailOtp(e);
+      throw _passwordWithCodeFailure(e);
     }
 
     final updated = response.user;
@@ -1326,6 +1634,23 @@ class SupabaseAuthRepository
         message: 'The authenticated account changed.',
       );
     }
+  }
+
+  /// A refused nonce is a wrong, used or expired CODE here, not a request to
+  /// reauthenticate; everything else means what it means for [changePassword].
+  ///
+  /// GoTrue spends the nonce before it checks the current password, outside
+  /// the update's transaction, so after a wrong current password the code is
+  /// gone too and the user needs a new one.
+  static AuthFailure _passwordWithCodeFailure(Object error) {
+    final code = error is AuthException ? error.code : null;
+    if (code == 'reauthentication_not_valid') {
+      return const AuthFailure(
+        code: AuthFailureCode.otpInvalidOrExpired,
+        message: 'The verification code is invalid or has expired.',
+      );
+    }
+    return AuthFailure.fromSupabasePassword(error);
   }
 
   @override

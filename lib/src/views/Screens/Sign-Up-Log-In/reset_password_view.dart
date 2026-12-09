@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/viewmodels/email_code_entry_viewmodel.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/app_button_styles.dart';
@@ -280,7 +281,10 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => PasswordResetRequestSheet(viewModel: viewModel),
+      builder: (_) => PasswordResetRequestSheet(
+        viewModel: viewModel,
+        emailCodes: appEmailCodes(),
+      ),
     );
     viewModel.dispose();
   }

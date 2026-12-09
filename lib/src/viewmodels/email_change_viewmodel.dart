@@ -199,6 +199,16 @@ class EmailChangeViewModel extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Supabase finished the change through an emailed code: the repository
+  /// read the account back from the server and saw the new address in place.
+  ///
+  /// Only for that authoritative answer. A code accepted for one half of a
+  /// secure change is not a completion and never comes here.
+  void completeFromServerConfirmation(EmailChangeState? confirmed) {
+    if (confirmed != null) _applyState(confirmed);
+    _completeSuccessfully();
+  }
+
   void _completeSuccessfully() {
     _errorKey = null;
     _noticeKey = 'emailChangeCompleted';

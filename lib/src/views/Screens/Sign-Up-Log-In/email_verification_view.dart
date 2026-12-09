@@ -13,13 +13,20 @@ import 'package:provider/provider.dart';
 import 'dart:async';
 import 'package:broker_wallet/src/viewmodels/Signup-Login/email_verification_completion.dart';
 import 'package:broker_wallet/src/views/Widgets/back_arrow_button.dart';
+import 'package:broker_wallet/src/repositories/auth_repository.dart';
+import 'package:broker_wallet/src/viewmodels/email_code_entry_viewmodel.dart';
+import 'package:broker_wallet/src/views/Widgets/email_code_entry.dart';
 
 class EmailVerificationView extends StatefulWidget {
   final String email;
 
+  /// Where emailed codes come from; the app's repository when null.
+  final EmailOtpCapability? emailCodes;
+
   const EmailVerificationView({
     super.key,
     required this.email,
+    this.emailCodes,
   });
 
   @override
@@ -30,16 +37,43 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
   Timer? _timer;
   bool _isCheckingVerification = false;
 
-// Call this in initState:
+  /// The emailed-code entry, when this build takes codes. The link check
+  /// below keeps running beside it: a message that still carries a link
+  /// (staged template migration) confirms the address just as before.
+  EmailCodeEntryViewModel? _code;
+
   @override
   void initState() {
     super.initState();
     _startEmailVerificationCheck();
+    final codes = widget.emailCodes != null
+        ? usableEmailCodes(widget.emailCodes)
+        : appEmailCodes();
+    if (codes != null) {
+      _code = EmailCodeEntryViewModel(
+        settings: codes.emailOtpSettings,
+        verify: (code) async {
+          await codes.verifyEmailCode(
+            purpose: EmailOtpPurpose.signUpConfirmation,
+            email: widget.email,
+            code: code,
+          );
+          // The session is authorized and published by now; the auth view
+          // model may not have rebuilt this screen yet.
+          if (mounted) _completeIfVerified(context.read<AuthViewModel>());
+        },
+        resend: () => codes.requestEmailCode(
+          purpose: EmailOtpPurpose.signUpConfirmation,
+          email: widget.email,
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _code?.dispose();
     super.dispose();
   }
 
@@ -156,7 +190,9 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
 
                   const SizedBox(height: 16),
 
-                  // Description
+                  // Description. In code mode the code block below says where
+                  // the code went and what to do with it.
+                  if (_code == null) ...[
                   Text(
                     loc.translate('emailVerificationSentTo'),
                     style: AppTextStyles.bodyText.copyWith(
@@ -187,8 +223,21 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
                     ),
                     textAlign: TextAlign.center,
                   ),
+                  ],
 
                   const SizedBox(height: 40),
+
+                  if (_code != null) ...[
+                    EmailCodeEntry(
+                      viewModel: _code!,
+                      instructions: loc.translate('signupCodeInstructions'),
+                      // Shown in full: the user has just typed it, and a
+                      // typo must be visible.
+                      address: widget.email,
+                      autofocus: true,
+                    ),
+                    const SizedBox(height: 24),
+                  ],
 
                   // Checking verification status
                   if (_isCheckingVerification) ...[
@@ -215,7 +264,10 @@ class _EmailVerificationViewState extends State<EmailVerificationView> {
                     const SizedBox(height: 24),
                   ],
 
-                  // Resend email button
+                  // Resend email button. In code mode the code block above
+                  // offers the (single) resend, so a second button that sends
+                  // the same message is not shown.
+                  if (_code == null)
                   SizedBox(
                     width: double.infinity,
                     height: AppControlSizes.standardButtonHeight,

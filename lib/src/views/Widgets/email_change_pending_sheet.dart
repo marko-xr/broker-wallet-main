@@ -1,7 +1,10 @@
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/rtl_utils.dart';
+import 'package:broker_wallet/src/repositories/auth_repository.dart';
 import 'package:broker_wallet/src/viewmodels/email_change_viewmodel.dart';
+import 'package:broker_wallet/src/viewmodels/email_code_entry_viewmodel.dart';
+import 'package:broker_wallet/src/views/Widgets/email_code_entry.dart';
 import 'package:flutter/material.dart';
 
 /// The focused detail view for an email change that is waiting on confirmation.
@@ -15,9 +18,14 @@ class EmailChangePendingSheet extends StatefulWidget {
     super.key,
     required this.viewModel,
     this.onUseDifferentEmail,
+    this.emailCodes,
   });
 
   final EmailChangeViewModel viewModel;
+
+  /// Takes the two emailed codes here when given and switched on. The link
+  /// in a message that still carries one keeps working beside them.
+  final EmailOtpCapability? emailCodes;
 
   /// Opens the request sheet again. A fresh request replaces the pending one
   /// server-side, so this is a real recovery path rather than a cancellation.
@@ -29,16 +37,79 @@ class EmailChangePendingSheet extends StatefulWidget {
 }
 
 class _EmailChangePendingSheetState extends State<EmailChangePendingSheet> {
+  EmailOtpCapability? _codes;
+
+  /// One entry per address. Secure email change needs BOTH: each is marked
+  /// confirmed only when Supabase accepted its code, and the change counts as
+  /// finished only when the server shows the new address in place.
+  EmailCodeEntryViewModel? _currentCode;
+  EmailCodeEntryViewModel? _newCode;
+  String? _codeNoticeKey;
+
   @override
   void initState() {
     super.initState();
     widget.viewModel.addListener(_onChanged);
+    _codes = usableEmailCodes(widget.emailCodes);
+    _createCodeEntries();
   }
 
   @override
   void dispose() {
     widget.viewModel.removeListener(_onChanged);
+    _currentCode?.dispose();
+    _newCode?.dispose();
     super.dispose();
+  }
+
+  void _createCodeEntries() {
+    final codes = _codes;
+    if (codes == null || !widget.viewModel.isPending) return;
+    final sentAt = widget.viewModel.state?.requestedAt?.toLocal();
+    _currentCode = EmailCodeEntryViewModel(
+      settings: codes.emailOtpSettings,
+      sentAt: sentAt,
+      verify: (code) => _verifyHalf(EmailOtpPurpose.emailChangeCurrent, code),
+    );
+    _newCode = EmailCodeEntryViewModel(
+      settings: codes.emailOtpSettings,
+      sentAt: sentAt,
+      verify: (code) => _verifyHalf(EmailOtpPurpose.emailChangeNew, code),
+    );
+  }
+
+  Future<void> _verifyHalf(EmailOtpPurpose purpose, String code) async {
+    final vm = widget.viewModel;
+    final outcome = await _codes!.verifyEmailCode(
+      purpose: purpose,
+      email: purpose == EmailOtpPurpose.emailChangeCurrent
+          ? vm.confirmedEmail
+          : vm.pendingEmail ?? '',
+      code: code,
+    );
+    if (!mounted) return;
+    if (outcome.completed) {
+      // The repository published the account it read back from the server.
+      final codes = _codes;
+      // An unrelated interface does not promote; the cast is explicit, as in
+      // `emailOtpOf`.
+      vm.completeFromServerConfirmation(codes is EmailChangeCapability
+          ? (codes as EmailChangeCapability).currentEmailChange
+          : null);
+      return;
+    }
+    if (outcome.secondCodeOwed) {
+      setState(() => _codeNoticeKey = 'emailChangeOneOfTwoConfirmed');
+    }
+  }
+
+  /// Supabase sent BOTH codes again and reset the change to "nothing
+  /// confirmed", so both entries start over.
+  Future<void> _resendCodes() async {
+    if (!await widget.viewModel.resendEmailChange() || !mounted) return;
+    _currentCode?.restart();
+    _newCode?.restart();
+    setState(() => _codeNoticeKey = 'emailChangeCodesResent');
   }
 
   /// Closes as soon as the change actually completes, so the sheet can never
@@ -102,7 +173,9 @@ class _EmailChangePendingSheetState extends State<EmailChangePendingSheet> {
                   const SizedBox(height: 14),
                   _Bullet(
                     icon: Icons.mark_email_read_outlined,
-                    text: loc.translate('emailChangeBothInboxes'),
+                    text: loc.translate(_currentCode != null
+                        ? 'emailChangeBothCodes'
+                        : 'emailChangeBothInboxes'),
                     colors: colors,
                     texts: texts,
                   ),
@@ -113,6 +186,33 @@ class _EmailChangePendingSheetState extends State<EmailChangePendingSheet> {
                     colors: colors,
                     texts: texts,
                   ),
+                  if (_currentCode != null && _newCode != null) ...[
+                    const SizedBox(height: 18),
+                    EmailCodeEntry(
+                      viewModel: _currentCode!,
+                      instructions: loc.translate('emailChangeCodeCurrent'),
+                      // In full, as the card above already shows it: two
+                      // renderings of one address would read as two mailboxes.
+                      address: vm.confirmedEmail,
+                    ),
+                    const SizedBox(height: 18),
+                    EmailCodeEntry(
+                      viewModel: _newCode!,
+                      instructions: loc.translate('emailChangeCodeNew'),
+                      // Shown in full: the user typed it moments ago.
+                      address: vm.pendingEmail ?? '',
+                    ),
+                    if (_codeNoticeKey != null) ...[
+                      const SizedBox(height: 14),
+                      _Banner(
+                        text: loc.translate(_codeNoticeKey!),
+                        background: colors.primary.withValues(alpha: 0.10),
+                        foreground: colors.primary,
+                        icon: Icons.info_outline,
+                        texts: texts,
+                      ),
+                    ],
+                  ],
                   if (vm.errorKey != null) ...[
                     const SizedBox(height: 14),
                     _Banner(
@@ -147,13 +247,18 @@ class _EmailChangePendingSheetState extends State<EmailChangePendingSheet> {
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
-                    onPressed:
-                        vm.canResend ? () => vm.resendEmailChange() : null,
+                    onPressed: !vm.canResend
+                        ? null
+                        : _currentCode != null
+                            ? _resendCodes
+                            : () => vm.resendEmailChange(),
                     child: Text(_resendLabel(vm, loc)),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    loc.translate('emailChangeResendReplacesLinks'),
+                    loc.translate(_currentCode != null
+                        ? 'emailChangeResendReplacesCodes'
+                        : 'emailChangeResendReplacesLinks'),
                     textAlign: TextAlign.center,
                     style: texts.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
@@ -192,7 +297,9 @@ class _EmailChangePendingSheetState extends State<EmailChangePendingSheet> {
           .translate('resendEmailChangeIn')
           .replaceAll('{seconds}', '${vm.resendSecondsRemaining}');
     }
-    return loc.translate('resendEmailChange');
+    return loc.translate(_currentCode != null
+        ? 'emailChangeResendCodes'
+        : 'resendEmailChange');
   }
 }
 

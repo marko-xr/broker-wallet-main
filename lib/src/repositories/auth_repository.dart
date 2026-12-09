@@ -325,8 +325,6 @@ abstract class AppleSignInCapability {
   Future<UserModel> signInWithApple();
 }
 
-/// The Sign in with Apple of [repository], or null when its backend has none.
-/// The cast is explicit for the same reason as [passwordCapabilityOf].
 /// What verifying an emailed one-time code actually did.
 ///
 /// Deliberately not a [UserModel]: two of the operations do not sign anyone
@@ -336,6 +334,7 @@ class EmailOtpOutcome {
   const EmailOtpOutcome({
     required this.purpose,
     required this.signedIn,
+    required this.completed,
     required this.secondCodeOwed,
     this.ownerUid,
   });
@@ -343,12 +342,21 @@ class EmailOtpOutcome {
   /// The operation the code was sent for.
   final EmailOtpPurpose purpose;
 
-  /// A session now exists because of this verification. True only for sign-up
-  /// confirmation and password recovery.
+  /// A new session exists because of this verification: sign-up
+  /// confirmation, password recovery (a recovery-only session), and the code
+  /// that completes a change of address.
   final bool signedIn;
 
-  /// The hosted project has "Secure email change" on and the other address
-  /// has not confirmed yet, so the change is NOT complete.
+  /// No further emailed code is needed for this operation.
+  ///
+  /// For a change of address this is the server's account state read back
+  /// AFTER the code was accepted (the address now is the new one), never an
+  /// inference from whether a session came back.
+  final bool completed;
+
+  /// The hosted project has "Secure email change" on, this code was accepted,
+  /// and the server still shows the change pending: the other address has
+  /// not confirmed, so the change is NOT complete.
   final bool secondCodeOwed;
 
   /// The account the verification applied to, when there is one.
@@ -380,6 +388,10 @@ abstract class EmailOtpCapability {
   /// Throws [AuthFailure]. The answer is deliberately the same whether or not
   /// the address has an account, except for [AuthFailureCode.tooManyRequests],
   /// which the user must be told about.
+  ///
+  /// For either half of a change of address this re-sends BOTH codes: GoTrue
+  /// regenerates the pair and resets the change to "nothing confirmed", so a
+  /// half that was already accepted has to be confirmed again.
   Future<void> requestEmailCode({
     required EmailOtpPurpose purpose,
     required String email,
@@ -388,7 +400,9 @@ abstract class EmailOtpCapability {
   /// Verifies [code], which was emailed to [email] for [purpose].
   ///
   /// Throws [AuthFailure]; a wrong, used, expired or unknown-address code is
-  /// one and the same [AuthFailureCode.otpInvalidOrExpired].
+  /// one and the same [AuthFailureCode.otpInvalidOrExpired]. For a change of
+  /// address, [email] must be the mailbox the code was sent to for the
+  /// signed-in account's own pending change, or nothing is sent.
   Future<EmailOtpOutcome> verifyEmailCode({
     required EmailOtpPurpose purpose,
     required String email,
@@ -399,17 +413,23 @@ abstract class EmailOtpCapability {
   ///
   /// This is GoTrue's own `/reauthenticate`, not a second recovery mail: the
   /// code it sends is the nonce [changePasswordWithEmailCode] needs, and it
-  /// can only be requested for a live session.
+  /// can only be requested for a live session of an account with a confirmed
+  /// email.
   Future<void> requestReauthenticationCode();
 
   /// Sets [newPassword], proving the request with the reauthentication
   /// [code].
   ///
-  /// The code is passed to Supabase as the update's nonce; it is never
-  /// compared here. Throws [AuthFailure].
+  /// The code is an ADDITIONAL proof, asked for by the server when "secure
+  /// password change" is on and the session is old; it never stands in for
+  /// the current password. [currentPassword] is sent exactly as
+  /// [PasswordCapability.changePassword] sends it, and GoTrue checks the two
+  /// independently. The code is passed to Supabase as the update's nonce and
+  /// is never compared here. Throws [AuthFailure].
   Future<void> changePasswordWithEmailCode({
     required String newPassword,
     required String code,
+    String? currentPassword,
   });
 }
 
@@ -420,6 +440,8 @@ EmailOtpCapability? emailOtpOf(AuthRepository? repository) {
   return repository as EmailOtpCapability;
 }
 
+/// The Sign in with Apple of [repository], or null when its backend has none.
+/// The cast is explicit for the same reason as [passwordCapabilityOf].
 AppleSignInCapability? appleSignInOf(AuthRepository? repository) {
   if (repository is! AppleSignInCapability) return null;
   return repository as AppleSignInCapability;

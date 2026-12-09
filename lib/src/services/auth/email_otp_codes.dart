@@ -158,6 +158,59 @@ String? normalizeEmailOtpCode(String raw, {required int length}) {
   return code.length == length ? code : null;
 }
 
+/// Arabic-Indic (U+0660-0669) and Extended Arabic-Indic / Persian
+/// (U+06F0-06F9) digits as ASCII; every other character unchanged.
+///
+/// One-to-one, so a text field can apply it while the user types without
+/// moving the cursor: an Arabic or Persian keyboard then types a code the
+/// digits-only field keeps, instead of one it silently drops.
+String foldLocalDigits(String text) {
+  final folded = StringBuffer();
+  for (final rune in text.runes) {
+    if (rune >= 0x0660 && rune <= 0x0669) {
+      folded.writeCharCode(0x30 + (rune - 0x0660));
+    } else if (rune >= 0x06F0 && rune <= 0x06F9) {
+      folded.writeCharCode(0x30 + (rune - 0x06F0));
+    } else {
+      folded.writeCharCode(rune);
+    }
+  }
+  return folded.toString();
+}
+
+/// An address shown where someone else might read the screen: the first and
+/// last character of the local part, the domain in full. Enough for the
+/// owner to recognise their own mailbox, not enough to learn it.
+///
+/// Used for an account's EXISTING address in security prompts. An address
+/// the user has just typed is shown in full instead, so a typo can be seen.
+String maskEmailAddress(String email) {
+  final address = email.trim();
+  final at = address.lastIndexOf('@');
+  if (at <= 0 || at == address.length - 1) return address.isEmpty ? '' : '•••';
+  final local = address.substring(0, at);
+  final domain = address.substring(at);
+  final runes = local.runes.toList();
+  final String shown;
+  if (runes.length == 1) {
+    shown = '•';
+  } else if (runes.length == 2) {
+    shown = '${String.fromCharCode(runes.first)}•';
+  } else {
+    shown = '${String.fromCharCode(runes.first)}•••'
+        '${String.fromCharCode(runes.last)}';
+  }
+  return '$shown$domain';
+}
+
+/// Whole minutes a code stays valid, rounded UP so the screen never promises
+/// less than the server allows (and never "0 minutes").
+int emailOtpValidityMinutes(Duration expiry) {
+  final seconds = expiry.inSeconds;
+  if (seconds <= 0) return 0;
+  return (seconds + 59) ~/ 60;
+}
+
 /// Why a code could not be submitted, without saying anything a caller could
 /// use to tell a real address from an unknown one.
 enum EmailOtpRefusal {

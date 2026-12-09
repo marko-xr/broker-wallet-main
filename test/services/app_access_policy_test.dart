@@ -652,10 +652,14 @@ void main() {
     });
 
     test(
-        'B5 legacy Firestore usage counters: the policy is checked before '
-        'Firestore is touched, so no write can be queued offline', () async {
-      // The counters swallow every error ("best effort"), so behaviour alone
-      // cannot show the write was skipped: the order is pinned in the source.
+        'B5 the Toolkit usage recorders issue no request at all, so nothing '
+        'can be queued offline', () async {
+      // Until 2026-12-09 these methods wrote legacy Firestore counters, and
+      // this test pinned the order (policy checked first) because the writes
+      // swallowed every error, so behaviour alone could not show the write was
+      // skipped. The Firestore writes are gone with the rest of the obsolete
+      // Firebase backend, which makes the property stronger and directly
+      // checkable: the bodies reach no backend, by any route, online or off.
       const gates = {
         'lib/src/services/scanner/scanner_usage_gate.dart': 'recordScan',
         'lib/src/services/combine_pdf/combine_usage_gate.dart': 'recordCombine',
@@ -669,13 +673,17 @@ void main() {
         final start =
             src.indexOf('Future<void> $method(String userId) async {');
         expect(start, isNonNegative, reason: file);
-        final guard =
-            src.indexOf('if (!AppAccessPolicy.isOnline) return;', start);
-        // The legacy store is reached only through legacyQuotaFirestore()
-        // since Firebase is initialized for push (legacy_quota_store.dart).
-        final firestore = src.indexOf('legacyQuotaFirestore()', start);
-        expect(guard, isNonNegative, reason: file);
-        expect(guard, lessThan(firestore), reason: file);
+        final body = src.substring(start, src.indexOf('\n  }', start));
+        // Nothing in the body may reach a backend or await anything.
+        for (final forbidden in const [
+          'Firestore',
+          'Supabase',
+          'http',
+          'Dio',
+          'await',
+        ]) {
+          expect(body, isNot(contains(forbidden)), reason: '$file: $forbidden');
+        }
       }
       AppAccessPolicy.enterOfflineReadOnly();
       await const LegacyFirestoreScannerUsageGate().recordScan('u1');
@@ -697,8 +705,34 @@ void main() {
       final allowed = await QuotaHelper.checkAndWarnQuota(
           context: context, uid: 'u1', section: 'scanner', toolName: 'scanner');
       expect(allowed, isTrue);
-      expect(_lib('lib/src/services/quota_helper.dart'),
-          contains('if (!AppAccessPolicy.isOnline) return true;'));
+      // The offline answer cannot depend on a read any more: with the
+      // subscription backend off the method returns without awaiting
+      // anything, and the only branch that can await is the server one, which
+      // is entered only when the flag is on.
+      final src = _lib('lib/src/services/quota_helper.dart').replaceAll(
+        '\r\n',
+        '\n',
+      );
+      final method = src.substring(
+        src.indexOf('static Future<bool> checkAndWarnQuota({'),
+      );
+      final branch =
+          method.indexOf('if (SupabaseConfig.subscriptionBackendEnabled) {');
+      // Everything after that branch closes, up to the end of the method.
+      final afterBranch = method.substring(method.indexOf('\n    }\n', branch));
+      final legacy = afterBranch.substring(0, afterBranch.indexOf('\n  }'));
+      // Comments out: this block explains at length what the removed Firestore
+      // read used to do, and prose must never satisfy or break the assertion.
+      final code = legacy
+          .split('\n')
+          .map((String line) {
+            final int slashes = line.indexOf('//');
+            return slashes == -1 ? line : line.substring(0, slashes);
+          })
+          .join('\n');
+      expect(code, isNot(contains('await')));
+      expect(code, isNot(contains('Firestore')));
+      expect(code.trimRight(), endsWith('return true;'));
     });
   });
 

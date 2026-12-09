@@ -194,10 +194,13 @@ flutter {
 }
 
 dependencies {
-    // Import the Firebase BoM (Bill of Materials) - Updated for 16KB compliance
+    // The Firebase BoM aligns the versions of the Firebase libraries the
+    // firebase_messaging plugin brings in. Push is the only Firebase use left:
+    // firebase-firestore was removed on 2026-12-09 with the obsolete Firebase
+    // backend (docs/FIRESTORE_SECURITY_FINDING.md). Add no Firebase artifact
+    // here that push does not need.
     implementation platform('com.google.firebase:firebase-bom:34.4.0')
-    implementation 'com.google.firebase:firebase-firestore'
-    implementation 'com.google.android.gms:play-services-auth:21.2.0'  
+    implementation 'com.google.android.gms:play-services-auth:21.2.0'
 
     // Add multidex support for large apps
     implementation 'androidx.multidex:multidex:2.0.1'

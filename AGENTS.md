@@ -13,9 +13,17 @@
 - Never create `public.users` or Firebase/Supabase UID mappings.
 - Never weaken RLS/security/authentication to make a feature pass.
 - No fake success, swallowed authoritative failures, placeholders or demo behavior.
-- Firebase remains only for FCM push transport (`firebase_core`,
-  `firebase_messaging`) and the legacy Firestore quota gates
-  (`docs/LEGACY_FIRESTORE_QUOTA_REMOVAL_PLAN.md`). Add no new Firebase use.
+- Firebase is **only** FCM push transport (`firebase_core`,
+  `firebase_messaging`). The obsolete Firebase backend was removed on
+  2026-12-09 — no Firestore, no Firebase Auth, no Firebase Storage, no Cloud
+  Functions, no rules, indexes or `firebase.json`
+  (`docs/FIRESTORE_SECURITY_FINDING.md`). Add no new Firebase use;
+  `test/services/firebase_push_only_test.dart` fails if any appears.
+- The subscription and payment system is **DEFERRED — EXISTING
+  IMPLEMENTATION PRESERVED — AWAITING OWNER BUSINESS DECISION** (2026-12-09).
+  Do not delete, disable, roll back or refactor it, do not apply its pending
+  migrations, and do not activate a payment provider. `SUBSCRIPTION_BACKEND`
+  and `BW_PUBLIC_RELEASE` stay as they are.
 - One checkpoint/problem at a time (see "Work rules" below).
 - Do not modify unrelated features.
 - Do not remove, hide, redesign or alter existing user-facing UI or features

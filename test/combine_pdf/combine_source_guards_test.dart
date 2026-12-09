@@ -53,12 +53,30 @@ void main() {
       }
     });
 
-    test('only the usage gate touches the legacy Firestore quota document', () {
+    test('no Combine file touches Firestore, and the usage gate asks '
+        'QuotaHelper for the limit', () {
+      // This asserted that the usage gate was the ONE file touching the legacy
+      // Firestore quota document. That document and the whole obsolete
+      // Firebase backend were removed on 2026-12-09, so the privacy rule is
+      // now absolute instead of conditional: no file reaches Firestore.
       for (final path in combineSources()) {
-        final touches = read(path).contains('FirebaseFirestore') ||
-            read(path).contains('cloud_firestore');
-        expect(touches, path.endsWith('combine_usage_gate.dart'), reason: path);
+        final text = read(path);
+        expect(text.contains('FirebaseFirestore'), isFalse, reason: path);
+        expect(text.contains('cloud_firestore'), isFalse, reason: path);
+        expect(text.contains('legacyQuotaFirestore'), isFalse, reason: path);
+        // The limit stays behind one seam: only the gate may ask about it.
+        expect(text.contains('QuotaHelper'),
+            path.endsWith('combine_usage_gate.dart'),
+            reason: path);
       }
+      final gate =
+          read('lib/src/services/combine_pdf/combine_usage_gate.dart');
+      final allow =
+          gate.substring(gate.indexOf('Future<bool> allowNewCombine'));
+      final allowBody = allow.substring(0, allow.indexOf('\n  }'));
+      expect(allowBody, contains('return QuotaHelper.checkAndWarnQuota('));
+      expect(allowBody, isNot(contains('return true')));
+      expect(gate, contains('SUBSCRIPTION_BACKEND'));
     });
 
     test('nothing logs paths, names or document content', () {

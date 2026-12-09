@@ -279,13 +279,17 @@ environment under NMO DIGITAL ownership.
 
 **No SHA fingerprint is required for anything Firebase does in this app**, and none should be added.
 
-Verified from source on 2026-12-09: the Firebase packages are `firebase_core`, `firebase_messaging` and
-`cloud_firestore`. There is **no** `firebase_auth` package and no `FirebaseAuth` reference anywhere — Supabase remains
-the only authentication authority. So Firebase is **not** used exclusively for FCM, as was assumed: Cloud Firestore is
-still imported by five files, the four Toolkit usage gates and `legacy_quota_store.dart`, the legacy quota gates that
-`AGENTS.md` and `docs/LEGACY_FIRESTORE_QUOTA_REMOVAL_PLAN.md` already record as a known gap (they call Firestore with
-no Firebase session). `android/app/build.gradle` matches: `firebase-bom` 34.4.0 with `firebase-firestore`, plus
-`play-services-auth`.
+Verified from source on 2026-12-09, and **true since the cleanup of the same day**: the Firebase packages are
+`firebase_core` and `firebase_messaging`, and nothing else. There is **no** `firebase_auth` package and no
+`FirebaseAuth` reference anywhere — Supabase remains the only authentication authority.
+
+The first reading of this section said Firebase was *not* exclusively FCM, because `cloud_firestore` was still
+imported by five files — the four Toolkit usage gates and `legacy_quota_store.dart`. That legacy quota code, the
+`cloud_firestore` package, `firebase-firestore` in `android/app/build.gradle`, and the whole obsolete Firebase backend
+(`firebase.json`, four rules files, `firestore.indexes.json`, `storage.rules`, `functions/`) were removed on
+2026-12-09: `docs/FIRESTORE_SECURITY_FINDING.md` and `docs/LEGACY_FIRESTORE_QUOTA_REMOVAL_PLAN.md`.
+`android/app/build.gradle` now carries `firebase-bom` 34.4.0 for the messaging plugin's transitive versions, plus
+`play-services-auth`, and no Firebase artifact beyond push.
 
 A signing certificate SHA matters to Firebase only for Firebase Authentication's Google and phone providers, App Check
 with Play Integrity, and Dynamic Links / App Invites. None of those is in use: `google-services.json` for

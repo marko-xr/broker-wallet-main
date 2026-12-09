@@ -1,113 +1,138 @@
-# Legacy Firestore quotas — removal plan (proposal, 2026-11-20)
+# Legacy Firestore quotas — removal record
 
-Status: **PLAN ONLY.** Nothing in this file is implemented. No SQL, hosted,
-Firebase or device change was made. Each phase needs the owner's approval.
+Status: **DONE in the repository, 2026-12-09.** This file was a plan
+(2026-11-20, "PLAN ONLY"); the removal it proposed has now been carried out,
+under the owner's clarification of the same date. The plan text is in Git
+history; what follows is what was actually done, and what deliberately was not.
 
-Owner architecture (2026-11-20):
+The reasoning, the security findings that justified each step, and the hosted
+questions that remain are in **`docs/FIRESTORE_SECURITY_FINDING.md`**.
 
-- Supabase is the only backend for auth, data, quotas and reminders.
-- The new Firebase project (NMO Digital) is used only for Android push (FCM).
-- OneSignal manages push delivery to Android and iOS.
-- The old Firebase project `broker-wallet-app` was for experiments. It is not
-  used in production. It and its hosted files are not deleted.
+## What was removed
 
-## 1. What still uses Firebase (source review, 2026-11-20)
-
-| Code | Firebase use |
+| Removed | Why it was obsolete |
 |---|---|
-| `lib/src/services/quota_helper.dart` `checkAndWarnQuota` | Reads Firestore `users/{uid}` (`plan`, `lifetimeCreated`). Free limit 3 is hard-coded. |
-| `scanner_usage_gate.dart`, `combine_usage_gate.dart`, `image_pdf_usage_gate.dart`, `signature_usage_gate.dart` | Check through `QuotaHelper`, then write `counts` and `lifetimeCreated` with `FieldValue.increment` after the file is stored. |
-| `lib/src/services/core_entity_quota_bridge.dart` | No Firebase. `canCreate` always returns true and `recordCreated` does nothing (Offers, Requests, Owners, Offices, Brokers, Watchmen, Quotations). |
-| `pubspec.yaml` | `firebase_core`, `cloud_firestore` |
-| `android/app/build.gradle` | `google-services` plugin, Firebase BoM, `firebase-firestore` |
-| iOS | `FirebaseApp.configure()` in `AppDelegate.swift`, `GoogleService-Info.plist` (old project) |
+| `lib/src/services/legacy_quota_store.dart` | Its only function threw on every call, so no Firestore request was ever issued |
+| The Firestore read in `QuotaHelper.checkAndWarnQuota` | The throw landed in its fail-open `catch`; the answer was always "allowed" |
+| The four counter writes in the Toolkit usage gates | Same: every write threw and the error was swallowed, so no counter was kept |
+| `cloud_firestore` (`pubspec.yaml`) and `firebase-firestore` (`android/app/build.gradle`) | Nothing imports or links them any more |
+| `firebase.json` | Named the **old** project `broker-wallet-app` and declared deploy targets for rules, storage and Cloud Functions; its only remaining effect was to misdirect `firebase deploy` |
+| `firestore.rules`, `firestore.rules.quota-option-a`, `firestore.rules.quota-option-b`, `firestore_quota_rules.rules`, `firestore.indexes.json` | Four competing rules files for a database the app does not use; the one `firebase.json` named could not even parse (54 `{` against 56 `}`) |
+| `storage.rules` | Firebase Storage is not used; media lives in R2 and Supabase |
+| `functions/` (`addItemWithQuota`, `syncUserQuota`, `onUserUpdate`, `reconcileUserCounts`, matching, reminders, `notifications.js`, `transcoding.js`, tests, `package.json`) | No Flutter code calls any of it; push is sent by the Supabase Edge Function `push-dispatch` |
+| The Firebase Storage host string in `offline_image_service.dart` | No image is served from Firebase Storage; the generic network-failure check remains |
+| `test/services/legacy_quota_store_test.dart` | Replaced by `test/services/firebase_push_only_test.dart`, which asserts the stronger rule |
 
-No `firebase_auth`, `firebase_storage`, `cloud_functions` or
-`firebase_messaging` remain.
+Nothing is lost: every removed file is in Git history and can be read with
+`git show <commit>^:<path>` or restored with `git checkout <commit>^ -- <path>`.
 
-## 2. The protection today is not real
+## What was deliberately NOT removed
 
-Static reading shows that the Toolkit quota never blocks anything. This was
-not checked at runtime.
+- **The whole modern subscription and payment system**, which is Supabase's and
+  has nothing to do with Firebase. Status:
+  **DEFERRED — EXISTING IMPLEMENTATION PRESERVED — AWAITING OWNER BUSINESS
+  DECISION.**
+- `firebase_core` and `firebase_messaging`, the Firebase BoM, the
+  `google-services` plugin, `google-services.json`, `GoogleService-Info.plist`
+  and `FirebaseApp.configure()` — **push needs all of them.**
+- The four Toolkit usage gates and their interfaces, and
+  `core_entity_quota_bridge.dart`. They are the seams the tools call; they now
+  defer entirely to `QuotaHelper`, which is where the server-authoritative
+  limit lives.
+- The `uid` parameter of `checkAndWarnQuota`, and the class names
+  `LegacyFirestore*UsageGate`. Both are now misnomers, and renaming them would
+  churn every call site and several tests for no behaviour change. A tidy-up
+  for a later task.
+- The upgrade block inside `_showQuotaExceededDialog` that runs when
+  `SUBSCRIPTION_BACKEND` is off. With the legacy path gone it is unreachable,
+  but it is subscription UI, which the owner's clarification says to preserve.
+- `docs/backend-migration-plan.md` and the other historical design documents.
+- `NotificationCategoryParser.firestoreValue` in
+  `lib/src/data/models/notification_model.dart`. It is **named** after the
+  retired backend and has **no caller anywhere** in `lib/` or `test/`, but it
+  sits in a modern notification model and touches no Firebase API, so it was
+  reported rather than removed. A rename or deletion belongs to a separate
+  tidy-up, with the notification tests re-run.
+- `NOTIFICATION_TEST_GUIDE.md` at the repository root. It is the original
+  Firebase notification design and told the reader to deploy
+  `functions/notifications.js` with `firebase deploy`, which would re-deploy a
+  retired backend. It was **not deleted** (it is documentation, and the history
+  is worth keeping); a SUPERSEDED banner was added at the top pointing at
+  `docs/NOTIFICATIONS_PRODUCTION_PLAN.md`.
 
-1. Dart never calls `Firebase.initializeApp()`. `FirebaseFirestore.instance`
-   is expected to throw `[core/no-app]`. `checkAndWarnQuota` catches every
-   error and returns true.
-2. `uid` is the Supabase user id. There is no Firebase Auth session, so Firestore
-   rules that require auth would refuse the read. A missing document also
-   returns true.
-3. Offline, the check returns true by design (OFF-2b-2).
-4. Core entities have no quota at all (`CoreEntityQuotaBridge`).
+## What this did NOT change
 
-Removing the Firestore code therefore loses no working protection. Replacing it
-with a **real** quota is new protection, not a migration of an existing one.
+**No behaviour changed.** With `SUBSCRIPTION_BACKEND` off the quota check
+returned "allowed" before and returns "allowed" now, online and offline, and no
+counter was written before or now. With it on, the check never reached the
+legacy code at all. The limit was not weakened by this cleanup; it was already
+absent, and restoring it is the deferred subscription work, not a Firebase
+question.
 
-## 3. What Supabase already has
+**Nothing hosted was touched.** Deleting the source of a Cloud Function does
+not undeploy it, and deleting a rules file does not change the rules that are
+live. Both still need the owner at a console — see
+`docs/FIRESTORE_SECURITY_FINDING.md` §10.
 
-From `20260821000100_broker_wallet_baseline.sql`:
+## Generated plugin registrants — a policy conflict, left unresolved on purpose
 
-- `quota_section` enum covers all 11 sections: offers, requests, owners,
-  offices, brokers, watchmen, quotations, scanner, signature, image_to_pdf,
-  combine_pdfs.
-- `plan_limits (plan_code, section, counter_basis, limit_value, reset_period)`.
-  It has no seeded rows.
-- `usage_counters (owner_id, section, current/lifetime/period counts)`.
-- `revenuecat_entitlements` and `revenuecat_webhook_events`.
-- Authenticated users have **SELECT only** on their own rows. There is no
-  write grant and no quota RPC.
+Removing `cloud_firestore` changed four files nobody writes by hand:
 
-## 4. Target design
-
-- **One authority.** Postgres decides. The client never writes a plan, a limit
-  or a counter.
-- **Plan.** It is derived on the server from active `revenuecat_entitlements`
-  rows, and defaults to `free`. It is never taken from the profile or the
-  client.
-- **Core entities.** The limit is enforced in the same transaction that
-  inserts the row (a `before insert` trigger or the existing create RPCs).
-  The client cannot bypass it with a direct insert. The `lifetime_created`
-  basis does not refund on delete.
-- **Toolkit tools.** The work happens on the device, so the server can only
-  authorize and count. Use an atomic
-  `quota_reserve(section, request_id) → reservation` before the file is
-  produced, then `quota_commit(reservation)` once it is stored. Expired,
-  uncommitted reservations are released by a sweep. `request_id` makes retries
-  idempotent. A modified client could skip local processing anyway, so this
-  protects the business count, not the binary.
-- **Session.** Every quota RPC checks `is_current_app_session` (Single Active
-  Device).
-- **Failure.** It is never fail-open. Server unreachable or refused → the action
-  does not start, and the existing quota dialog or a retry message is shown.
-  Offline behaviour is an owner decision (D-Q4).
-- **UI.** The existing quota dialog, texts and screens stay. Only its data
-  source changes.
-
-## 5. Owner decisions needed (Q0)
-
-- **D-Q1** Limits per plan and section (the current client hard-codes 3 for
-  free).
-- **D-Q2** Counter basis and reset period per section (lifetime, monthly, …).
-- **D-Q3** The RevenueCat entitlement → `plan_code` mapping.
-- **D-Q4** Offline Toolkit use: block, or allow a bounded offline allowance
-  that is reconciled later. Today it is allowed without limit.
-- **D-Q5** Existing Firestore counters are **not** migrated. The app is
-  unreleased, and those counters are keyed by ids that never matched.
-
-## 6. Phases
-
-| Phase | Scope | Gate |
+| File | Tracked? | Change |
 |---|---|---|
-| Q0 | Decisions D-Q1..D-Q5 | Owner |
-| Q1 | Migration: seed `plan_limits`; `quota_status`, `quota_reserve`, `quota_commit` RPCs; core-entity enforcement; pgTAP for limits, concurrency (two parallel reserves at limit-1), idempotent retry, cross-account isolation and the session gate. Run on local PGlite first, then rollback-only validation on hosted. | Separate approval before any hosted apply |
-| Q2 | Dart: a Supabase quota repository behind `QuotaHelper` and `CoreEntityQuotaBridge`; the 4 Toolkit gates call reserve and commit; fail-closed; tests. The UI stays unchanged. | Owner runs tests and the device check |
-| Q3 | Remove `cloud_firestore` from `lib/` and `pubspec.yaml`, `firebase-firestore` from Gradle, and the Firestore imports from tests. Keep `firebase_core`, the `google-services` plugin and `google-services.json` only if the chosen push SDK needs them (decided in notifications N3). | After Q2 is verified on a device |
-| Q4 | iOS: `GoogleService-Info.plist` from the NMO Digital project together with the iOS Bundle ID change. Remove `FirebaseApp.configure()` if push on iOS needs no Firebase. | Separate iOS checkpoint |
+| `macos/Flutter/GeneratedPluginRegistrant.swift` | yes | loses `import cloud_firestore` and `FLTFirebaseFirestorePlugin.register`; also picks up `firebase_messaging`, `sign_in_with_apple` and the renamed `GoogleSignInPlugin`, which were already missing before this task |
+| `windows/flutter/generated_plugin_registrant.cc` | yes | loses the Firestore registration |
+| `windows/flutter/generated_plugins.cmake` | yes | loses `cloud_firestore` from the plugin list |
+| `linux/flutter/generated_plugin_registrant.cc` | yes | unchanged (`cloud_firestore` has no Linux implementation) |
 
-## 7. Rules while this is pending
+**The conflict.** `CLAUDE.md` says never to include these in a feature commit,
+because Flutter rewrites them on every command and they churn. That rule is
+right for the usual case — a phantom change with identical content — but here
+the content genuinely changed, so following it leaves the committed files
+registering a plugin the package no longer depends on. A fresh clone that built
+macOS or Windows **from the committed files without running `flutter pub get`
+first** would fail to compile on `import cloud_firestore`.
 
-- Do not create a Firestore database or rules in the new NMO Digital Firebase
-  project. Its only role is FCM.
-- Do not convert any quota check to `return true` and do not remove the
-  quota dialog.
-- The old project `broker-wallet-app`, its `firebase.json`, `firestore.rules`,
-  `storage.rules` and `functions/` stay untouched until the owner decides.
+**Why it is not acted on here.** In practice `pub get` always runs before a
+build and regenerates all four, so no real build path is broken; Android, iOS
+and Web do not read these files at all. Committing them would also mix a
+generated-file change into this cleanup, which is the thing the rule exists to
+prevent. They are therefore **left out of this commit and reported**, as the
+rule requires.
+
+**Proposed remediation (a separate task, owner's call).** One `chore` commit
+that does nothing but regenerate and commit all four registrants, made when no
+feature work is in flight — plus a decision on whether these files should be
+tracked at all. Flutter itself treats them as build output; untracking them (and
+adding them to `.gitignore`) would remove the churn and the staleness together.
+That is a repository-policy change, not a cleanup step.
+
+## Found while verifying: `ios/Podfile.lock` carries no Firebase pod at all
+
+Checking that no iOS pod still pins Firestore turned up something broader: the
+committed `ios/Podfile.lock` contains **no Firebase pod whatsoever** — not
+Firestore, and not `FirebaseMessaging` either. It was last written by `3717f52`,
+before iOS push existed, and the Mac regenerates it on `pod install`.
+
+Nothing about this cleanup caused it and nothing here depends on it: iOS push is
+device-verified separately, and `FirebaseApp.configure()` is in
+`ios/Runner/AppDelegate.swift`. But it means the iOS pod set is **not
+reproducible from this repository**, and that the lock cannot be used as
+evidence either way about iOS Firebase dependencies. Committing the Mac's
+regenerated lock is a separate task for a session on the Mac.
+
+## Hosted Firebase retirement — a separate tracked task
+
+This task removed the repository's *source*. The hosted side is untouched and
+**unverified**, so the Firebase retirement as a whole is **not complete**:
+
+- Which Cloud Functions are still deployed in `broker-wallet-app`, and whether
+  any of them still runs on a schedule or a trigger.
+- Which Firestore rules are live, and what data the database still holds
+  (historical value, personal data, retention).
+- Whether Firebase Storage still holds objects.
+- Whether anything outside this repository still calls them.
+
+Each needs an inventory and the owner's explicit approval before deletion.
+**The production FCM project `broker-wallet` stays exactly as it is** — push
+depends on it.

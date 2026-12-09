@@ -360,18 +360,34 @@ void main() {
       }
     });
 
-    test('the legacy Firestore limit is reached only through the usage gate',
-        () {
+    test('the limit is reached only through the usage gate, and no part of '
+        'the Scanner touches Firestore', () {
+      // Until 2026-12-09 the gate read and wrote a legacy Firestore quota
+      // document, and this test asserted that it was the only file that did.
+      // The obsolete Firebase backend is gone, so the rule is stronger: NO
+      // Scanner file may touch Firestore, the gate included, and the gate must
+      // still be the single seam that asks about the limit.
       for (final path in scannerSourcePaths()) {
-        if (path.endsWith('scanner_usage_gate.dart')) continue;
         final source = read(path);
         expect(source.contains('cloud_firestore'), isFalse, reason: path);
         expect(source.contains('FirebaseFirestore'), isFalse, reason: path);
+        expect(source.contains('legacyQuotaFirestore'), isFalse, reason: path);
+        if (path.endsWith('scanner_usage_gate.dart')) continue;
         expect(source.contains('QuotaHelper'), isFalse, reason: path);
       }
       final gate = read('$servicesFolder/scanner_usage_gate.dart');
-      expect(gate, contains('NOT'));
-      expect(gate, contains('fail-open'));
+      // The gate asks QuotaHelper and returns ITS answer: no short-circuit,
+      // no hard-coded allowance, nothing that could bypass a real limit once
+      // the deferred subscription backend is turned on.
+      expect(gate, contains('QuotaHelper.checkAndWarnQuota'));
+      final allow =
+          gate.substring(gate.indexOf('Future<bool> allowNewScan'));
+      final allowBody = allow.substring(0, allow.indexOf('\n  }'));
+      expect(allowBody, contains('return QuotaHelper.checkAndWarnQuota('));
+      expect(allowBody, isNot(contains('return true')));
+      expect(allowBody, isNot(contains('return false')));
+      // The deferred behaviour is documented rather than silently assumed.
+      expect(gate, contains('SUBSCRIPTION_BACKEND'));
     });
 
     test('a scan is counted once, after it was stored', () {

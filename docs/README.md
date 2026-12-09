@@ -40,9 +40,10 @@ One topic, one source of truth. When two documents disagree, the one named here 
 | `docs/INTEGRATION_01F_2026-11-28.md` | Task 01F integration: commits, conflict resolutions, WIP reconciliation, local verification |
 | `docs/TASK_01_FINAL_HANDOFF.md` | Task 01 closeout: baseline for task 02, branch map, integrity check, external security-file status |
 | `docs/ANDROID_AGP_UPGRADE.md` | Android Gradle plugin 8.13.2: compatibility, the library AAR metadata fix, build and APK verification |
-| `docs/LEGACY_FIRESTORE_QUOTA_REMOVAL_PLAN.md` | Remaining legacy Firestore quota code and its removal |
+| `docs/LEGACY_FIRESTORE_QUOTA_REMOVAL_PLAN.md` | Record of the legacy Firestore quota removal (done 2026-12-09): what was removed, what was deliberately kept, and why no behaviour changed |
+| `docs/FIRESTORE_SECURITY_FINDING.md` | Firestore security finding (2026-12-09) and the Firebase cleanup it led to: the quota limit is unenforced, the old project was still named, the rules file could not deploy, what account deletion does not cover, and the hosted steps that remain open |
 | `docs/toolbox/` | Toolkit cloud documents rollout and production enablement, UAE links verification |
-| `docs/backend-migration-plan.md`, `docs/backend-schema-decisions.md` | Original Firebase → Supabase migration plan and schema decisions (historical; the migration is complete except FCM and the legacy quota gates) |
+| `docs/backend-migration-plan.md`, `docs/backend-schema-decisions.md` | Original Firebase → Supabase migration plan and schema decisions (historical; the migration is complete — Firebase is push-only since 2026-12-09) |
 | `docs/checkpoint4-supabase-auth-profile-manual-test.md`, `docs/stage3-core-crud-*.md` | Early stage test notes (historical) |
 | `supabase/README.md` | Supabase CLI usage |
 

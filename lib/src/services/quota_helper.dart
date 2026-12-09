@@ -3,7 +3,6 @@ import 'package:broker_wallet/src/services/app_access_policy.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:broker_wallet/src/services/legacy_quota_store.dart';
 import 'package:broker_wallet/src/common/utils/app_notifier.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/config/supabase_config.dart';
@@ -12,12 +11,19 @@ import 'package:broker_wallet/src/viewmodels/subscription_state_controller.dart'
 import 'package:broker_wallet/src/views/Screens/home/Profile/SubscriptionPlan/subscription_presentation.dart';
 import 'package:provider/provider.dart';
 
-/// Helper class to show quota-related dialogs and handle quota checks
-/// FREE PLAN LIMIT: 3 items per section
+/// Shows the quota dialogs and answers whether one more item may be started.
+///
+/// The limit itself lives on the server and applies only when
+/// `SUBSCRIPTION_BACKEND` is on: the free plan's creations per category,
+/// counted by the database in the same transaction that saves the item. With
+/// the flag off there is no limit at all — see [checkAndWarnQuota].
 class QuotaHelper {
-  /// Check if user can add an item to a section (FREE = 3 items limit)
-  /// Returns true if allowed, false if quota exceeded (and shows dialog)
-  /// For toolkit, use toolName to customize the message (e.g., 'Scanner', 'Signature')
+  /// Whether one more item may be started in [section]; shows the plan-limit
+  /// dialog and returns false when it may not.
+  ///
+  /// [toolName] customizes the message for a Toolkit tool ('Scanner',
+  /// 'Signature', …). [uid] is kept for the identity the server path will take
+  /// when the deferred subscription work resumes; nothing reads it today.
   static Future<bool> checkAndWarnQuota({
     required BuildContext context,
     required String uid,
@@ -45,48 +51,25 @@ class QuotaHelper {
         toolName: toolName,
       );
     }
-    // OFF-2b-2: offline read-only the legacy quota is not read (no Firestore
-    // request); the answer is the one it already gives when it cannot read:
-    // allowed, so the local tools keep working.
-    if (!AppAccessPolicy.isOnline) return true;
-    const freeLimit = 3; // FREE users can add 3 items per section
-
-    try {
-      // Get user's plan and current count
-      final userDoc =
-          await legacyQuotaFirestore().collection('users').doc(uid).get();
-
-      if (!userDoc.exists) return true; // Allow if user doc doesn't exist yet
-
-      final data = userDoc.data() as Map<String, dynamic>;
-      final plan = data['plan'] as String? ?? 'free';
-
-      // Premium users have no limits
-      if (plan != 'free') return true;
-
-      // FREE users: Check LIFETIME created quota (not current count)
-      // This prevents deleting items to add new ones
-      final lifetimeCreated =
-          data['lifetimeCreated'] as Map<String, dynamic>? ?? {};
-      final lifetimeCount = lifetimeCreated[section] as int? ?? 0;
-
-      if (lifetimeCount >= freeLimit) {
-        if (context.mounted) {
-          await _showQuotaExceededDialog(
-            context,
-            section,
-            lifetimeCount,
-            freeLimit,
-            toolName: toolName,
-          );
-        }
-        return false;
-      }
-
-      return true;
-    } catch (e) {
-      return true; // Fail open for better UX
-    }
+    // Without the subscription backend there is no limit to apply, online or
+    // offline, and the local tools keep working.
+    //
+    // A legacy Firestore read used to stand here (`users/{uid}`: `plan`,
+    // `lifetimeCreated`, free limit 3). It was removed on 2026-12-09 with the
+    // rest of the obsolete Firebase backend. It had already stopped deciding
+    // anything long before that: since Firebase was initialized for push,
+    // `legacyQuotaFirestore()` threw on every call, the throw landed in this
+    // method's fail-open `catch`, and the answer was always "allowed". Rules
+    // keyed on a Firebase Auth uid could not have authorized the read either,
+    // because Supabase issues the only identity this app has. So this `return`
+    // is the same answer the app has been giving all along, now without a
+    // Firebase dependency to explain.
+    //
+    // The real limit is the server-authoritative one above, reached when
+    // SUBSCRIPTION_BACKEND is on. Turning it on is the owner's deferred
+    // business decision, not something this file can substitute for
+    // (docs/FIRESTORE_SECURITY_FINDING.md).
+    return true;
   }
 
   /// The server's fresh decision for one new item. Fails closed: when the

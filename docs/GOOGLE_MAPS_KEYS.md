@@ -4,8 +4,14 @@ Owns one topic: **which map and location services the app really uses, which API
 change before a store release.** Signing and certificate fingerprints stay in `docs/ANDROID_RELEASE_SIGNING.md`.
 
 Status, 2026-12-09: **read-only investigation. Nothing was changed.** No key was created, rotated, revoked or printed;
-no API was enabled; billing was not touched; no source file was edited for this document. Maps remediation is a
-**separate future implementation task**, and it is blocked on billing (§8).
+no API was enabled; billing was not touched; no source file was edited for this document.
+
+**Tracked task — Corporate Google Maps Migration (owner, 2026-12-09).** The personal Google Maps credentials now in
+the source must eventually be replaced with **restricted credentials owned by NMO DIGITAL**: separate keys per
+platform, each restricted to its own application and APIs, held in the corporate Google Cloud account. This is its
+own implementation task (§7), it waits on corporate billing verification (§8), and **it must not block any unrelated
+task.** No existing key is to be disclosed, rotated or revoked until that task runs, and the current key's owning
+project stays **UNVERIFIED** until it is actually identified (§5).
 
 ## 1. What the app uses, verified from the current source
 

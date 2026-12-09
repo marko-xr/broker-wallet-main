@@ -1,5 +1,21 @@
 # Notification System Test Guide
 
+> **SUPERSEDED — DO NOT FOLLOW (2026-12-09).** This guide describes the
+> original Firebase notification design: a Firestore `notifications` collection,
+> Firestore security rules, and a Cloud Function deployed with
+> `firebase deploy --only functions:sendMatchNotification`. **None of that
+> exists any more.** The obsolete Firebase backend — Firestore, its rules and
+> indexes, Storage rules and the whole `functions/` directory — was removed on
+> 2026-12-09, and **Firebase is now used for push transport only**. Notifications
+> are stored in Supabase and sent by the Supabase Edge Function
+> `push-dispatch`.
+>
+> Running any step below would mean re-deploying a retired backend. The current
+> documents are **`docs/NOTIFICATIONS_PRODUCTION_PLAN.md`** (the live design,
+> deployment and acceptance record) and **`docs/FIRESTORE_SECURITY_FINDING.md`**
+> (what was removed and why). This file is kept only as a record of the original
+> design.
+
 ## Overview
 This guide helps you test and verify the complete notification system implementation in Broker Wallet.
 

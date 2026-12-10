@@ -511,7 +511,7 @@ approval of that exact step:
 | UNIFIED-INTEGRATION | After the Mac acceptance, fast-forward or merge the consolidated branch into `development/broker-wallet-unified` | Not authorized yet |
 | DNS-MAIL-INVENTORY | Root SPF, `_dmarc` `p=none` without `rua=`, root MX. Needs an approved sending inventory first | Open |
 | MAPS-COMPANY-KEYS | Google Maps on the company keys, one environment per build, no hardcoded key (`docs/GOOGLE_MAPS_KEYS.md`) | CODE + LOCAL_TESTED (2026-12-11, Android branch, local commit); live maps NOT VERIFIED |
-| MAPS-KEY-ENTRY | The owner enters the key values locally (Android, web on Windows; iOS on the Mac) and confirms live maps on each platform | Open: owner |
+| MAPS-KEY-ENTRY | The owner enters the key values locally (Android, web on Windows; iOS on the Mac) and confirms live maps on each platform | Partly done (2026-12-11): Android and web values entered and validated without display; **web live check PASS** on localhost:8080 (three map types, markers, selection, details map). Android live check NOT VERIFIED (no emulator; Samsung excluded). iOS open (Mac) |
 | MAC-MAPS-ACCEPTANCE | iOS build and simulator/device checks of the Maps key phase and screens (`docs/GOOGLE_MAPS_KEYS.md` §9) | Not started |
 | MAPS-UPLOAD-KEY | APKs signed with the upload key match neither Android key (Development = debug certificate, Production = Play certificates), so they show empty tiles | Open: owner decision (hosted) |
 | MAPS-WEB-PORT | Web Maps key allows port 8080; web Google sign-in uses port 5000 (the only Supabase redirect) | Open: owner decision (hosted) |

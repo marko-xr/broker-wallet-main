@@ -5,8 +5,9 @@ maps load.** Signing and certificate fingerprints stay in `docs/ANDROID_RELEASE_
 `docs/NMO_DIGITAL_SIGNING_STANDARD.md` §21.
 
 Status, 2026-12-11: **CODE + LOCAL_TESTED on Windows.** The hardcoded key is gone from the source; every build now
-selects one environment and receives only that environment's key. Live map rendering with the company keys is
-**NOT VERIFIED** on any platform: the key values are with the owner, who enters them locally (§4). iOS is CODE only
+selects one environment and receives only that environment's key. **Web, development key: live rendering
+verified locally** (2026-12-11, §8). Android live rendering is **NOT VERIFIED** (no emulator on the workstation; the
+Samsung was excluded). The owner entered the four Android and web values locally (§4). iOS is CODE only
 (Xcode build and runtime acceptance belong to the Mac, §9). Nothing hosted was changed: no key created, rotated,
 restricted or revoked, no API enabled, no billing touched. The 2026-12-09 investigation this replaces is in Git
 history (`docs/GOOGLE_MAPS_KEYS.md` at `1afb046`).
@@ -169,7 +170,23 @@ Retirement procedure (owner, after §9's acceptance passes on all three platform
 | Real debug APK (`flutter build apk --debug`, development, a fake key from a temporary `android/maps.properties`, deleted afterwards) | built; the merged manifest holds exactly one key-shaped value, equal by SHA-256 to the selected one, and `MAPS_ENVIRONMENT` = `development`; the retired key is absent. Not installed on any device |
 | Web release build, development selected, two different fake keys | built; the development value is in `main.dart.js`, the production value is nowhere in the output. Output deleted |
 
-Not verified here: live tiles with the real keys on any platform, the iOS phase script and `AppDelegate` (Mac), and
+**Live check with the real development keys (2026-12-11, owner-entered values, none displayed):**
+
+| Check | Result |
+|---|---|
+| The four local values (Android and web, development and production) | each present, `AIza` + 35 characters, no surrounding spaces, not the retired key, not a Firebase key, all four distinct (booleans only; no value or hash shown) |
+| Where they were entered | the two web values had been typed into the tracked template `config/maps/web_keys.example.json`; moved by script into the git-ignored `config/maps/web_keys.json` (verified by hash) and the template restored empty. Never staged or committed |
+| Web release build, `BW_MAPS_ENV=development`, served on `http://localhost:8080` (built-in browser) | Maps JavaScript API 3.67 loaded once, no `gm_authFailure`, no console error; real tiles drawn |
+| Home map, signed in (owner account, Arabic) | opens on Hybrid; the type button cycles Hybrid → Standard (dark style) → Satellite → Hybrid (Google's own map-type parameter `t=h`, `t=m`, `t=k`, `t=h`); the tooltip names the next type |
+| Markers and selection | 2 results, 2 markers (an Offer in Dubai, a Watchman in Ajman); selecting each opens its card; switching between them replaces the card |
+| Grouping at one spot | not exercised live: the account has no two places at one spot (covered by the unit tests and §8's scale measurement) |
+| Details map (Watchman) | the compact map drew 7 real tiles with its location marker |
+| Android, development key | **NOT VERIFIED**: no emulator image or emulator package on the workstation, 2.9 GB free on C:, downloads excluded, Samsung excluded |
+
+Advisory, not an error: Google logs that the script is loaded without `loading=async`. The Flutter web plugin uses
+`google.maps.*` synchronously, so changing that is its own task.
+
+Not verified here: live tiles on Android and iOS, the iOS phase script and `AppDelegate` (Mac), and
 the Wasm build (its dry run flags the `is JSObject` check in `web_maps_loader_web.dart`, a pattern that predates this
 change and also appears in `tap_card_host_web.dart`; the JavaScript build is unaffected).
 
@@ -204,7 +221,7 @@ Windows cannot build or run iOS; nothing here claims iOS acceptance. On the Mac,
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | Enter the six key values locally (§4, §9) and confirm live maps on Android, iOS and web | owner |
+| 1 | Android and web values entered (2026-12-11); web live check passed. Still: Android live check (an emulator or an approved device), iOS values and check on the Mac | owner |
 | 2 | Upload-key APKs have no matching key (§2) | owner decision (hosted) |
 | 3 | Web port 5000 (Google sign-in) vs 8080 (Maps) (§2) | owner decision (hosted) |
 | 4 | Retire the old key after acceptance (§6) | owner |

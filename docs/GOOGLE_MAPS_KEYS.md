@@ -186,9 +186,9 @@ Retirement procedure (owner, after §9's acceptance passes on all three platform
 Advisory, not an error: Google logs that the script is loaded without `loading=async`. The Flutter web plugin uses
 `google.maps.*` synchronously, so changing that is its own task.
 
-Not verified here: live tiles on Android and iOS, the iOS phase script and `AppDelegate` (Mac), and
-the Wasm build (its dry run flags the `is JSObject` check in `web_maps_loader_web.dart`, a pattern that predates this
-change and also appears in `tap_card_host_web.dart`; the JavaScript build is unaffected).
+Not verified here: live tiles on Android and iOS, and an Xcode build of the phase and `AppDelegate` (Mac). The
+phase script's own logic was exercised on Windows (§9.2). The Wasm dry run no longer flags the Maps loader
+(`isA<JSObject>()` since 2026-12-11); `tap_card_host_web.dart` keeps its own, unrelated flags.
 
 Scale (synthetic places across the UAE, test VM on the workstation, not a phone; `test/maps/map_scale_benchmark_test.dart`):
 
@@ -204,18 +204,53 @@ The first draw is dominated by per-marker work in the view model. Beyond a few t
 clustering (`ClusterManager`) is the next step (follow-up **MAPS-CLUSTER-NATIVE**, a visible UX change for the
 owner to approve). No migration, backend service or tile cache was added.
 
-## 9. Mac acceptance handoff (iOS)
+## 9. Device acceptance handoff
 
-Windows cannot build or run iOS; nothing here claims iOS acceptance. On the Mac, after pulling this commit:
+Nothing here claims Android or iOS acceptance: Windows has no emulator and cannot build iOS. Record each result as
+DEVICE_VERIFIED or NOT VERIFIED in `docs/CURRENT_CHECKPOINT.md` (row MAPS-KEY-ENTRY / MAC-MAPS-ACCEPTANCE).
 
-1. Copy `ios/Flutter/MapsKeys.xcconfig.example` to `ios/Flutter/MapsKeys.xcconfig` and fill the development value
-   (and production only for an archive). Do not commit it; `git check-ignore -v ios/Flutter/MapsKeys.xcconfig`.
-2. `flutter run -d <simulator> --dart-define=BW_MAPS_ENV=development` (plus the usual sign-in defines). The Xcode log
-   shows `Google Maps Key` running after `Thin Binary`; it prints the environment, never the key.
-3. Check Home (Standard → Satellite → Hybrid), the picker, and a details card in Arabic and English, light and dark.
-4. Run without `BW_MAPS_ENV`: every map shows "Map not available", no Google request.
-5. Archive without `BW_MAPS_ENV=production`: the archive must stop with the Maps message.
-6. Record results as DEVICE_VERIFIED / NOT VERIFIED per item in `docs/CURRENT_CHECKPOINT.md`.
+### 9.1 Android, the owner's Samsung (Windows)
+
+The development key trusts this PC's debug certificate (SHA-1 `23:EE:CE:98:0F:47:3D:D1:72:A4:D1:E0:D7:ED:F6:3E:78:A4:EF:31`,
+`docs/ANDROID_RELEASE_SIGNING.md`), which signs the acceptance APK. Never `flutter run` or `flutter install` on
+the Samsung: either can uninstall the app first and wipe its data.
+
+1. In PowerShell at the repository root: `pwsh -File tool/build_android_production_apk.ps1`. Expect
+   `Maps: development` from the script and `Broker Wallet: Maps environment development` from Gradle. It rebuilds
+   `build\app\outputs\flutter-apk\app-debug.apk`; an older file of that name may hold a test key and must not be
+   installed.
+2. `adb devices -l`, then `adb -s <serial> install -r --user 0 build\app\outputs\flutter-apk\app-debug.apk`
+   (`-r` keeps the app's data).
+3. Check: Home opens on Hybrid; the map-type button cycles Standard → Satellite → Hybrid and names the next type;
+   the markers match the result count; tapping a marker opens its card; a details page shows its small map; the
+   location picker of an Add/Edit form shows the map (leave without saving); two-finger tilt and rotate; Arabic and
+   English, light and dark.
+4. A grey map with the Google logo means the key refused this build: the development key's Android restriction must
+   list package `com.nmodigital.brokerwallet` with the SHA-1 above. `adb -s <serial> logcat -d | Select-String
+   "Authorization failure"` shows Google's reason without the key.
+
+### 9.2 iOS, the Mac
+
+Checked on Windows (2026-12-11): the phase script is stored with LF endings; its logic ran unchanged under a
+stand-in for PlistBuddy in 11 cases (no selection, stale keys cleared, archive without selection or with development
+refused, production archive accepted, invalid environment, missing, malformed and retired key refused; no key in any
+log); the phase runs after *Thin Binary* with the built Info.plist as input; Profile uses `Release.xcconfig`; script
+sandboxing is off in all three configurations. Not checked: an Xcode build, `GMSServices`, the simulator.
+
+1. Sync (stop and report if any step refuses): `git fetch origin`, `git switch development/broker-wallet-unified-complete-ios`,
+   `git status` clean, `git merge --ff-only origin/development/broker-wallet-unified-complete-android`.
+2. `cp ios/Flutter/MapsKeys.xcconfig.example ios/Flutter/MapsKeys.xcconfig`, fill both values in an editor, then
+   `git check-ignore -v ios/Flutter/MapsKeys.xcconfig` must name a rule and `git status` must stay clean.
+3. Simulator: the VS Code configuration *Broker Wallet (all sign-in methods, Maps development)*, or
+   `flutter run -d <simulator> --dart-define=BW_MAPS_ENV=development` with the usual sign-in defines. The build log
+   shows `note: Broker Wallet: Maps environment development`.
+4. The built app carries one key without showing it:
+   `/usr/libexec/PlistBuddy -c "Print :BWMapsEnvironment" <Runner.app>/Info.plist` prints `development`, and
+   `/usr/libexec/PlistBuddy -c "Print :BWMapsApiKey" <Runner.app>/Info.plist >/dev/null && echo present`.
+5. The same screen checks as 9.1 step 3.
+6. Without `BW_MAPS_ENV`: every map shows "Map not available".
+7. Archive gate, nothing uploaded: `flutter build ipa --dart-define=BW_MAPS_ENV=development` must stop with the
+   Maps message; with `=production` the *Google Maps Key* phase must pass (signing is a separate matter).
 
 ## 10. Open items
 

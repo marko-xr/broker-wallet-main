@@ -9,8 +9,7 @@ key is gone from the source; every build now selects one environment and receive
 **Web, development key: live rendering verified locally** (2026-12-11, §8). **iOS, development key: live rendering
 verified on the Mac's simulator**, the production archive gate and its key injection verified, and one iOS fix made
 (the compass, §5 and §8a). **Physical iPhone: owner-reported working in a Release build** (2026-12-11; not
-observed by the agent, scenarios not itemised). Android live rendering is **NOT VERIFIED** (no emulator on the workstation; the Samsung
-check after the native-status fix is the owner's). The owner entered the Android and web values on Windows and the
+observed by the agent, scenarios not itemised). **Android: owner-reported working on the Samsung (2026-12-11, a debug APK built after the native-status fix; not observed by the agent, scenarios not itemised).** The owner entered the Android and web values on Windows and the
 two iOS values on the Mac (§4). Nothing hosted was changed: no key created, rotated,
 restricted or revoked, no API enabled, no billing touched. The 2026-12-09 investigation this replaces is in Git
 history (`docs/GOOGLE_MAPS_KEYS.md` at `1afb046`).
@@ -198,7 +197,7 @@ Retirement procedure (owner, after §9's acceptance passes on all three platform
 | Markers and selection | 2 results, 2 markers (an Offer in Dubai, a Watchman in Ajman); selecting each opens its card; switching between them replaces the card |
 | Grouping at one spot | not exercised live: the account has no two places at one spot (covered by the unit tests and §8's scale measurement) |
 | Details map (Watchman) | the compact map drew 7 real tiles with its location marker |
-| Android, development key | **NOT VERIFIED**: no emulator image or emulator package on the workstation, 2.9 GB free on C:, downloads excluded, Samsung excluded |
+| Android, development key | not checked by the agent (no emulator on the workstation); later owner-reported working on the Samsung (2026-12-11, a debug APK built after the native-status fix; not observed by the agent, scenarios not itemised) |
 
 Advisory, not an error: Google logs that the script is loaded without `loading=async`. The Flutter web plugin uses
 `google.maps.*` synchronously, so changing that is its own task.
@@ -260,6 +259,14 @@ Security finding during the run: the two iOS values had also been typed into the
 failed on it, as designed. After checking that the ignored file held the same two values, the template's two lines
 were emptied by script (the file is byte-identical to the commit again). Never staged or committed.
 
+Windows check of the compass commit (2026-12-11): the Android branch fast-forwarded to `9c64c2d` (HEAD and tree
+identical to the iOS branch). By code review, `mapCompassTopPadding` is 0 unless the app is a native iOS app, and
+`MapFraming.underTopPadding` returns the camera unchanged for 0, so Android and the web get the same padding
+(none) and the same cameras as before; their unit tests say the same. `test/maps`, `test/map` and
+`details_map_address_test.dart`: 798/798 on Windows; full `flutter analyze`: 67 infos, the baseline. Not checked:
+where the Android compass sits on a rotated map (the SDK draws it top-left; it was left unpadded until seen on a
+device).
+
 Physical iPhone (2026-12-11, owner-reported, after this run): Google Maps works in a Release build. The agent did
 not install, observe or itemise it. Not verified by the agent: tilt, Arabic/RTL and dark mode on
 the maps (the account ran in English, light), a signed archive (signing is a separate matter; the gate and the key
@@ -319,7 +326,7 @@ sandboxing is off in all three configurations. Not checked: an Xcode build, `GMS
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | Android, web and iOS values entered (2026-12-11); web and iOS simulator live checks passed (§8, §8a); the Samsung "Map not available" cause found and fixed in code (§8). Still: Android live check on the Samsung after that fix (include the compass: Android keeps no map padding, so check that its top-left compass is not under the back button), and on the iPhone, which the owner reports working in Release, tilt, Arabic and dark mode | owner |
+| 1 | Android, web and iOS values entered (2026-12-11); web and iOS simulator live checks passed (§8, §8a); the Samsung "Map not available" cause found and fixed in code (§8). Samsung owner-reported working after that fix. Still: the Android compass position (Android keeps no map padding: rotate the Home map and the picker map and check that the top-left compass is visible and turns the map back to north), and on the iPhone, which the owner reports working in Release, tilt, Arabic and dark mode | owner |
 | 2 | Upload-key APKs have no matching key (§2) | owner decision (hosted) |
 | 3 | Web port 5000 (Google sign-in) vs 8080 (Maps) (§2) | owner decision (hosted) |
 | 4 | Retire the old key after acceptance (§6) | owner |

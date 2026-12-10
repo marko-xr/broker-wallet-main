@@ -43,13 +43,30 @@ void main() {
       }
     });
 
-    test('only the usage gate touches the legacy Firestore quota document', () {
+    test('no Image to PDF file touches Firestore, and the usage gate asks '
+        'QuotaHelper for the limit', () {
+      // This asserted that the usage gate was the ONE file touching the legacy
+      // Firestore quota document. That document and the whole obsolete
+      // Firebase backend were removed on 2026-12-09, so the privacy rule is
+      // now absolute instead of conditional: no file reaches Firestore.
       for (final path in sources()) {
-        final touches = read(path).contains('FirebaseFirestore') ||
-            read(path).contains('cloud_firestore');
-        expect(touches, path.endsWith('image_pdf_usage_gate.dart'),
+        final text = read(path);
+        expect(text.contains('FirebaseFirestore'), isFalse, reason: path);
+        expect(text.contains('cloud_firestore'), isFalse, reason: path);
+        expect(text.contains('legacyQuotaFirestore'), isFalse, reason: path);
+        // The limit stays behind one seam: only the gate may ask about it.
+        expect(text.contains('QuotaHelper'),
+            path.endsWith('image_pdf_usage_gate.dart'),
             reason: path);
       }
+      final gate = read('lib/src/services/image_to_pdf/'
+          'image_pdf_usage_gate.dart');
+      final allow =
+          gate.substring(gate.indexOf('Future<bool> allowNewConversion'));
+      final allowBody = allow.substring(0, allow.indexOf('\n  }'));
+      expect(allowBody, contains('return QuotaHelper.checkAndWarnQuota('));
+      expect(allowBody, isNot(contains('return true')));
+      expect(gate, contains('SUBSCRIPTION_BACKEND'));
     });
 
     test('nothing logs paths, names, passwords or picture content', () {

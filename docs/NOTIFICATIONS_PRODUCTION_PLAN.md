@@ -823,8 +823,13 @@ An older tree would remove the APNs parity and the badge.
 
 **Backlog (not changed):**
 
-- `firebase.json`'s `flutter` section still names `broker-wallet-app`. No
-  `lib/firebase_options.dart` exists, and nothing reads that section at
-  build or run time.
+- ~~`firebase.json`'s `flutter` section still names `broker-wallet-app`.~~
+  **Closed 2026-12-09:** `firebase.json` was deleted with the obsolete Firebase
+  backend. It named the old project and declared deploy targets for Firestore
+  rules, Storage rules and `functions/`, so the one thing it could still do was
+  misdirect a `firebase deploy`. Push is unaffected: it reads
+  `google-services.json` and `GoogleService-Info.plist`, both of which name
+  `broker-wallet`, and `Firebase.initializeApp()` takes its options from them
+  (`docs/FIRESTORE_SECURITY_FINDING.md`).
 - `Info.plist` keeps a Google Sign-In URL scheme for client
   `460721646511-…`; `google_sign_in` is not used in `lib/`.

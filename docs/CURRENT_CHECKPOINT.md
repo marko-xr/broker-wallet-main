@@ -214,9 +214,19 @@ with an allowlist of the owner's numbers for the first OTP tests on the shared p
 | Server entitlements, quotas, cutover/cutback | `feature/subscriptions-backend-quotas` | Yes (real PostgreSQL 17, emulated pgTAP, mutation and race checks) | **No**: no subscription object exists on production | No |
 | Flutter plan screens and quota client | `feature/subscriptions-payments-flutter`, integration branch | Yes (integration branch full suite 8,489 pass / 13 skip, 2026-11-28, on a case-sensitive export; WIP 8,490 / 13 on 2026-11-26) | – | No |
 
-On the base branch quotas are **not** enforced: core entities always allow creation, and the four Toolkit usage gates
-plus `quota_helper` still call legacy Firestore without a Firebase session. That is a known production gap, closed only
-by the subscription work. Release procedure: `docs/SUBSCRIPTION_PRODUCTION_RUNBOOK.md`.
+**Owner status, 2026-12-09: DEFERRED — EXISTING IMPLEMENTATION PRESERVED — AWAITING OWNER BUSINESS DECISION.**
+Everything above exists and stays: tables, migrations, Edge Functions, RLS, models, repositories, controllers, plan
+screens, the Tap and Play work, the quota infrastructure, the feature flags, the tests and the docs. Postponed, not
+cancelled: the final architecture, prices, free-tier limits, the remaining implementation, payment-provider
+activation, IAP configuration, applying the pending migrations, and commercial launch. Nothing of it may be deleted,
+disabled, rolled back or refactored, and `SUBSCRIPTION_BACKEND` / `BW_PUBLIC_RELEASE` stay as they are.
+
+On the base branch quotas are **not** enforced: core entities always allow creation, and with `SUBSCRIPTION_BACKEND`
+off the Toolkit gates allow every use. That is a known production gap, closed only by the subscription work above.
+Release procedure: `docs/SUBSCRIPTION_PRODUCTION_RUNBOOK.md`. The legacy Firestore half of that gap is gone: it never
+enforced anything (every call threw into a fail-open `catch`), and it was removed on 2026-12-09 with the rest of the
+obsolete Firebase backend — `docs/FIRESTORE_SECURITY_FINDING.md`,
+`docs/LEGACY_FIRESTORE_QUOTA_REMOVAL_PLAN.md`. **Firebase is now push-only.**
 
 ### Payments
 
@@ -454,6 +464,22 @@ The details are in `docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md`:
 ## NOW / NEXT
 
 The current NOW and NEXT are the last two paragraphs of this section.
+**Legacy Firebase backend retirement (2026-12-09, local only, branch `chore/remove-legacy-firebase-backend`):** the
+repository half is **DONE**; the hosted half is **NOT**, so the retirement as a whole is **not complete**. Removed:
+the legacy Firestore quota read in `quota_helper.dart`, the four Toolkit counter writes,
+`lib/src/services/legacy_quota_store.dart`, `cloud_firestore`, `firebase-firestore`, `firebase.json`, four rules
+files, `firestore.indexes.json`, `storage.rules` and the whole `functions/` directory. **Firebase is now push-only**
+(`firebase_core`, `firebase_messaging`, the BoM, the `google-services` plugin and both platform config files, all
+naming `broker-wallet`). Nothing hosted was touched and nothing was deployed. Records:
+`docs/FIRESTORE_SECURITY_FINDING.md`, `docs/LEGACY_FIRESTORE_QUOTA_REMOVAL_PLAN.md`.
+**Still open, each its own tracked task:** hosted Firebase retirement (inventory of deployed Functions, live rules,
+remaining Firestore and Storage data, historical-value and personal-data assessment, then the owner's explicit
+approval); the generated plugin registrants left out of the commit under the `CLAUDE.md` rule, with the
+reproducible-build conflict and a proposed fix written up in the removal record; **FU-QUOTATION-EN-QUOTATIONID**, a
+confirmed pre-existing defect — `test/quotation/quotation_legacy_removal_test.dart` fails with `en is missing
+quotationId` identically on the untouched baseline `81f59da` and on this branch, so it is not from this cleanup and
+is not fixed here; and real-device push acceptance, which no automated test can stand in for (FCM and APNs delivery
+must be verified on a device).
 **Task 01 (handed off):** task 01 is handed off (`docs/TASK_01_FINAL_HANDOFF.md`). The baseline `chore/task01-final-handoff` is
 LOCAL_TESTED, including a debug-signed Android release APK; it is **not** PRODUCTION_READY. Two external files (a
 plaintext passphrase note and the unencrypted 01B repository snapshot) await the owner's confirmation and deletion

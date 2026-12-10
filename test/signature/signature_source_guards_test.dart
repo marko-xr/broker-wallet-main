@@ -161,13 +161,37 @@ void main() {
       }
     });
 
-    test('the gate keeps the tool\'s own section and is fail-open', () {
+    test(
+        'the gate keeps the tool\'s own section, defers the decision and '
+        'touches no backend', () {
+      // This test used to require `catch (_)` and the words "not
+      // authoritative", because the gate swallowed the errors of a legacy
+      // Firestore counter write that was never server enforcement. The
+      // obsolete Firebase backend was removed on 2026-12-09: there is no write
+      // to fail, so what has to be asserted now is that the gate reaches no
+      // backend at all and still hands the whole decision to QuotaHelper.
       final gate = read('$signatureServices/signature_usage_gate.dart');
       expect(gate, contains("static const String section = 'signature'"));
       expect(gate, contains('QuotaHelper.checkAndWarnQuota('));
-      expect(gate, contains('catch (_)'));
-      expect(gate.toLowerCase(), contains('not authoritative'),
-          reason: 'the file must say it is not server enforcement');
+      expect(gate, isNot(contains('FirebaseFirestore')));
+      expect(gate, isNot(contains('cloud_firestore')));
+      expect(gate, isNot(contains('legacyQuotaFirestore')));
+      // No allowance is invented here, and none is refused here either.
+      final allow =
+          gate.substring(gate.indexOf('Future<bool> allowNewSignedDocument'));
+      final allowBody = allow.substring(0, allow.indexOf('\n  }'));
+      expect(allowBody, contains('return QuotaHelper.checkAndWarnQuota('));
+      expect(allowBody, isNot(contains('return true')));
+      expect(allowBody, isNot(contains('return false')));
+      // The recorder is a documented no-op, not a silent one. Match the
+      // implementation, not the abstract declaration above it.
+      final record = gate.substring(
+          gate.indexOf('Future<void> recordSignedDocument(String userId) '
+              'async {'));
+      expect(record.substring(0, record.indexOf('\n  }')),
+          contains('Nothing to record on the client'));
+      // The deferred behaviour is stated in the file, not assumed.
+      expect(gate, contains('SUBSCRIPTION_BACKEND'));
     });
 
     test('a saved document is counted after it is stored, once', () {

@@ -33,12 +33,13 @@ class OfflineImageService {
     final error = details.exception.toString().toLowerCase();
     final stack = details.stack.toString().toLowerCase();
 
-    // Check for Firebase Storage related errors
-    final isFirebaseStorageError =
-        error.contains('firebasestorage.googleapis.com') ||
-            error.contains('failed host lookup') ||
-            error.contains('clientsocketexception') ||
-            error.contains('socketexception');
+    // A network failure while fetching an image. The Firebase Storage host was
+    // listed here too until 2026-12-09; no image has come from Firebase
+    // Storage since the media moved to R2 and Supabase, and Firebase is now
+    // push-only.
+    final isNetworkError = error.contains('failed host lookup') ||
+        error.contains('clientsocketexception') ||
+        error.contains('socketexception');
 
     // Check if it's from image loading context
     final isImageContext = stack.contains('image') ||
@@ -46,14 +47,14 @@ class OfflineImageService {
         stack.contains('precache') ||
         details.context?.toString().toLowerCase().contains('image') == true;
 
-    return isFirebaseStorageError && isImageContext;
+    return isNetworkError && isImageContext;
   }
 
   /// Handle image loading errors gracefully
   static void _handleImageLoadingError(FlutterErrorDetails details) {
     if (_isOfflineImageLoggingEnabled && !_hasShownOfflineImageWarning) {
       developer.log(
-        'Offline Mode: Firebase Storage images temporarily unavailable',
+        'Offline Mode: images temporarily unavailable',
         name: 'OfflineImageService',
         level: 800, // Info level
       );

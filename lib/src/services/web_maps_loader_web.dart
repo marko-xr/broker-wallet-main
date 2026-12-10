@@ -92,7 +92,9 @@ Future<WebMapsLoadResult> _load(void Function()? onAuthFailure) async {
 
 bool _mapsPresent() {
   final google = globalContext['google'];
-  return google is JSObject && google['maps'] != null;
+  // isA, not `is`: a Dart type test on a JS value differs between the
+  // JavaScript and WebAssembly compilers.
+  return google.isA<JSObject>() && (google as JSObject)['maps'] != null;
 }
 
 Future<WebMapsLoadResult> _waitForMaps() async {

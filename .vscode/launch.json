@@ -18,7 +18,8 @@
         "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
         "--dart-define=GOOGLE_SIGN_IN_IOS=true",
         "--dart-define=APPLE_SIGN_IN_IOS=true",
-        "--dart-define=PHONE_AUTH_ENABLED=true"
+        "--dart-define=PHONE_AUTH_ENABLED=true",
+        "--dart-define=BW_MAPS_ENV=development"
       ]
     },
     {
@@ -31,7 +32,8 @@
         "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
         "--dart-define=GOOGLE_SIGN_IN_IOS=true",
         "--dart-define=APPLE_SIGN_IN_IOS=true",
-        "--dart-define=PHONE_AUTH_ENABLED=true"
+        "--dart-define=PHONE_AUTH_ENABLED=true",
+        "--dart-define=BW_MAPS_ENV=development"
       ]
     },
     {
@@ -40,33 +42,6 @@
       "type": "dart",
       "program": "lib/main.dart",
       "flutterMode": "release",
-      "toolArgs": [
-        "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
-        "--dart-define=GOOGLE_SIGN_IN_IOS=true",
-        "--dart-define=APPLE_SIGN_IN_IOS=true",
-        "--dart-define=PHONE_AUTH_ENABLED=true"
-      ]
-    },
-    {
-      "name": "Broker Wallet (all sign-in methods, Maps development)",
-      "request": "launch",
-      "type": "dart",
-      "program": "lib/main.dart",
-      "flutterMode": "debug",
-      "toolArgs": [
-        "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
-        "--dart-define=GOOGLE_SIGN_IN_IOS=true",
-        "--dart-define=APPLE_SIGN_IN_IOS=true",
-        "--dart-define=PHONE_AUTH_ENABLED=true",
-        "--dart-define=BW_MAPS_ENV=development"
-      ]
-    },
-    {
-      "name": "Broker Wallet (all sign-in methods, Maps development, profile)",
-      "request": "launch",
-      "type": "dart",
-      "program": "lib/main.dart",
-      "flutterMode": "profile",
       "toolArgs": [
         "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
         "--dart-define=GOOGLE_SIGN_IN_IOS=true",

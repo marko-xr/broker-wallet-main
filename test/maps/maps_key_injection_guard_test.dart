@@ -358,6 +358,40 @@ void main() {
       expect(google['toolArgs'], contains('--web-port=5000'));
       expect((google['toolArgs'] as List).join(' '), isNot(contains('BW_MAPS')));
     });
+
+    // 2026-12-11: a daily phone launch without the selection showed "Map not
+    // available" on the owner's Samsung. Every "all sign-in methods" launch
+    // selects development (a release one too: Gradle refuses a release with
+    // no selection); "email only" stays the unconfigured build; no launch
+    // selects production, which belongs to store builds only.
+    test('the daily phone launches select Maps development', () {
+      final launch =
+          jsonDecode(_read('.vscode/launch.json')) as Map<String, dynamic>;
+      final configs = (launch['configurations'] as List)
+          .cast<Map<String, dynamic>>();
+      String args(Map<String, dynamic> c) =>
+          ((c['toolArgs'] as List?) ?? const []).join(' ');
+
+      final daily = configs
+          .where((c) => (c['name'] as String)
+              .startsWith('Broker Wallet (all sign-in methods'))
+          .toList();
+      expect(daily.map((c) => c['flutterMode']),
+          containsAll(['debug', 'profile', 'release']));
+      for (final c in daily) {
+        expect(args(c), contains('--dart-define=BW_MAPS_ENV=development'),
+            reason: c['name'] as String);
+      }
+      final emailOnly = configs
+          .singleWhere((c) => c['name'] == 'Broker Wallet (email only)');
+      expect(args(emailOnly), isNot(contains('BW_MAPS')));
+      for (final c in configs) {
+        expect(args(c), isNot(contains('BW_MAPS_ENV=production')),
+            reason: c['name'] as String);
+        expect(args(c), isNot(contains('BW_ACCEPTANCE_ISOLATED')),
+            reason: c['name'] as String);
+      }
+    });
   });
 
   group('the app', () {

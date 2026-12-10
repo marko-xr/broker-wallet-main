@@ -28,10 +28,24 @@ class MapsRuntime {
     MapsNativeStatusReader? nativeStatus,
     MapsWebLoader? webLoader,
     bool? isWeb,
+    List<Duration> nativeRetryDelays = defaultNativeRetryDelays,
   })  : _selection = selection ?? MapsConfig.buildSelection(),
         _nativeStatus = nativeStatus ?? readNativeMapsStatus,
         _webLoader = webLoader ?? loadGoogleMapsForWeb,
-        _isWeb = isWeb ?? kIsWeb;
+        _isWeb = isWeb ?? kIsWeb,
+        _nativeRetryDelays = nativeRetryDelays;
+
+  /// The pauses before asking the native build again when it has not
+  /// answered (or could not be asked yet). Its answer never changes during a
+  /// run, so a missing answer is always "not yet", never "no": a debug start
+  /// on a phone keeps the platform thread busy for seconds (2026-12-11, a
+  /// Samsung S24 Ultra answered after more than 3 s), and an iOS host may
+  /// register the channel just after Dart starts.
+  static const List<Duration> defaultNativeRetryDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+  ];
 
   /// The app's one instance.
   static MapsRuntime instance = MapsRuntime();
@@ -46,6 +60,7 @@ class MapsRuntime {
   final MapsNativeStatusReader _nativeStatus;
   final MapsWebLoader _webLoader;
   final bool _isWeb;
+  final List<Duration> _nativeRetryDelays;
 
   /// What every map listens to.
   final ValueNotifier<MapsAvailability> availability =
@@ -54,18 +69,44 @@ class MapsRuntime {
   Future<MapsAvailability>? _resolving;
 
   /// Works the answer out, once; later calls return the same answer. Never
-  /// throws.
+  /// throws. The one exception: when the native build never answered, the
+  /// next call (the next map that opens) asks again instead of keeping a
+  /// "no" that was only a "not yet".
   Future<MapsAvailability> resolve() => _resolving ??= _resolve();
 
   Future<MapsAvailability> _resolve() async {
-    final MapsAvailability result;
+    MapsAvailability result;
     try {
       result = await _decide();
     } catch (_) {
-      return _publish(const MapsAvailability.unavailable(
-          MapsUnavailableReason.nativeStatusUnreadable));
+      result = const MapsAvailability.unavailable(
+          MapsUnavailableReason.nativeStatusUnreadable);
+    }
+    if (result.reason == MapsUnavailableReason.nativeStatusUnreadable) {
+      _resolving = null;
     }
     return _publish(result);
+  }
+
+  /// Asks the native build, again after each of [_nativeRetryDelays] while it
+  /// gives no answer. The maps stay in their neutral pending state meanwhile.
+  Future<MapsNativeStatus?> _askNative() async {
+    for (var attempt = 0;; attempt++) {
+      MapsNativeStatus? status;
+      try {
+        status = await _nativeStatus();
+      } catch (_) {
+        status = null;
+      }
+      if (status != null || attempt >= _nativeRetryDelays.length) {
+        return status;
+      }
+      if (kDebugMode) {
+        debugPrint('Broker Wallet Maps: native status not answered yet '
+            '(attempt ${attempt + 1}); asking again');
+      }
+      await Future<void>.delayed(_nativeRetryDelays[attempt]);
+    }
   }
 
   Future<MapsAvailability> _decide() async {
@@ -83,7 +124,7 @@ class MapsRuntime {
             MapsUnavailableReason.webScriptFailed),
       };
     }
-    return MapsConfig.decideNative(selected, await _nativeStatus());
+    return MapsConfig.decideNative(selected, await _askNative());
   }
 
   /// Google refused the web key after the script loaded: maps already on
@@ -118,13 +159,21 @@ class MapsRuntime {
   static void debugReset() => instance = MapsRuntime();
 }
 
+/// How long one native question may take. Generous on purpose: the answer is
+/// read from the app's own manifest / Info.plist, so a slow reply means a busy
+/// platform thread (a debug start), not a missing answer.
+const Duration nativeMapsStatusTimeout = Duration(seconds: 10);
+
 /// Reads the native status over [MapsRuntime.channel]. Null when the host has
-/// no such channel (an older native build, a desktop host, a test).
-Future<MapsNativeStatus?> readNativeMapsStatus() async {
+/// no such channel (an older native build, a desktop host, a test) or did not
+/// answer within [timeout]; [MapsRuntime] then asks again.
+Future<MapsNativeStatus?> readNativeMapsStatus({
+  Duration timeout = nativeMapsStatusTimeout,
+}) async {
   try {
     final reply = await MapsRuntime.channel
         .invokeMapMethod<String, Object?>('status')
-        .timeout(const Duration(seconds: 3));
+        .timeout(timeout);
     if (reply == null) return null;
     final environment = reply['environment'];
     final keyConfigured = reply['keyConfigured'];

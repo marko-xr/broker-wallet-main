@@ -12,8 +12,8 @@
 #   --dart-define=BW_MAPS_ENV=development     key ..._DEVELOPMENT
 #   --dart-define=BW_MAPS_ENV=production      key ..._PRODUCTION
 #
-# android/app/build.gradle puts only the selected key into the manifest. With no
-# BW_MAPS_ENV the build has no key and the app shows "Map not available"; with a
+# android/app/maps.gradle (applied by android/app/build.gradle) puts only the
+# selected key into the manifest. With no BW_MAPS_ENV the build has no key and the app shows "Map not available"; with a
 # selection whose key is missing, malformed or retired the build stops. A build
 # server may set environment variables of the same names instead of this file.
 #

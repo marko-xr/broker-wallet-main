@@ -61,7 +61,9 @@
   existing changes, drop or pop a stash, delete a branch, `rebase`, `merge`,
   `push`, force-push or amend a commit that may be on origin, unless the owner
   asks for that exact action in the current task. Stage explicit paths only
-  (never `git add .` or `-A`). Never commit the generated plugin registrants. No
+  (never `git add .` or `-A`). Generated plugin registrants are committed only in
+  a dedicated maintenance commit, when dependencies change and a clean build
+  reproduces them, never as unrelated changes in a feature commit. No
   Git worktrees unless the owner asks. Preserve unfinished work as a Git branch
   and commit, not as an archive file. The owner pushes and pulls with GitHub
   Desktop at any time: check the branch and HEAD at the start of every task.

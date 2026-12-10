@@ -984,3 +984,11 @@ section of `docs/archive/CURRENT_CHECKPOINT_HISTORY_TO_2026-11-27.md`.
   Unified stays at `73ac27e` until the Mac acceptance passes and the owner approves integrating it.
   Generated registrants are regenerated and committed alone on the Mac, never in a feature commit.
   `origin/update-app-icon` is not merged, because the current branding with the dark launch screen and the monochrome icon supersedes it.
+- Generated plugin registrants (owner, 2026-12-10): the tracked registrants under `linux/flutter/`, `macos/Flutter/`
+  and `windows/flutter/` may be updated in a dedicated maintenance commit when dependencies change and a clean build
+  verifies that the generation is reproducible. They are never hand-edited and never ride as unrelated changes in a
+  feature commit. This replaces the earlier "never commit them" wording in `CLAUDE.md` and `AGENTS.md`.
+- Mac Email OTP acceptance (owner, 2026-12-10; `docs/INTEGRATION_COMPLETE_IOS_2026-12-10.md` sections 11–13):
+  Email OTP is LOCAL_TESTED on the consolidated branch, not PRODUCTION_READY. `EMAIL_OTP_ENABLED` stays off in
+  production. The recovery-session claim finding (SEC-RECOVERY-CLAIM) needs an explicit security review before
+  production acceptance. Docker Desktop on the Mac keeps `local-only-port-binding`.

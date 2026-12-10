@@ -115,6 +115,11 @@ instead of wall-clock tolerance.
 
 ## Generated plugin registrants — a policy conflict, left unresolved on purpose
 
+> **Resolved (owner, 2026-12-10).** Tracked registrants may be updated in a dedicated maintenance commit when
+> dependencies change and a clean build verifies reproducible generation; never in a feature commit (`CLAUDE.md`,
+> `AGENTS.md`, `docs/DECISIONS.md`). The Mac committed the regenerated macOS and Windows files that way on
+> `development/broker-wallet-unified-complete-ios`. The text below is the original analysis.
+
 Removing `cloud_firestore` changed four files nobody writes by hand:
 
 | File | Tracked? | Change |

@@ -8,7 +8,7 @@ Documentation map: `docs/README.md`. History lives in `docs/archive/` (18,000+ l
 
 Graphify: read and follow the "Graphify (supporting tool only)" section of `AGENTS.md` before using anything in `graphify-out/`. It is a navigation aid, never evidence; do not run or rebuild Graphify unless the owner asks.
 
-Known trap: Flutter commands rewrite the generated plugin registrant files under `linux/flutter/`, `macos/Flutter/` and `windows/flutter/`, so they show as modified in `git status` even when `git diff` shows no content change. Never include them in a feature commit and never edit them by hand; report them rather than restoring them unless the owner asks.
+Known trap: Flutter commands rewrite the generated plugin registrant files under `linux/flutter/`, `macos/Flutter/` and `windows/flutter/`, so they show as modified in `git status` even when `git diff` shows no content change. Never edit them by hand, and never include them as unrelated changes in a feature commit; when Flutter only rewrites them, report them rather than restoring them unless the owner asks. Policy (owner, 2026-12-10): tracked registrants may be updated in a dedicated maintenance commit when dependencies change and a clean build verifies that the generation is reproducible.
 
 Known trap: do not run a bare `dart format` on `lib/` or on already-tracked
 files. The package language version is 3.5, so the formatter uses the old short

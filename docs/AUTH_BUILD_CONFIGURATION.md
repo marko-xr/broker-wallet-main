@@ -77,12 +77,10 @@ only; no secret can go in it, and `WORKER_STAGING_KEY` is deliberately absent.
 | Configuration | What it turns on |
 |---|---|
 | Broker Wallet (email only) | Nothing. The repository default, for checking what an unconfigured build does |
-| Broker Wallet (all sign-in methods) | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_SIGN_IN_IOS`, `APPLE_SIGN_IN_IOS`, `PHONE_AUTH_ENABLED` |
+| Broker Wallet (all sign-in methods) | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_SIGN_IN_IOS`, `APPLE_SIGN_IN_IOS`, `PHONE_AUTH_ENABLED`, and `BW_MAPS_ENV=development` (needs the development key in git-ignored `android/maps.properties`, or `ios/Flutter/MapsKeys.xcconfig` on the Mac; without it the native build stops with a Maps message: use *email only* there) |
 | Broker Wallet (all sign-in methods, profile) | the same, profile mode |
 | Broker Wallet (all sign-in methods, release) | the same, release mode. **On Android this configuration now stops at the signing gate** while no upload key exists, which is the intended fail-closed behaviour (`docs/ANDROID_RELEASE_SIGNING.md` §2); use the profile configuration to check release-like performance |
 | Broker Wallet (web, Google, localhost:5000) | `GOOGLE_SIGN_IN_WEB`, pinned to `localhost:5000` |
-| Broker Wallet (all sign-in methods, Maps development) | the sign-in settings plus `BW_MAPS_ENV=development` (needs the development key in git-ignored `android/maps.properties`, or `ios/Flutter/MapsKeys.xcconfig` on the Mac) |
-| Broker Wallet (all sign-in methods, Maps development, profile) | the same, profile mode |
 | Broker Wallet (web, Maps development, localhost:8080) | `BW_MAPS_ENV=development` and `--dart-define-from-file=config/maps/web_keys.json`, pinned to port 8080, the only port the Web Development key allows. No Google sign-in on this port (the Supabase redirect is registered for 5000 only) |
 
 One configuration can carry the iOS flags without affecting Android, because both token sources also check the

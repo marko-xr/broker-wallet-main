@@ -103,8 +103,10 @@ console (*APIs & Services → Credentials*, project `broker-wallet`) straight in
 
 1. Copy `android/maps.properties.example` to `android/maps.properties`.
 2. Fill `BW_MAPS_ANDROID_API_KEY_DEVELOPMENT=` (and `..._PRODUCTION=` only on a machine that builds store artifacts).
-3. Run the launch configuration *Broker Wallet (all sign-in methods, Maps development)*, or
-   `flutter run --dart-define=BW_MAPS_ENV=development …`. The Gradle output names the environment in use.
+3. Run the launch configuration *Broker Wallet (all sign-in methods)*: since 2026-12-11 it, and its profile and
+   release variants, select `BW_MAPS_ENV=development`. Or `flutter run --dart-define=BW_MAPS_ENV=development …`.
+   The Gradle output names the environment in use. *Broker Wallet (email only)* stays the unconfigured build, without
+   Maps: the one to use on a machine that has no key file yet (a selection without its key stops the build).
 
 **Web (Windows):**
 
@@ -123,6 +125,10 @@ Verify a file is ignored before filling it: `git check-ignore -v android/maps.pr
 - `MapsRuntime` decides once per run: no selection, an isolated or local-backend build, the legacy web define, a
   native status without a key or with another environment, an unreadable status, a web script failure or a web key
   rejected by Google (`gm_authFailure`) each make Maps **unavailable**, with a fixed reason name in debug logs only.
+- The native status is read from the app's own manifest / Info.plist, so a missing answer means "not yet", never
+  "no": each question waits up to 10 s, an unanswered one is asked again after 1, 2 and 4 s while the maps stay in
+  their neutral pending state, and if all of that fails the next map that opens asks again instead of the run
+  keeping the failure. (Before 2026-12-11 one 3 s limit decided for the whole run; see §8, Samsung finding.)
 - `MapsGate` builds a `GoogleMap` only when Maps is available; while undecided it shows the surface colour; when
   unavailable it shows the existing "Map not available" notice (Arabic/English, RTL, light/dark, compact form in the
   details cards). The Home cover lifts at once in that case instead of waiting for a map that will never exist.
@@ -186,6 +192,19 @@ Retirement procedure (owner, after §9's acceptance passes on all three platform
 Advisory, not an error: Google logs that the script is loaded without `loading=async`. The Flutter web plugin uses
 `google.maps.*` synchronously, so changing that is its own task.
 
+**Samsung finding (2026-12-11, owner's S24 Ultra, two VS Code launches, read from the device log with every
+key-shaped string masked):**
+
+| Launch | Device log | Cause |
+|---|---|---|
+| 02:00 | `MapsAvailability.unavailable(notSelected)` | a launch configuration without `BW_MAPS_ENV`: Maps off by design |
+| 02:03 | `MapsAvailability.unavailable(nativeStatusUnreadable)`, 3.0 s after the Dart VM started | the merged manifest of that build carried the **development** key and environment `development` (compared with the local file, not displayed), so Gradle and the manifest were right. The native-status question timed out at the old 3 s limit while the debug start kept the platform thread busy (the log then shows "Skipped 90 frames"), and `MapsRuntime` kept that one failure for the whole run |
+
+Not a Google restriction: no Maps request was made in either run. Fixed in the app (§5: 10 s per question, retries,
+no cached failure) and in `.vscode/launch.json` (the daily configurations select development). A VS Code launch
+installs with `flutter run`, which can reinstall the app and clear its data: on 2026-12-11 the package's first-install
+time on the Samsung was 02:03:49. Use the acceptance APK with `adb install -r` (§9.1) when the data must stay.
+
 Not verified here: live tiles on Android and iOS, and an Xcode build of the phase and `AppDelegate` (Mac). The
 phase script's own logic was exercised on Windows (§9.2). The Wasm dry run no longer flags the Maps loader
 (`isA<JSObject>()` since 2026-12-11); `tap_card_host_web.dart` keeps its own, unrelated flags.
@@ -241,7 +260,7 @@ sandboxing is off in all three configurations. Not checked: an Xcode build, `GMS
    `git status` clean, `git merge --ff-only origin/development/broker-wallet-unified-complete-android`.
 2. `cp ios/Flutter/MapsKeys.xcconfig.example ios/Flutter/MapsKeys.xcconfig`, fill both values in an editor, then
    `git check-ignore -v ios/Flutter/MapsKeys.xcconfig` must name a rule and `git status` must stay clean.
-3. Simulator: the VS Code configuration *Broker Wallet (all sign-in methods, Maps development)*, or
+3. Simulator: the VS Code configuration *Broker Wallet (all sign-in methods)* (it selects Maps development), or
    `flutter run -d <simulator> --dart-define=BW_MAPS_ENV=development` with the usual sign-in defines. The build log
    shows `note: Broker Wallet: Maps environment development`.
 4. The built app carries one key without showing it:
@@ -256,7 +275,7 @@ sandboxing is off in all three configurations. Not checked: an Xcode build, `GMS
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | Android and web values entered (2026-12-11); web live check passed. Still: Android live check (an emulator or an approved device), iOS values and check on the Mac | owner |
+| 1 | Android and web values entered (2026-12-11); web live check passed; the Samsung "Map not available" cause found and fixed in code (§8). Still: Android live check on the Samsung after this fix, iOS values and check on the Mac | owner |
 | 2 | Upload-key APKs have no matching key (§2) | owner decision (hosted) |
 | 3 | Web port 5000 (Google sign-in) vs 8080 (Maps) (§2) | owner decision (hosted) |
 | 4 | Retire the old key after acceptance (§6) | owner |

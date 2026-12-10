@@ -1,7 +1,9 @@
 import 'package:broker_wallet/src/constants/map_style.dart';
 import 'package:broker_wallet/src/constants/map_type_cycle.dart';
+import 'package:broker_wallet/src/services/map_camera.dart';
 import 'package:broker_wallet/src/views/Widgets/maps_gate.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/constants/app_control_sizes.dart';
@@ -48,6 +50,27 @@ class _MapPickerViewState extends State<MapPickerView> {
     target: LatLng(25.2048, 55.2708), // Dubai coordinates
     zoom: 8.0, // Wider zoom level for better overview
   );
+
+  /// The map's native top padding: on iOS its compass goes below the search
+  /// bar and the two buttons under it (top 80, 40 high); elsewhere none.
+  double get _mapTopPadding => mapCompassTopPadding(
+        isIOSApp: !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS,
+        controlsBottom: 80 + 40 + 8,
+      );
+
+  /// [target] where the map shows it without padding: a padded map centres
+  /// its camera lower, so the target is shifted for the padding.
+  LatLng _underPadding(LatLng target, double zoom) {
+    final shifted = MapFraming.underTopPadding(
+      MapCameraTarget(
+        latitude: target.latitude,
+        longitude: target.longitude,
+        zoom: zoom,
+      ),
+      _mapTopPadding,
+    );
+    return LatLng(shifted.latitude, shifted.longitude);
+  }
 
   @override
   void initState() {
@@ -232,8 +255,8 @@ class _MapPickerViewState extends State<MapPickerView> {
       // Animate camera to current location with zoom
       if (_mapController != null) {
         await _mapController!.animateCamera(
-          CameraUpdate.newLatLngZoom(
-              currentLocation, 18.0), // Zoom level 18 for closer street view
+          CameraUpdate.newLatLngZoom(_underPadding(currentLocation, 18.0),
+              18.0), // Zoom level 18 for closer street view
         );
       }
     } catch (e) {
@@ -302,7 +325,7 @@ class _MapPickerViewState extends State<MapPickerView> {
     _mapController?.animateCamera(
       CameraUpdate.newCameraPosition(
         CameraPosition(
-          target: location,
+          target: _underPadding(location, 12.0),
           zoom: 12.0, // Wider zoom level for better overview
         ),
       ),
@@ -366,7 +389,13 @@ class _MapPickerViewState extends State<MapPickerView> {
               mapBuilder: (context) => GoogleMap(
                 style: mapStyleOf(context),
                 onMapCreated: _onMapCreated,
-                initialCameraPosition: initialCameraPosition,
+                initialCameraPosition: CameraPosition(
+                  target: _underPadding(
+                    initialCameraPosition.target,
+                    initialCameraPosition.zoom,
+                  ),
+                  zoom: initialCameraPosition.zoom,
+                ),
                 onTap: _onMapTapped,
                 markers: _markers,
                 myLocationEnabled: true,
@@ -376,6 +405,9 @@ class _MapPickerViewState extends State<MapPickerView> {
                 compassEnabled: true,
                 buildingsEnabled: true,
                 mapType: _mapType,
+                // On iOS the compass goes below the top controls; every camera
+                // handed to the map is shifted for it ([_underPadding]).
+                padding: EdgeInsets.only(top: _mapTopPadding),
               ),
             ),
 

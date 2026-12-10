@@ -179,11 +179,20 @@ class MapViewViewModel extends ChangeNotifier {
   /// map's own size ([viewport]). It is handed to the map as its starting
   /// camera, so there is nothing to move afterwards and no timer; and the first
   /// answer is kept, so a rebuild or a new size cannot change it.
-  CameraPosition initialCameraFor(MapViewport viewport) {
+  ///
+  /// [mapTopPadding] is the native top padding the map is created with
+  /// ([mapCompassTopPadding]); every camera handed to the map is shifted for
+  /// it, so the frame is the same with or without it.
+  CameraPosition initialCameraFor(
+    MapViewport viewport, {
+    double mapTopPadding = 0,
+  }) {
     // The room the map really has, kept so a later camera move (a city, a
     // radius) is framed for the same screen.
     _viewport = viewport;
-    final camera = _camera.initial(viewport);
+    _mapTopPadding = mapTopPadding;
+    final camera =
+        MapFraming.underTopPadding(_camera.initial(viewport), mapTopPadding);
     return CameraPosition(
       target: LatLng(camera.latitude, camera.longitude),
       zoom: camera.zoom,
@@ -222,6 +231,9 @@ class MapViewViewModel extends ChangeNotifier {
 
   /// The room the map has (set when the screen lays it out).
   MapViewport? _viewport;
+
+  /// The map's native top padding (set with [_viewport]); 0 except on iOS.
+  double _mapTopPadding = 0;
 
   /// Draws the markers for a filter snapshot, publishes them, and moves the
   /// camera for the person's newest choice, one latest-wins pass at a time. A
@@ -883,7 +895,7 @@ class MapViewViewModel extends ChangeNotifier {
   /// worked out from the snapshot just published for the person's newest choice:
   /// one move, with nothing that runs after it.
   void _moveCamera(MapCameraPlan plan) {
-    final target = plan.target;
+    final target = MapFraming.underTopPadding(plan.target, _mapTopPadding);
     _animateCamera(
       CameraUpdate.newCameraPosition(
         CameraPosition(

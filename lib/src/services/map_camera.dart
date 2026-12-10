@@ -67,6 +67,24 @@ final class MapViewport {
       freeHeight > 0;
 }
 
+/// The top padding a full-screen map gets so that its native compass sits below
+/// the screen's own controls ([controlsBottom], from the map's top edge)
+/// instead of under them.
+///
+/// iOS only. There the SDK draws the compass, the only control that turns a
+/// rotated map back to north, in the map's top-right corner: under the status
+/// bar on the Home map and under the search bar in the location picker, where
+/// it could be neither seen whole nor tapped (simulator, 2026-12-11). Android
+/// maps keep no padding, as before, until their compass is checked on a
+/// device; the web has no compass.
+double mapCompassTopPadding({
+  required bool isIOSApp,
+  required double controlsBottom,
+}) =>
+    isIOSApp && controlsBottom.isFinite && controlsBottom > 0
+        ? controlsBottom
+        : 0;
+
 /// A point on the screen, in logical pixels from the map's top-left corner.
 final class MapScreenPoint {
   const MapScreenPoint(this.x, this.y);
@@ -238,6 +256,27 @@ abstract final class MapFraming {
     return MapScreenPoint(
       viewport.width / 2 + (_u(longitude) - _u(camera.longitude)) * world,
       viewport.height / 2 + (_v(latitude) - _v(camera.latitude)) * world,
+    );
+  }
+
+  /// The camera to hand a map whose native top padding is [topPadding] so that
+  /// it shows exactly what [camera] shows on the same map without padding.
+  ///
+  /// A map with top padding centres its camera in the part below the padding,
+  /// [topPadding] / 2 lower than the map's middle, while every camera worked
+  /// out here is for the middle. So the target moves [topPadding] / 2 south
+  /// and the view stays the same. Exact for a north-up, untilted camera, which
+  /// is what every camera planned here is.
+  static MapCameraTarget underTopPadding(
+    MapCameraTarget camera,
+    double topPadding,
+  ) {
+    if (!topPadding.isFinite || topPadding <= 0) return camera;
+    final world = _worldAtZoomZero * math.pow(2, camera.zoom);
+    return MapCameraTarget(
+      latitude: _latitudeOf(_v(camera.latitude) + topPadding / 2 / world),
+      longitude: camera.longitude,
+      zoom: camera.zoom,
     );
   }
 

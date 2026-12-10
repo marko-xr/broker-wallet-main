@@ -4,6 +4,7 @@ import 'package:broker_wallet/src/config/maps_config.dart';
 import 'package:broker_wallet/src/services/maps_runtime.dart';
 import 'package:broker_wallet/src/views/Widgets/maps_gate.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
@@ -231,6 +232,14 @@ class _MapViewScreenState extends State<MapViewScreen> {
           final filterTop = 76 + searchExtra;
           final filterExtra = MapFilterBar.heightOf(context) - 48;
           final statusTop = _statusLineTop + searchExtra + filterExtra;
+          // On iOS the map's own compass goes below the status line, the
+          // lowest of the controls at the top; elsewhere there is none.
+          final mapTopPadding = mapCompassTopPadding(
+            isIOSApp: !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS,
+            controlsBottom: MediaQuery.paddingOf(context).top +
+                statusTop +
+                MapFilterStatusLine.height,
+          );
           return Scaffold(
             backgroundColor: colors.page,
             resizeToAvoidBottomInset:
@@ -296,7 +305,10 @@ class _MapViewScreenState extends State<MapViewScreen> {
                                       left: _controlsSideGap,
                                       right: _controlsSideGap,
                                     ),
+                                    mapTopPadding: mapTopPadding,
                                   ),
+                                  padding:
+                                      EdgeInsets.only(top: mapTopPadding),
                                   onMapCreated: (controller) =>
                                       _onMapCreated(controller, vm),
                                   markers: vm.filteredMarkers,

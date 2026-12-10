@@ -978,3 +978,9 @@ section of `docs/archive/CURRENT_CHECKPOINT_HISTORY_TO_2026-11-27.md`.
 - Company engineering standard (owner, 2026-12-10): `docs/NMO_DIGITAL_SIGNING_STANDARD.md` is extended, not
   duplicated, to cover infrastructure and delivery for every NMO DIGITAL product (Part II, sections 9–20). It holds
   company policy; product-specific detail stays in each product's topic documents.
+- Consolidated branch for the Mac (owner, 2026-12-10; `docs/INTEGRATION_COMPLETE_IOS_2026-12-10.md`):
+  `development/broker-wallet-unified-complete-ios` is `85da32f` plus a no-fast-forward merge of `chore/remove-legacy-firebase-backend`.
+  It is one shared Flutter codebase, not an iOS fork.
+  Unified stays at `73ac27e` until the Mac acceptance passes and the owner approves integrating it.
+  Generated registrants are regenerated and committed alone on the Mac, never in a feature commit.
+  `origin/update-app-icon` is not merged, because the current branding with the dark launch screen and the monochrome icon supersedes it.

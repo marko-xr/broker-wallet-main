@@ -40,6 +40,7 @@ One topic, one source of truth. When two documents disagree, the one named here 
 | `docs/BROKER_WALLET_MASTER_TEST_PLAN_DEFERRED_2026-09-18.md` | Deferred device test scenarios (`MEDIA-*` and others) |
 | `docs/OFFER_MEDIA_DEVICE_ISSUES.md` | Offer media device issues |
 | `docs/INTEGRATION_01F_2026-11-28.md` | Task 01F integration: commits, conflict resolutions, WIP reconciliation, local verification |
+| `docs/INTEGRATION_COMPLETE_IOS_2026-12-10.md` | The consolidated branch `development/broker-wallet-unified-complete-ios`: how it was built, commit containment, merge review, what is not included, the generated registrants, the old icon branch, the Windows stashes, the validation results and the Mac handoff |
 | `docs/TASK_01_FINAL_HANDOFF.md` | Task 01 closeout: baseline for task 02, branch map, integrity check, external security-file status |
 | `docs/ANDROID_AGP_UPGRADE.md` | Android Gradle plugin 8.13.2: compatibility, the library AAR metadata fix, build and APK verification |
 | `docs/LEGACY_FIRESTORE_QUOTA_REMOVAL_PLAN.md` | Record of the legacy Firestore quota removal (done 2026-12-09): what was removed, what was deliberately kept, and why no behaviour changed |

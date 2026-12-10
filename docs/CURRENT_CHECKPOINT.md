@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-06 (H5d DONE, owner-approved: production Worker `r2-profile-upload` serves the 02D code to all traffic, version #14 `f8b7ecb3` at 100 % in deployment `4bfe6008`, credential-free probes PASS, rollback `b6389479` ready; H5e PASS (4 cron runs on f8b7ecb3 ok; owner device check 4/4 PASS on the Samsung with a production-configured APK; the first check failed because the Samsung ran the staging-configured APK, not an established H5d regression); production acceptance PENDING, needs the owner's approval. Before that H5c put `f8b7ecb3` at 0 % with override probes PASS. Earlier: task 02D staging acceptance COMPLETE on `feature/auth-account-security`: Delete Account with server-verified recent reauthentication PASS on real devices through the staging Worker for email, Google (Android and iOS), email + Google, Apple-linked and Apple-only (Apple revocation owner-verified) and phone-only accounts, each with Supabase, R2 and finalizer clean-up; the phone sign-up name fixes `a8e8113` and `a1299ef` PASS on the Samsung and in the hosted logs; UI tasks 03A–03C integrated into the 02D branch; hosted so far: H1 validation, H2 migration `20261202120000`, the staging Worker (H3b, H4); production Worker NOT deployed, H5 and the rest of `docs/ACCOUNT_DELETION_02D.md` section 8e need approval; the read-only H5 preflight (2026-12-04, section 8f) found production unchanged on the 2026-10-21 code (`75b3894`) and nothing that blocks H5; H5-S turned production Version URLs off (2026-12-04, owner-approved, nothing else changed); H5a set the two production Apple secrets (2026-12-04, owner-approved; same `75b3894` code, now version `b6389479`); H5b verified the `daee86d` deployment artifact locally (bundle byte-identical to staging's, 87/87 tests, nothing uploaded); task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up PASS on Android in task 02D (T6b), merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-10: consolidated branch `development/broker-wallet-unified-complete-ios` (section "Consolidated branch and open task register"). Before that, updated 2026-12-06 (H5d DONE, owner-approved: production Worker `r2-profile-upload` serves the 02D code to all traffic, version #14 `f8b7ecb3` at 100 % in deployment `4bfe6008`, credential-free probes PASS, rollback `b6389479` ready; H5e PASS (4 cron runs on f8b7ecb3 ok; owner device check 4/4 PASS on the Samsung with a production-configured APK; the first check failed because the Samsung ran the staging-configured APK, not an established H5d regression); production acceptance PENDING, needs the owner's approval. Before that H5c put `f8b7ecb3` at 0 % with override probes PASS. Earlier: task 02D staging acceptance COMPLETE on `feature/auth-account-security`: Delete Account with server-verified recent reauthentication PASS on real devices through the staging Worker for email, Google (Android and iOS), email + Google, Apple-linked and Apple-only (Apple revocation owner-verified) and phone-only accounts, each with Supabase, R2 and finalizer clean-up; the phone sign-up name fixes `a8e8113` and `a1299ef` PASS on the Samsung and in the hosted logs; UI tasks 03A–03C integrated into the 02D branch; hosted so far: H1 validation, H2 migration `20261202120000`, the staging Worker (H3b, H4); production Worker NOT deployed, H5 and the rest of `docs/ACCOUNT_DELETION_02D.md` section 8e need approval; the read-only H5 preflight (2026-12-04, section 8f) found production unchanged on the 2026-10-21 code (`75b3894`) and nothing that blocks H5; H5-S turned production Version URLs off (2026-12-04, owner-approved, nothing else changed); H5a set the two production Apple secrets (2026-12-04, owner-approved; same `75b3894` code, now version `b6389479`); H5b verified the `daee86d` deployment artifact locally (bundle byte-identical to staging's, 87/87 tests, nothing uploaded); task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up PASS on Android in task 02D (T6b), merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 **Active development branch (2026-12-03):** `development/broker-wallet-unified`, created pointing exactly at
@@ -12,6 +12,9 @@ at `8247aee` as a reference branch and receives no further commits. `integration
 **2026-12-05, on the owner's instruction:** `development/broker-wallet-unified`, `feature/auth-account-security` and the
 Mac's `development/broker-wallet-unified-iOS` were fast-forwarded (no force) to one commit, the task 03 closeout
 (iOS push and app icon badge, `feature/ios-push-apns`). The Windows checkout must `git pull --ff-only` before it resumes H5.
+**2026-12-10, owner-approved:** `development/broker-wallet-unified-complete-ios` (merge `2cf8f8e`, local) consolidates Unified with the Android signing,
+legacy Firebase removal and Email OTP work, for the Mac validation. Unified itself is unchanged; see
+"Consolidated branch and open task register".
 
 The full history up to 2026-11-27 (18,323 lines, every dated section, evidence, version ids and rollback notes) is
 frozen in `docs/archive/CURRENT_CHECKPOINT_HISTORY_TO_2026-11-27.md`; see `docs/archive/README.md` for its map. Any
@@ -422,7 +425,7 @@ form, selectors are one pill chip, and Arabic dates use 0-9. Screens were checke
 fonts and no map tiles. Details: `docs/UI_POLISH_AUDIT.md`, `docs/ICON_ASSETS_AUDIT.md`. Open: the owner's device
 check in both appearances, and an iOS build.
 
-## Corporate email OTP, branding and deliverability (updated 2026-12-10, branch `feature/corporate-email-otp-branding`)
+## Corporate email OTP, branding and deliverability (updated 2026-12-10, branch `feature/corporate-email-otp-branding`, consolidated into `development/broker-wallet-unified-complete-ios`)
 
 Its own task, kept out of the Android signing, legacy Firebase and subscription work. Owner-approved direction
 (2026-12-09): **official Supabase email OTP, no paid Custom Domain**. On 2026-12-10 the owner approved connecting the
@@ -461,10 +464,45 @@ The details are in `docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md`:
   Each needs an approved sending inventory first.
 - `api.brokerwallet.ae` stays an optional future improvement.
 
+## Consolidated branch and open task register (2026-12-10)
+
+**Branch `development/broker-wallet-unified-complete-ios`.** The owner approved it on 2026-12-10. It was created from `85da32f` and merges
+`chore/remove-legacy-firebase-backend` (merge commit **`2cf8f8e`**, no conflicts, history preserved). The
+documentation commit that records it is the branch tip.
+
+- **What it contains:** every approved committed workstream, including all six of `73ac27e`, `81f59da`, `47e3cf1`,
+  `b91d113`, `73117cb` and `85da32f`. Every local and remote branch is contained, except the superseded
+  `update-app-icon` and WIP backup, and the patch-equivalent `feature/ui-ux-improvements`.
+- **Status:** LOCAL_TESTED on Windows. **Not pushed. Not production-ready.**
+- **Unchanged:** `development/broker-wallet-unified` (`73ac27e`), `main` and both feature branches.
+- **The Mac uses this branch,** not the email-only `85da32f`, once the owner pushes it.
+- Record and Mac handoff: `docs/INTEGRATION_COMPLETE_IOS_2026-12-10.md`.
+
+**Open tasks for this branch.** This is the one register; each item is its own task, and each needs the owner's
+approval of that exact step:
+
+| Id | Task | Status |
+|---|---|---|
+| PUSH-COMPLETE-IOS | The owner pushes `development/broker-wallet-unified-complete-ios` with GitHub Desktop. That also publishes `47e3cf1` and `b91d113`, which were never pushed | Waiting for the owner |
+| MAC-OTP-ACCEPTANCE | Real local Supabase and Mailpit acceptance of Email OTP on the Mac (installed Docker Desktop; `bw_screenshots` untouched), then iOS simulator checks | Not started |
+| MAC-REGISTRANTS | After `flutter pub get` on the Mac, commit the regenerated `macos/`, `windows/` and `linux/` registrants alone. The committed copies still name `cloud_firestore`. Builds are unaffected, because Flutter regenerates them | Not started |
+| MAC-REGRESSION | Full `flutter test` and `flutter analyze`, an iOS build, and the open UI acceptance (dark mode, RTL, email screens in both languages) | Not started |
+| FU-UNSAVED-FORM-REGRESSIONS | The 8 failing tests from `73ac27e`: 7 in `test/forms/unsaved_form_guard_test.dart` and 1 in `test/quotation/quotation_legacy_removal_test.dart`, the latter = FU-QUOTATION-EN-QUOTATIONID. Suggested branch `fix/unsaved-form-regressions`. Not fixed here | Open |
+| EMAIL-OTP-HOSTED | Read hosted settings H1–H10, then Pages `broker-wallet-assets` and DNS, stage 1 templates, device acceptance and production activation. `EMAIL_OTP_ENABLED` stays off in production until everything passes | Not started |
+| FIREBASE-HOSTED-RETIREMENT | Inventory and retirement of the hosted legacy Firebase resources (repository half done) | Not started |
+| PUSH-DEVICE-ACCEPTANCE | FCM and APNs delivery on real devices after the Firestore removal | Not started |
+| 02D-PRODUCTION-ACCEPTANCE | Delete Account production acceptance (see NOW) | Pending approval |
+| SUBSCRIPTIONS | DEFERRED — EXISTING IMPLEMENTATION PRESERVED — AWAITING OWNER BUSINESS DECISION | Deferred |
+| ICON-BRANCH-REVIEW | `origin/update-app-icon` `87aa6b9`: Figma SVG masters and a 512² Play icon are unique source files. Merging would regress the dark launch screen and the monochrome icon | Owner review |
+| STASH-3-REVIEW | Windows `stash@{3}` (2026-10-22 UI rollback backup, 30 files + 3 untracked) is potentially unique | Owner review |
+| UNIFIED-INTEGRATION | After the Mac acceptance, fast-forward or merge the consolidated branch into `development/broker-wallet-unified` | Not authorized yet |
+| DNS-MAIL-INVENTORY | Root SPF, `_dmarc` `p=none` without `rua=`, root MX. Needs an approved sending inventory first | Open |
+
 ## NOW / NEXT
 
 The current NOW and NEXT are the last two paragraphs of this section.
-**Legacy Firebase backend retirement (2026-12-09, local only, branch `chore/remove-legacy-firebase-backend`):** the
+**Legacy Firebase backend retirement (2026-12-09, branch `chore/remove-legacy-firebase-backend`, never pushed;
+consolidated 2026-12-10 into `development/broker-wallet-unified-complete-ios`):** the
 repository half is **DONE**; the hosted half is **NOT**, so the retirement as a whole is **not complete**. Removed:
 the legacy Firestore quota read in `quota_helper.dart`, the four Toolkit counter writes,
 `lib/src/services/legacy_quota_store.dart`, `cloud_firestore`, `firebase-firestore`, `firebase.json`, four rules

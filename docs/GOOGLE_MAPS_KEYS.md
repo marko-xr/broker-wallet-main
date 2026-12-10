@@ -4,11 +4,14 @@ Owns one topic: **how each Broker Wallet build gets its Google Maps key, which k
 maps load.** Signing and certificate fingerprints stay in `docs/ANDROID_RELEASE_SIGNING.md`; the company-wide rule is
 `docs/NMO_DIGITAL_SIGNING_STANDARD.md` §21.
 
-Status, 2026-12-11: **CODE + LOCAL_TESTED on Windows.** The hardcoded key is gone from the source; every build now
-selects one environment and receives only that environment's key. **Web, development key: live rendering
-verified locally** (2026-12-11, §8). Android live rendering is **NOT VERIFIED** (no emulator on the workstation; the
-Samsung was excluded). The owner entered the four Android and web values locally (§4). iOS is CODE only
-(Xcode build and runtime acceptance belong to the Mac, §9). Nothing hosted was changed: no key created, rotated,
+Status, 2026-12-11: **CODE + LOCAL_TESTED on Windows; iOS simulator live check PASS on the Mac.** The hardcoded
+key is gone from the source; every build now selects one environment and receives only that environment's key.
+**Web, development key: live rendering verified locally** (2026-12-11, §8). **iOS, development key: live rendering
+verified on the Mac's simulator**, the production archive gate and its key injection verified, and one iOS fix made
+(the compass, §5 and §8a). **Physical iPhone: owner-reported working in a Release build** (2026-12-11; not
+observed by the agent, scenarios not itemised). Android live rendering is **NOT VERIFIED** (no emulator on the workstation; the Samsung
+check after the native-status fix is the owner's). The owner entered the Android and web values on Windows and the
+two iOS values on the Mac (§4). Nothing hosted was changed: no key created, rotated,
 restricted or revoked, no API enabled, no billing touched. The 2026-12-09 investigation this replaces is in Git
 history (`docs/GOOGLE_MAPS_KEYS.md` at `1afb046`).
 
@@ -136,6 +139,14 @@ Verify a file is ignored before filling it: `git check-ignore -v android/maps.pr
 - Map types cycle **Standard → Satellite → Hybrid** on Home and in the picker (the button names the next type). 3D
   buildings, tilt, rotate and zoom keep the SDK defaults (enabled). Markers, grouping at one spot, filters, selection
   and the camera policy are unchanged.
+- **iOS compass (2026-12-11).** The iOS SDK draws its compass, the only control that turns a rotated map back to
+  north, in the map's top-right corner. With no map padding it sat under the status bar on Home and under the search
+  bar in the location picker, where it could not be tapped. On iOS only, both full-screen maps now get a top
+  `padding` that puts it just below the app's own top controls (`mapCompassTopPadding`, `lib/src/services/map_camera.dart`):
+  Home below the result line, the picker below its two top buttons. A padded map centres its camera lower, so every
+  camera handed to these maps (Home's opening frame and planned moves, the picker's opening view, "my location" and
+  a searched place) is shifted by `MapFraming.underTopPadding`, and what each shows is unchanged. Android and web keep
+  no padding (Android's compass is not checked yet, §10). The details cards had no overlap and are unchanged.
 
 ## 6. The retired personal key
 
@@ -223,6 +234,37 @@ The first draw is dominated by per-marker work in the view model. Beyond a few t
 clustering (`ClusterManager`) is the next step (follow-up **MAPS-CLUSTER-NATIVE**, a visible UX change for the
 owner to approve). No migration, backend service or tile cache was added.
 
+## 8a. Mac iOS acceptance (2026-12-11)
+
+Mac (Xcode 27.2, Flutter 3.47.6), branch `development/broker-wallet-unified-complete-ios` fast-forwarded to `add0588`.
+The owner entered both iOS values into the git-ignored `ios/Flutter/MapsKeys.xcconfig`; checked by booleans only:
+present, `AIza` + 35 characters, not the retired key, the two distinct, in no tracked file.
+
+| Check | Result |
+|---|---|
+| Simulator debug build, no `BW_MAPS_ENV` | built; the built Info.plist has neither `BWMapsEnvironment` nor `BWMapsApiKey` |
+| Simulator debug build, `BW_MAPS_ENV=development` (the *all sign-in methods* defines) | built; `BWMapsEnvironment` = `development`; `BWMapsApiKey` equals the development value (compared, not shown); one key-shaped value in the plist |
+| Native status on iOS | the first question comes before `AppDelegate` registers the channel and goes unanswered; the 1 s retry gets the answer (log: one "not answered yet (attempt 1)", no unavailable state) |
+| `flutter build ipa --no-codesign`, no selection | **refused** by the *Google Maps Key* phase: "an archive … needs `BW_MAPS_ENV=production`" |
+| `flutter build ipa --no-codesign`, `development` | **refused**: "an archive is for TestFlight / App Store and needs `BW_MAPS_ENV=production`" |
+| `flutter build ipa --no-codesign`, `production` | archive built (Release, unsigned, nothing uploaded); `BWMapsEnvironment` = `production`; `BWMapsApiKey` equals the production value; the development value appears **nowhere** in the archive; the production value only in `Runner.app/Info.plist`; no retired key. The one other key-shaped string in the `Runner` executable is the Google Maps SDK's own constant (next to `mapsmobilesdks-pa.googleapis.com`), not one of ours |
+| Live maps, simulator iPhone 18 Pro Max (iOS 27.2), signed-in owner account on the hosted backend (the owner signed in) | **PASS**: Home opens on Hybrid with real tiles; the type button cycles Hybrid → Standard → Satellite → Hybrid and its tooltip names the next type ("Normal View"); 2 results, 2 markers (Offer in Dubai, Watchman in Ajman); each marker opens its card and switching replaces it; a city filter (Dubai) frames its one result in the free part of the map, Reset frames both |
+| Details map (Watchman) | compact map with real tiles and its marker |
+| Location picker (Add Watchman, left without saving) | real tiles; Standard → Satellite; a tap places the pin and fills the address; "my location" zooms to 18 with 3D buildings once the simulator has a location (without one, `Geolocator` never answers on the simulator: environment, not app) |
+| Camera gestures | pinch zoom and two-finger rotation PASS; **tilt NOT VERIFIED** (the simulator's synthetic two-finger drag pans instead); the iOS SDK has no zoom buttons (`zoomControlsEnabled` is Android-only) |
+| Compass | **failed before the fix**: under the status bar (Home) and the search bar (picker), a tap did nothing. **After the fix** (§5): visible below the controls on both maps, a tap turns the map back to north; Home's opening frame and the picker's opening view are pixel-for-pixel where they were; a city filter and "my location" land where they did |
+| Regression | `test/maps`, `test/map`, `details_map_address_test.dart`: 798 pass (778 before + 20 in the new `test/maps/map_compass_padding_test.dart`); scoped `flutter analyze` only the 3 pre-existing infos |
+
+Security finding during the run: the two iOS values had also been typed into the **tracked** template
+`ios/Flutter/MapsKeys.xcconfig.example` (as happened with the web template, §8). The key-injection guard tests
+failed on it, as designed. After checking that the ignored file held the same two values, the template's two lines
+were emptied by script (the file is byte-identical to the commit again). Never staged or committed.
+
+Physical iPhone (2026-12-11, owner-reported, after this run): Google Maps works in a Release build. The agent did
+not install, observe or itemise it. Not verified by the agent: tilt, Arabic/RTL and dark mode on
+the maps (the account ran in English, light), a signed archive (signing is a separate matter; the gate and the key
+are what this checks).
+
 ## 9. Device acceptance handoff
 
 Nothing here claims Android or iOS acceptance: Windows has no emulator and cannot build iOS. Record each result as
@@ -250,6 +292,8 @@ the Samsung: either can uninstall the app first and wipe its data.
 
 ### 9.2 iOS, the Mac
 
+Done on 2026-12-11 on the simulator (results in §8a); steps kept for a repeat or a physical iPhone.
+
 Checked on Windows (2026-12-11): the phase script is stored with LF endings; its logic ran unchanged under a
 stand-in for PlistBuddy in 11 cases (no selection, stale keys cleared, archive without selection or with development
 refused, production archive accepted, invalid environment, missing, malformed and retired key refused; no key in any
@@ -275,7 +319,7 @@ sandboxing is off in all three configurations. Not checked: an Xcode build, `GMS
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | Android and web values entered (2026-12-11); web live check passed; the Samsung "Map not available" cause found and fixed in code (§8). Still: Android live check on the Samsung after this fix, iOS values and check on the Mac | owner |
+| 1 | Android, web and iOS values entered (2026-12-11); web and iOS simulator live checks passed (§8, §8a); the Samsung "Map not available" cause found and fixed in code (§8). Still: Android live check on the Samsung after that fix (include the compass: Android keeps no map padding, so check that its top-left compass is not under the back button), and on the iPhone, which the owner reports working in Release, tilt, Arabic and dark mode | owner |
 | 2 | Upload-key APKs have no matching key (§2) | owner decision (hosted) |
 | 3 | Web port 5000 (Google sign-in) vs 8080 (Maps) (§2) | owner decision (hosted) |
 | 4 | Retire the old key after acceptance (§6) | owner |

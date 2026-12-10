@@ -520,3 +520,25 @@ FU-MACOS-TEST-HOST and FU-UNSAVED-FORM-REGRESSIONS stay separate tasks. Nothing 
 - Nothing was deleted or pruned, and the macOS firewall was not touched.
 
 Status: **LOCAL_TESTED, not PRODUCTION_READY.** `EMAIL_OTP_ENABLED` stays off in production; no hosted change.
+
+### Acceptance kit in the repository (2026-12-10)
+
+The sanitized kit is now committed in `tool/acceptance/email_otp/` (README there), with the owner's approval. Before
+it was committed:
+
+- The recovery-claim probe stopped counting as a pass. Weaknesses now print as `FINDING … PRESENT` and stay out of the
+  pass count, so `server_acceptance.py` reports 23 passes instead of 25.
+- The enumeration probe became a diagnostic that exits 2 while the weakness reproduces.
+- The guards were added:
+  - no default endpoint;
+  - loopback only;
+  - production ref and publishable key refused (read from `supabase_config.dart`);
+  - hosted JWT keys refused;
+  - privileged fixture SQL only on an explicitly named Supabase CLI container on the local daemon whose accounts are
+    all synthetic.
+
+The local test stack was started again (loopback verified) only to re-verify that form, and stopped afterwards with
+its data kept. The verification log stays outside Git with the rest of the evidence.
+
+**Not re-run:** `hybrid_stage1_checks.py`, which needs the separate hybrid stack. It is recorded as unverified in its
+sanitized form.

@@ -26,6 +26,14 @@
 # not applied to production. A public-release build is blocked on that, not on
 # this script (docs/AUTH_BUILD_CONFIGURATION.md).
 #
+# Google Maps (docs/GOOGLE_MAPS_KEYS.md): -MapsEnvironment passes BW_MAPS_ENV,
+# and android/app/build.gradle injects that environment's key from the
+# git-ignored android/maps.properties. The acceptance APK uses development (the
+# key restricted to the debug certificate that signs it); store mode uses
+# production (the key restricted to the Play App Signing certificates, so maps
+# show only in copies installed from Play). Pass -MapsEnvironment none for a
+# build without Maps. Gradle stops the build when the selected key is missing.
+#
 # Why no staging settings: `R2_UPLOAD_WORKER_URL` and `WORKER_STAGING_KEY` are
 # never passed here, so every Worker request goes to production. The staging
 # acceptance build has its own script,
@@ -43,7 +51,12 @@ param(
   [switch] $PhoneAuth,
   # Public identifier of the Google Web OAuth client (project 285578142613),
   # used as `serverClientId` on Android. Not a secret.
-  [string] $GoogleWebClientId = '285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com'
+  [string] $GoogleWebClientId = '285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com',
+  # Which Google Maps key the build carries. Defaults to development in
+  # acceptance mode and production in store mode; never implied by the mode
+  # alone once passed. 'none' builds without Maps.
+  [ValidateSet('development', 'production', 'none')]
+  [string] $MapsEnvironment
 )
 $ErrorActionPreference = 'Stop'
 
@@ -89,6 +102,17 @@ if ($phoneAuthOn) {
   $defines += '--dart-define=PHONE_AUTH_ENABLED=true'
 }
 Write-Host ("Phone sign-in: {0}" -f ($phoneAuthOn ? 'ON' : 'off'))
+
+if (-not $MapsEnvironment) {
+  $MapsEnvironment = if ($Mode -eq 'store') { 'production' } else { 'development' }
+}
+if ($AppBundle -and $MapsEnvironment -ne 'production') {
+  throw 'An App Bundle is installed from Google Play, which signs it with the Play App Signing certificates: it needs -MapsEnvironment production.'
+}
+if ($MapsEnvironment -ne 'none') {
+  $defines += "--dart-define=BW_MAPS_ENV=$MapsEnvironment"
+}
+Write-Host ("Maps:          {0}" -f $MapsEnvironment)
 
 Push-Location $repo
 try {

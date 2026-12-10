@@ -1,0 +1,29 @@
+// Template for ios/Flutter/MapsKeys.xcconfig: the Google Maps keys of the iOS
+// app. Copy this file to ios/Flutter/MapsKeys.xcconfig (git-ignored) on the Mac
+// and enter the two key values there:
+//
+//   cp ios/Flutter/MapsKeys.xcconfig.example ios/Flutter/MapsKeys.xcconfig
+//
+// Debug.xcconfig and Release.xcconfig include it with #include?, so a checkout
+// without it still builds: such a build simply has no Maps. Never paste a key
+// into a chat, a document, a commit or a log.
+//
+// Which key a build uses is chosen by the one selection every platform shares:
+//
+//   --dart-define=BW_MAPS_ENV=development     key ..._DEVELOPMENT
+//   --dart-define=BW_MAPS_ENV=production      key ..._PRODUCTION
+//
+// ios/Flutter/bw_maps_config.sh (the Runner target's "Google Maps Key" build
+// phase) writes only the selected key into the built Info.plist. An archive
+// (TestFlight, App Store) must select production; a selection whose key is
+// missing, malformed or retired fails the build.
+//
+// Google Cloud project broker-wallet (number 285578142613), keys restricted to
+// Maps SDK for iOS and to the bundle ID com.nmodigital.brokerwallet:
+//
+//   BW_MAPS_IOS_API_KEY_DEVELOPMENT  "Broker Wallet - Maps - iOS - Development"
+//   BW_MAPS_IOS_API_KEY_PRODUCTION   "Broker Wallet - Maps - iOS - Production"
+//
+// Write the value with no quotes and no spaces around it.
+BW_MAPS_IOS_API_KEY_DEVELOPMENT =
+BW_MAPS_IOS_API_KEY_PRODUCTION =

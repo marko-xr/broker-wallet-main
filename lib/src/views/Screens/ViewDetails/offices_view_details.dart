@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
+import 'package:broker_wallet/src/views/Widgets/maps_gate.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/gestures.dart';
@@ -312,36 +313,42 @@ class _OfficesDetailsViewState extends State<OfficesDetailsView>
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: widget.mapPreview ??
-              GoogleMap(
-                style: mapStyleOf(context),
-                initialCameraPosition: CameraPosition(
-                  target: LatLng(
-                    _currentOffice.pickUpLatitude!,
-                    _currentOffice.pickUpLongitude!,
-                  ),
-                  zoom: 15,
-                ),
-                markers: {
-                  Marker(
-                    markerId: const MarkerId('pickup_location'),
-                    position: LatLng(
+              MapsGate(
+                // Only with a usable Maps key; otherwise a one-line
+                // "map not available" in the card, and the Maps button
+                // still opens the place in the phone's maps app.
+                compact: true,
+                mapBuilder: (context) => GoogleMap(
+                  style: mapStyleOf(context),
+                  initialCameraPosition: CameraPosition(
+                    target: LatLng(
                       _currentOffice.pickUpLatitude!,
                       _currentOffice.pickUpLongitude!,
                     ),
-                    infoWindow: InfoWindow(
-                      title: _currentOffice.pickUpLocation,
-                    ),
-                    onTap: () => _openInMaps(),
+                    zoom: 15,
                   ),
-                },
-                onMapCreated: (GoogleMapController controller) {
-                  _mapController = controller;
-                },
-                onTap: (LatLng latLng) => _openInMaps(),
-                zoomControlsEnabled: false,
-                mapToolbarEnabled: false,
-                gestureRecognizers: const <Factory<
-                    OneSequenceGestureRecognizer>>{},
+                  markers: {
+                    Marker(
+                      markerId: const MarkerId('pickup_location'),
+                      position: LatLng(
+                        _currentOffice.pickUpLatitude!,
+                        _currentOffice.pickUpLongitude!,
+                      ),
+                      infoWindow: InfoWindow(
+                        title: _currentOffice.pickUpLocation,
+                      ),
+                      onTap: () => _openInMaps(),
+                    ),
+                  },
+                  onMapCreated: (GoogleMapController controller) {
+                    _mapController = controller;
+                  },
+                  onTap: (LatLng latLng) => _openInMaps(),
+                  zoomControlsEnabled: false,
+                  mapToolbarEnabled: false,
+                  gestureRecognizers: const <Factory<
+                      OneSequenceGestureRecognizer>>{},
+                ),
               ),
         ),
       ),

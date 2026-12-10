@@ -992,3 +992,10 @@ section of `docs/archive/CURRENT_CHECKPOINT_HISTORY_TO_2026-11-27.md`.
   Email OTP is LOCAL_TESTED on the consolidated branch, not PRODUCTION_READY. `EMAIL_OTP_ENABLED` stays off in
   production. The recovery-session claim finding (SEC-RECOVERY-CLAIM) needs an explicit security review before
   production acceptance. Docker Desktop on the Mac keeps `local-only-port-binding`.
+- Google Maps keys (owner brief, 2026-12-11; `docs/GOOGLE_MAPS_KEYS.md`): Maps use only the six company keys of
+  project `broker-wallet` (Android, iOS, web × development, production). A build selects its environment
+  explicitly with `BW_MAPS_ENV`; the build type never implies it, there is no fallback to another key, and each
+  artifact carries only its own key. Distribution artifacts without a usable selection fail the build; isolated and
+  local acceptance builds never initialise Maps. The hardcoded personal key is removed, listed as retired by hash,
+  and retired in Google Cloud by the owner only after acceptance; Git history is not rewritten. No Map IDs, advanced
+  markers, extra APIs or tile caching. Company rule: `docs/NMO_DIGITAL_SIGNING_STANDARD.md` §21.

@@ -1,0 +1,132 @@
+// Google Maps key for the Android app, applied by build.gradle.
+//
+// Kept apart from build.gradle on purpose: build.gradle may read no project
+// property, environment variable or system property, so that nothing but the
+// upload-key file can choose how a release is signed (test/android/
+// release_signing_guards_test.dart). This file reads them only to choose the
+// Maps key, and it has no part in signing (test/maps/
+// maps_key_injection_guard_test.dart).
+
+// Google Maps key (docs/GOOGLE_MAPS_KEYS.md, "Environment contract").
+//
+// One selection for every platform: --dart-define=BW_MAPS_ENV=development or
+// =production. Flutter hands the defines to Gradle as the `dart-defines`
+// project property (base64, comma-separated); only BW_MAPS_ENV is read from
+// it. The Android key for that environment comes from git-ignored
+// android/maps.properties or, on a build server, from the environment variable
+// of the same name:
+//   BW_MAPS_ANDROID_API_KEY_DEVELOPMENT   debug-certificate builds
+//   BW_MAPS_ANDROID_API_KEY_PRODUCTION    Play App Signing certificates
+// Exactly one key - the selected one - reaches the manifest. There is no
+// fallback: no selection means no key (the app shows "map not available"), and
+// a selection that is not complete stops the build. The build type never
+// implies the environment.
+def bwDartDefines = [:]
+if (project.hasProperty("dart-defines")) {
+    project.property("dart-defines").toString().split(",").each { encoded ->
+        if (!encoded) return
+        def decoded = new String(encoded.decodeBase64(), "UTF-8")
+        def equals = decoded.indexOf("=")
+        if (equals > 0) {
+            bwDartDefines[decoded.substring(0, equals)] = decoded.substring(equals + 1)
+        }
+    }
+}
+def bwMapsEnvironment = bwDartDefines["BW_MAPS_ENV"] ?: ""
+def bwMapsApiKey = ""
+// Why the selected configuration cannot be used. Names entries, never values.
+def bwMapsProblems = []
+if (bwMapsEnvironment) {
+    if (!(bwMapsEnvironment in ["development", "production"])) {
+        bwMapsProblems << "BW_MAPS_ENV must be development or production (it is not one of them)"
+    } else {
+        def keyName = "BW_MAPS_ANDROID_API_KEY_" + bwMapsEnvironment.toUpperCase()
+        def mapsPropertiesFile = rootProject.file("maps.properties")
+        def mapsProperties = new Properties()
+        if (mapsPropertiesFile.exists()) {
+            mapsPropertiesFile.withInputStream { stream -> mapsProperties.load(stream) }
+        }
+        def fromFile = (mapsProperties[keyName] ?: "").toString().trim()
+        def fromEnvironment = (System.getenv(keyName) ?: "").trim()
+        if (fromFile && fromEnvironment && fromFile != fromEnvironment) {
+            bwMapsProblems << "${keyName} is set both in android/maps.properties and in the environment, with different values"
+        }
+        bwMapsApiKey = fromEnvironment ?: fromFile
+        if (!bwMapsApiKey) {
+            bwMapsProblems << "${keyName} is missing (android/maps.properties or the environment variable of that name)"
+        } else if (!(bwMapsApiKey ==~ /AIza[0-9A-Za-z_-]{35}/)) {
+            bwMapsProblems << "${keyName} is not a Google API key (expected 39 characters starting with AIza)"
+        } else {
+            def retiredFile = rootProject.file("../config/maps/retired_maps_keys.sha256")
+            def retired = retiredFile.exists()
+                ? retiredFile.readLines().collect { it.trim().toLowerCase() }.findAll { it && !it.startsWith("#") }
+                : []
+            def digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(bwMapsApiKey.getBytes("UTF-8")).encodeHex().toString()
+            if (digest in retired) {
+                bwMapsProblems << "${keyName} is a retired key (config/maps/retired_maps_keys.sha256); use the company key for ${bwMapsEnvironment}"
+            }
+        }
+    }
+}
+if (!bwMapsProblems.isEmpty()) {
+    // Never inject anything from an unusable configuration.
+    bwMapsApiKey = ""
+}
+
+// The selected Maps key and its environment. Empty when Maps is not
+// selected; the app then never creates a map.
+android {
+    defaultConfig {
+        manifestPlaceholders += [
+            bwMapsApiKey: bwMapsApiKey,
+            bwMapsEnvironment: bwMapsProblems.isEmpty() ? bwMapsEnvironment : "",
+        ]
+    }
+}
+
+// The Maps gate. Like the signing gate it judges the real task graph, so it
+// only speaks when this app is actually built.
+gradle.taskGraph.whenReady { graph ->
+    def appTasks = graph.allTasks.findAll { task ->
+        task.project == project &&
+            task.name ==~ /(?i)(assemble|bundle|package|install)(Debug|Profile|Release).*/
+    }
+    if (appTasks.isEmpty()) {
+        return
+    }
+    def releaseArtifact = appTasks.any { it.name ==~ /(?i)(assemble|bundle|package|install)Release.*/ }
+    def playBundle = appTasks.any { it.name ==~ /(?i)bundleRelease.*/ }
+    def failures = []
+    failures.addAll(bwMapsProblems)
+    if (releaseArtifact && !bwMapsEnvironment) {
+        failures << "a release artifact must name its Maps environment: pass --dart-define=BW_MAPS_ENV=development or =production"
+    }
+    if (playBundle && bwMapsEnvironment != "production") {
+        failures << "an App Bundle is for Google Play, whose installs are signed with the Play App Signing certificates: it needs BW_MAPS_ENV=production"
+    }
+    if (!failures.isEmpty()) {
+        def reasons = "  - " + failures.join("\n  - ")
+        throw new GradleException("""
+Broker Wallet: the Google Maps configuration of this build is not usable, so the
+build was stopped instead of shipping a map that cannot load.
+${reasons}
+
+Copy android/maps.properties.example to android/maps.properties (git-ignored) and
+enter the key of the selected environment, or set the environment variable of
+the same name on a build server. Build without BW_MAPS_ENV for a debug build
+that does not need Maps. See docs/GOOGLE_MAPS_KEYS.md.
+""")
+    }
+    if (!bwMapsEnvironment) {
+        logger.quiet("Broker Wallet: Maps off in this build (no BW_MAPS_ENV); maps show \"Map not available\".")
+    } else {
+        logger.quiet("Broker Wallet: Maps environment ${bwMapsEnvironment}; the ${bwMapsEnvironment} Android key is in the manifest.")
+        if (bwMapsEnvironment == "production" && appTasks.any { it.name ==~ /(?i).*(Debug|Profile).*/ }) {
+            logger.quiet("Broker Wallet: note - the production Android key is restricted to the Play App Signing certificates; this debug-signed build will show empty maps.")
+        }
+        if (bwMapsEnvironment == "development" && releaseArtifact) {
+            logger.quiet("Broker Wallet: note - the development Android key is restricted to the debug certificate; a release artifact signed with the upload key will show empty maps unless that certificate is added to the key's restriction.")
+        }
+    }
+}

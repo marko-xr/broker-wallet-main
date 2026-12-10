@@ -2,6 +2,7 @@ package com.nmodigital.brokerwallet
 
 import android.app.UiModeManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -20,6 +21,35 @@ class MainActivity: FlutterActivity() {
         flutterEngine.plugins.add(ScanLifecycleGuard())
         MultiMediaSharePlugin.registerWith(flutterEngine, this)
         registerAppearance(flutterEngine)
+        registerMapsConfig(flutterEngine)
+    }
+
+    // Google Maps: tells the app whether this build carries a Maps key, and for
+    // which environment (both injected into the manifest by
+    // android/app/build.gradle). The key itself is never sent to Dart.
+    // docs/GOOGLE_MAPS_KEYS.md
+    private fun registerMapsConfig(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nmodigital.brokerwallet/maps_config")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "status") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val metaData = try {
+                    @Suppress("DEPRECATION")
+                    packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
+                } catch (e: PackageManager.NameNotFoundException) {
+                    null
+                }
+                val key = metaData?.getString("com.google.android.geo.API_KEY").orEmpty()
+                val environment = metaData?.getString("com.nmodigital.brokerwallet.MAPS_ENVIRONMENT").orEmpty()
+                result.success(
+                    mapOf(
+                        "environment" to environment,
+                        "keyConfigured" to key.isNotBlank()
+                    )
+                )
+            }
     }
 
     // The app's light/dark choice, handed to Android so that the launch screen

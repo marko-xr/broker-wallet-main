@@ -1,0 +1,9 @@
+# SHA-256 (hex, lowercase) of Google Maps API keys that must never be built
+# into Broker Wallet again. Hashes only: never a key value.
+# Read by android/app/build.gradle, ios/Flutter/bw_maps_config.sh and
+# test/maps/maps_key_injection_guard_test.dart. docs/GOOGLE_MAPS_KEYS.md.
+#
+# The pre-2026-12-11 shared key, hardcoded in AndroidManifest.xml and
+# AppDelegate.swift since the initial commit ddb20a63 (personal, not owned
+# by the company project broker-wallet).
+eedcc88c12efedabdc8cef7ca67488eb063dca852e63ecfeb3a7a01784356bc4

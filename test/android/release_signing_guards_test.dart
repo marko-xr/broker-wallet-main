@@ -348,7 +348,10 @@ void main() {
       // subscription readiness gates stay the app's own (BW_PUBLIC_RELEASE,
       // SUBSCRIPTION_BACKEND), a release build cannot carry a staging gate key
       // (WORKER_STAGING_KEY), and the Worker URL stays at its production
-      // default.
+      // default. The one other setting is BW_MAPS_ENV, which only names the
+      // Google Maps environment (never a key, never a gate): Gradle then puts
+      // that environment's Android key in the manifest, and stops the build
+      // when it is missing (docs/GOOGLE_MAPS_KEYS.md).
       final passed = script
           .split('\n')
           .where((line) => !line.trimLeft().startsWith('#'))
@@ -356,7 +359,7 @@ void main() {
               (line) => RegExp(r'--dart-define=([A-Z0-9_]+)').allMatches(line))
           .map((match) => match.group(1))
           .toSet();
-      expect(passed, {'GOOGLE_WEB_CLIENT_ID', 'PHONE_AUTH_ENABLED'});
+      expect(passed, {'GOOGLE_WEB_CLIENT_ID', 'PHONE_AUTH_ENABLED', 'BW_MAPS_ENV'});
     });
   });
 }

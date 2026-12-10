@@ -210,6 +210,7 @@
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
+				B3A7E0D21F4C4A6E9D0C5A11 /* Google Maps Key */,
 				D113C3E9ADB1D13AFDE7FC38 /* [CP] Embed Pods Frameworks */,
 				742CE2286BF0E212323DEB69 /* [CP] Copy Pods Resources */,
 			);
@@ -360,6 +361,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+		};
+		B3A7E0D21F4C4A6E9D0C5A11 /* Google Maps Key */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}",
+			);
+			name = "Google Maps Key";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"${SRCROOT}/Flutter/bw_maps_config.sh\"\n";
 		};
 		C5B1E4C31FC6C0BE43C723A1 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;

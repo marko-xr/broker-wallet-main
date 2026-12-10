@@ -1,0 +1,34 @@
+# Template for android/maps.properties: the Google Maps keys of the Android app.
+# Copy this file to android/maps.properties and enter the two key values there.
+#
+#   Copy-Item android/maps.properties.example android/maps.properties
+#
+# android/maps.properties is git-ignored. This template holds no key and is the
+# only one of the two that belongs in Git. Never paste a key into a chat, a
+# document, a commit or a log.
+#
+# Which key a build uses is chosen by the one selection every platform shares:
+#
+#   --dart-define=BW_MAPS_ENV=development     key ..._DEVELOPMENT
+#   --dart-define=BW_MAPS_ENV=production      key ..._PRODUCTION
+#
+# android/app/build.gradle puts only the selected key into the manifest. With no
+# BW_MAPS_ENV the build has no key and the app shows "Map not available"; with a
+# selection whose key is missing, malformed or retired the build stops. A build
+# server may set environment variables of the same names instead of this file.
+#
+# Google Cloud project broker-wallet (number 285578142613), APIs & Services ->
+# Credentials, keys restricted to Maps SDK for Android and to the package
+# com.nmodigital.brokerwallet:
+#
+#   BW_MAPS_ANDROID_API_KEY_DEVELOPMENT  "Broker Wallet - Maps - Android - Development"
+#                                        restricted to the debug certificate SHA-1
+#   BW_MAPS_ANDROID_API_KEY_PRODUCTION   "Broker Wallet - Maps - Android - Production"
+#                                        restricted to the three Play App Signing
+#                                        certificate SHA-1 values
+#
+# A copy installed from Google Play is signed by Google, so only Play installs
+# can show maps with the production key. A release APK signed locally with the
+# upload key matches neither key until its SHA-1 is added to one of them.
+BW_MAPS_ANDROID_API_KEY_DEVELOPMENT=
+BW_MAPS_ANDROID_API_KEY_PRODUCTION=

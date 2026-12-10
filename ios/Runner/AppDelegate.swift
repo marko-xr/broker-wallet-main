@@ -14,6 +14,9 @@ import UserNotifications
 // https://docs.flutter.dev/release/breaking-changes/uiscenedelegate
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  /// Whether GMSServices was given a key at launch.
+  private var mapsKeyProvided = false
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -21,8 +24,17 @@ import UserNotifications
     // 1️⃣ Initialize Firebase
     FirebaseApp.configure()
 
-    // 2️⃣ Initialize Google Maps SDK - USE THE SAME KEY AS ANDROID
-    GMSServices.provideAPIKey("AIzaSyCRZjgq_0AxXDWyZ2a44EKnP7wHkFavmtE")
+    // 2️⃣ Google Maps SDK. The key is the one of the selected environment
+    // (BW_MAPS_ENV), written into this build's Info.plist by the "Google Maps
+    // Key" build phase (Flutter/bw_maps_config.sh) from the git-ignored
+    // Flutter/MapsKeys.xcconfig; never a literal in source. Without one the SDK
+    // is not initialized and the app creates no map (it shows "Map not
+    // available"), so nothing contacts Google. docs/GOOGLE_MAPS_KEYS.md
+    if let key = Bundle.main.object(forInfoDictionaryKey: "BWMapsApiKey") as? String,
+      !key.isEmpty {
+      GMSServices.provideAPIKey(key)
+      mapsKeyProvided = true
+    }
 
     // 3️⃣ Make Firebase Messaging the notification center delegate now. Apple
     // requires it before launch finishes, and under UIScene the plugin itself
@@ -60,6 +72,24 @@ import UserNotifications
                             message: "Could not exclude the item from backup",
                             details: nil))
       }
+    }
+
+    // Google Maps: tells the app whether this build carries a Maps key, and
+    // for which environment. The key itself is never sent to Dart.
+    let mapsChannel = FlutterMethodChannel(
+      name: "com.nmodigital.brokerwallet/maps_config",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    mapsChannel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "status" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let environment =
+        Bundle.main.object(forInfoDictionaryKey: "BWMapsEnvironment") as? String ?? ""
+      result([
+        "environment": environment,
+        "keyConfigured": self?.mapsKeyProvided ?? false,
+      ])
     }
 
     // Notifications: the app icon badge shows the inbox's unread count (0

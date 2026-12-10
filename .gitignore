@@ -68,6 +68,13 @@ key.properties
 *.jks
 *.keystore
 
+# Google Maps keys (docs/GOOGLE_MAPS_KEYS.md). Each platform reads the key of
+# the selected BW_MAPS_ENV from its own local file; none of them enters Git.
+# The tracked templates are the *.example files next to them.
+maps.properties
+MapsKeys.xcconfig
+/config/maps/web_keys.json
+
 # Dart / Codex analysis cache
 .codex_dart_data/
 .dartServer/

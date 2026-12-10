@@ -1,4 +1,6 @@
 import 'package:broker_wallet/src/constants/map_style.dart';
+import 'package:broker_wallet/src/constants/map_type_cycle.dart';
+import 'package:broker_wallet/src/views/Widgets/maps_gate.dart';
 import 'package:broker_wallet/src/views/Widgets/loading_label.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
@@ -311,7 +313,8 @@ class _MapPickerViewState extends State<MapPickerView> {
     if (!mounted) return;
 
     setState(() {
-      _mapType = _mapType == MapType.normal ? MapType.hybrid : MapType.normal;
+      // Standard, Satellite, Hybrid in turn.
+      _mapType = MapTypeCycle.next(_mapType);
     });
   }
 
@@ -356,20 +359,24 @@ class _MapPickerViewState extends State<MapPickerView> {
       body: SafeArea(
         child: Stack(
           children: [
-            // Full Screen Map - Takes entire available space
-            GoogleMap(
-              style: mapStyleOf(context),
-              onMapCreated: _onMapCreated,
-              initialCameraPosition: initialCameraPosition,
-              onTap: _onMapTapped,
-              markers: _markers,
-              myLocationEnabled: true,
-              myLocationButtonEnabled: false,
-              zoomControlsEnabled: false,
-              mapToolbarEnabled: false,
-              compassEnabled: true,
-              buildingsEnabled: true,
-              mapType: _mapType,
+            // Full Screen Map - Takes entire available space. Made only when
+            // this build carries a usable Maps key; otherwise the controlled
+            // "map not available" state (the form keeps its other fields).
+            MapsGate(
+              mapBuilder: (context) => GoogleMap(
+                style: mapStyleOf(context),
+                onMapCreated: _onMapCreated,
+                initialCameraPosition: initialCameraPosition,
+                onTap: _onMapTapped,
+                markers: _markers,
+                myLocationEnabled: true,
+                myLocationButtonEnabled: false,
+                zoomControlsEnabled: false,
+                mapToolbarEnabled: false,
+                compassEnabled: true,
+                buildingsEnabled: true,
+                mapType: _mapType,
+              ),
             ),
 
             // Floating Search Bar - Top Center
@@ -487,16 +494,14 @@ class _MapPickerViewState extends State<MapPickerView> {
                 backgroundColor: colors.surface,
                 foregroundColor: colors.primary,
                 onPressed: _toggleMapType,
+                // Shows, and names, the base map a tap switches to.
                 child: Icon(
-                  _mapType == MapType.hybrid
-                      ? Icons.map_outlined
-                      : Icons.satellite_alt,
+                  MapTypeCycle.iconOf(MapTypeCycle.next(_mapType)),
                   color: colors.primary,
                   size: 20,
                 ),
-                tooltip: _mapType == MapType.hybrid
-                    ? localization.translate('normalView')
-                    : localization.translate('satelliteView'),
+                tooltip: localization.translate(
+                    MapTypeCycle.labelKeyOf(MapTypeCycle.next(_mapType))),
               ),
             ),
 

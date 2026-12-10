@@ -1,4 +1,8 @@
 import 'package:broker_wallet/src/constants/map_style.dart';
+import 'package:broker_wallet/src/constants/map_type_cycle.dart';
+import 'package:broker_wallet/src/config/maps_config.dart';
+import 'package:broker_wallet/src/services/maps_runtime.dart';
+import 'package:broker_wallet/src/views/Widgets/maps_gate.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -274,43 +278,56 @@ class _MapViewScreenState extends State<MapViewScreen> {
                           // starting camera, so nothing moves it afterwards.
                           builder: (context, constraints) =>
                               widget.mapSurface ??
-                              GoogleMap(
-                                style: mapStyleOf(context),
-                                mapType: vm.mapType,
-                                initialCameraPosition: vm.initialCameraFor(
-                                  MapViewport(
-                                    width: constraints.maxWidth,
-                                    height: constraints.maxHeight,
-                                    top: MediaQuery.of(context).padding.top +
-                                        _controlsBelowTop,
-                                    bottom: _controlsAboveBottom,
-                                    left: _controlsSideGap,
-                                    right: _controlsSideGap,
+                              // Made only when this build carries a usable
+                              // Maps key; otherwise the controlled "map not
+                              // available" state, and the rest of the screen
+                              // keeps working.
+                              MapsGate(
+                                mapBuilder: (context) => GoogleMap(
+                                  style: mapStyleOf(context),
+                                  mapType: vm.mapType,
+                                  initialCameraPosition: vm.initialCameraFor(
+                                    MapViewport(
+                                      width: constraints.maxWidth,
+                                      height: constraints.maxHeight,
+                                      top: MediaQuery.of(context).padding.top +
+                                          _controlsBelowTop,
+                                      bottom: _controlsAboveBottom,
+                                      left: _controlsSideGap,
+                                      right: _controlsSideGap,
+                                    ),
                                   ),
+                                  onMapCreated: (controller) =>
+                                      _onMapCreated(controller, vm),
+                                  markers: vm.filteredMarkers,
+                                  onTap: vm.onMapTap,
+                                  myLocationEnabled: vm
+                                      .hasLocationPermission, // Only enable if permission granted
+                                  myLocationButtonEnabled:
+                                      false, // Disable default button
+                                  zoomControlsEnabled: true,
+                                  mapToolbarEnabled: false,
+                                  compassEnabled: true,
+                                  trafficEnabled: false,
+                                  buildingsEnabled: true,
                                 ),
-                                onMapCreated: (controller) =>
-                                    _onMapCreated(controller, vm),
-                                markers: vm.filteredMarkers,
-                                onTap: vm.onMapTap,
-                                myLocationEnabled: vm
-                                    .hasLocationPermission, // Only enable if permission granted
-                                myLocationButtonEnabled:
-                                    false, // Disable default button
-                                zoomControlsEnabled: true,
-                                mapToolbarEnabled: false,
-                                compassEnabled: true,
-                                trafficEnabled: false,
-                                buildingsEnabled: true,
                               ),
                         ),
                       ),
 
                 // The page's own colour over the map while it opens, fading away
-                // once the map exists, so its first frames are never seen.
+                // once the map exists, so its first frames are never seen. A
+                // build without Maps reveals its notice instead of waiting for
+                // a map that will never be made.
                 Positioned.fill(
-                  child: MapRevealCover(
-                    revealed: _mapCreated || vm.hasLoadError,
-                    color: colors.surface,
+                  child: ValueListenableBuilder<MapsAvailability>(
+                    valueListenable: MapsRuntime.instance.availability,
+                    builder: (context, maps, _) => MapRevealCover(
+                      revealed: _mapCreated ||
+                          vm.hasLoadError ||
+                          (widget.mapSurface == null && maps.isUnavailable),
+                      color: colors.surface,
+                    ),
                   ),
                 ),
 
@@ -390,12 +407,14 @@ class _MapViewScreenState extends State<MapViewScreen> {
                       ],
                     ),
                     child: IconButton(
-                      tooltip: AppLocalizations.of(context).translate('map'),
+                      // Names the base map a tap switches to (Standard,
+                      // Satellite, Hybrid in turn).
+                      tooltip: AppLocalizations.of(context).translate(
+                          MapTypeCycle.labelKeyOf(
+                              MapTypeCycle.next(vm.mapType))),
                       onPressed: vm.toggleMapType,
                       icon: Icon(
-                        vm.mapType == MapType.hybrid
-                            ? Icons.map_outlined
-                            : Icons.satellite_alt,
+                        MapTypeCycle.iconOf(MapTypeCycle.next(vm.mapType)),
                         color: colors.onSurface,
                       ),
                       iconSize: 24,

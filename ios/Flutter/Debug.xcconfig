@@ -1,3 +1,6 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
 #include "GoogleSignIn.xcconfig"
+// Google Maps keys, git-ignored; optional, so a checkout without it builds with
+// no Maps. See MapsKeys.xcconfig.example and docs/GOOGLE_MAPS_KEYS.md.
+#include? "MapsKeys.xcconfig"

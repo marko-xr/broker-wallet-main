@@ -141,10 +141,19 @@
             android:name="firebase_messaging_auto_init_enabled"
             android:value="false" />
 
-        <!-- Google Maps API Key -->
+        <!-- Google Maps. The key is the one of the selected environment
+             (BW_MAPS_ENV), injected by android/app/build.gradle from the
+             git-ignored android/maps.properties; never a literal here. Empty
+             when Maps is not selected: the app then creates no map.
+             docs/GOOGLE_MAPS_KEYS.md -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyCRZjgq_0AxXDWyZ2a44EKnP7wHkFavmtE"/>
+            android:value="${bwMapsApiKey}"/>
+        <!-- Which environment that key belongs to, so the app can check it
+             matches the Dart build (MainActivity, maps_config channel). -->
+        <meta-data
+            android:name="com.nmodigital.brokerwallet.MAPS_ENVIRONMENT"
+            android:value="${bwMapsEnvironment}"/>
 
         <!-- Narrow provider for the native multi-media share: it serves only the
              share staging folder of the app's cache (one folder per share), as

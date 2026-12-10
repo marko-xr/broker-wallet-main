@@ -5,6 +5,7 @@ import 'package:broker_wallet/src/views/Screens/home/search/search_card_media_so
 import 'package:broker_wallet/src/views/Widgets/custom_map_pin.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/constants/location_colors.dart';
+import 'package:broker_wallet/src/constants/map_type_cycle.dart';
 import 'package:broker_wallet/src/services/device_location_platform.dart';
 import 'package:broker_wallet/src/services/map_camera.dart';
 import 'package:broker_wallet/src/services/map_camera_policy.dart';
@@ -802,7 +803,8 @@ class MapViewViewModel extends ChangeNotifier {
   void toggleMapType() {
     if (_disposed) return;
 
-    _mapType = _mapType == MapType.hybrid ? MapType.normal : MapType.hybrid;
+    // Standard, Satellite, Hybrid in turn (the map opens on Hybrid).
+    _mapType = MapTypeCycle.next(_mapType);
     _safeNotifyListeners();
   }
 

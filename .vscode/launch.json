@@ -48,6 +48,34 @@
       ]
     },
     {
+      "name": "Broker Wallet (all sign-in methods, Maps development)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
+        "--dart-define=GOOGLE_SIGN_IN_IOS=true",
+        "--dart-define=APPLE_SIGN_IN_IOS=true",
+        "--dart-define=PHONE_AUTH_ENABLED=true",
+        "--dart-define=BW_MAPS_ENV=development"
+      ]
+    },
+    {
+      "name": "Broker Wallet (all sign-in methods, Maps development, profile)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "profile",
+      "toolArgs": [
+        "--dart-define=GOOGLE_WEB_CLIENT_ID=285578142613-qal5tpevudgjtk5ouuo4rrd7ptho6n75.apps.googleusercontent.com",
+        "--dart-define=GOOGLE_SIGN_IN_IOS=true",
+        "--dart-define=APPLE_SIGN_IN_IOS=true",
+        "--dart-define=PHONE_AUTH_ENABLED=true",
+        "--dart-define=BW_MAPS_ENV=development"
+      ]
+    },
+    {
       "name": "Broker Wallet (web, Google, localhost:5000)",
       "request": "launch",
       "type": "dart",
@@ -58,6 +86,20 @@
         "--web-hostname=localhost",
         "--web-port=5000",
         "--dart-define=GOOGLE_SIGN_IN_WEB=true"
+      ]
+    },
+    {
+      "name": "Broker Wallet (web, Maps development, localhost:8080)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--web-hostname=localhost",
+        "--web-port=8080",
+        "--dart-define=BW_MAPS_ENV=development",
+        "--dart-define-from-file=config/maps/web_keys.json"
       ]
     }
   ]

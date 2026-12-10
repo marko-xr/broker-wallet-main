@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/services/maps_runtime.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
@@ -56,6 +57,10 @@ abstract final class MapSdkWarmup {
   }
 
   static Future<void> _warmUpAndroid() async {
+    // Only a build that may show Maps loads the SDK: without a usable key (no
+    // BW_MAPS_ENV, an isolated acceptance build) nothing of Google's starts.
+    final maps = await MapsRuntime.instance.resolve();
+    if (!maps.isAvailable) return;
     final platform = GoogleMapsFlutterPlatform.instance;
     if (platform is GoogleMapsFlutterAndroid) await platform.warmup();
   }

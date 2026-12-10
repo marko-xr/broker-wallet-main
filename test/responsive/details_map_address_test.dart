@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:broker_wallet/src/config/maps_config.dart';
+import 'package:broker_wallet/src/services/maps_runtime.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/themes/app_theme.dart';
 import 'package:broker_wallet/src/data/models/ScreensModel/offers_model.dart';
@@ -226,6 +228,11 @@ void main() {
   setUp(() {
     originalMaps = maps.GoogleMapsFlutterPlatform.instance;
     maps.GoogleMapsFlutterPlatform.instance = _MapPixels();
+    // These cases are about a build that carries a Maps key: every map sits
+    // under MapsGate, which builds GoogleMap only then (test/maps covers the
+    // build without one).
+    MapsRuntime.debugSetAvailability(
+        const MapsAvailability.available(MapsEnvironment.development));
     launches.clear();
     checks.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -244,6 +251,7 @@ void main() {
   });
   tearDown(() {
     maps.GoogleMapsFlutterPlatform.instance = originalMaps;
+    MapsRuntime.debugReset();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('plugins.flutter.io/url_launcher'), null);

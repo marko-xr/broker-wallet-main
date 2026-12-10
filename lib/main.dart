@@ -34,7 +34,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:broker_wallet/src/services/subscription/payment_navigation.dart';
 import 'package:broker_wallet/src/services/web_start_route.dart';
 import 'package:broker_wallet/src/services/google_web_sign_in.dart';
-import 'package:broker_wallet/src/services/web_maps_loader.dart';
+import 'package:broker_wallet/src/services/maps_runtime.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -279,8 +279,12 @@ Future<void> _main() async {
     if (SupabaseConfig.googleSignInWeb) GoogleWebSignInReturn.capture(Uri.base);
   }
 
-  // Maps in a browser need Google's script; it loads while the services start.
-  final webMaps = kIsWeb ? loadGoogleMapsForWeb() : null;
+  // Whether this build may show Google Maps (docs/GOOGLE_MAPS_KEYS.md). Without
+  // a BW_MAPS_ENV selection nothing is asked or loaded. On a phone the native
+  // build is asked which key it carries (not waited for here); in a browser
+  // Google's script loads while the services start.
+  final maps = MapsRuntime.instance.resolve();
+  final webMaps = kIsWeb ? maps : null;
 
   // Ensure all services are initialized before running the app
   await initializeAppServices();

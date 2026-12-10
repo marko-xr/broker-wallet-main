@@ -78,6 +78,9 @@ if (!keystorePropertiesFile.exists()) {
 }
 def releaseSigningReady = releaseSigningProblems.isEmpty()
 
+// Google Maps key: android/app/maps.gradle (docs/GOOGLE_MAPS_KEYS.md).
+apply from: "maps.gradle"
+
 android {
     namespace = "com.nmodigital.brokerwallet"
     // compileSdk and targetSdk are correctly set for Android 15+ compliance.

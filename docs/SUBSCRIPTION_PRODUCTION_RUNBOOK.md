@@ -56,7 +56,7 @@ Public values may sit in a client build. Secrets live only in Supabase function 
 | `SUBSCRIPTION_RECONCILE_SECRET` | Functions + scheduler | **Secret** | 32+ random bytes |
 | `SUPABASE_SERVICE_ROLE_KEY` | Functions (injected by Supabase) | **Secret** | Never in a client |
 | `SUBSCRIPTION_ENFORCEMENT` | Worker var | Switch | `on` at cutover |
-| `GOOGLE_MAPS_WEB_API_KEY` | Flutter web build | Public | Browser key: HTTP-referrer restricted to `app.brokerwallet.ae`, Maps JavaScript API only |
+| `BW_MAPS_ENV=production` + `BW_MAPS_WEB_API_KEY_PRODUCTION` | Flutter web build (`--dart-define-from-file=config/maps/web_keys.json`, git-ignored) | Public | The Web Production key: HTTP-referrer restricted to `app.brokerwallet.ae`, Maps JavaScript API only. The old `GOOGLE_MAPS_WEB_API_KEY` now switches maps off (`docs/GOOGLE_MAPS_KEYS.md`) |
 | Supplier tax profile | Database row `billing_tax_profile` | Data | Legal name, 15-digit TRN, address. Set by the owner as `postgres` |
 | Android card choice | Database row `billing_channel_policy` | Data | Off. Turning it on needs a recorded basis |
 
@@ -200,7 +200,7 @@ treatment of Google Play sales (Google issues its own receipts): confirm all thr
 |---|---|
 | Startup, sign-in, session restore, refresh on inner pages | **Scanner, Document Signature: crash on open** (`Platform` in the browser) |
 | Home, record lists, add-Offer form, Quotation form | Images to PDF, Combine PDFs: same call, expected to crash |
-| Search, Favorites, Profile | Maps: the browser location permission is fixed (2026-11-26) and the Maps script loads at startup from `GOOGLE_MAPS_WEB_API_KEY`; with no key, maps stay unavailable. Not yet verified with a real key |
+| Search, Favorites, Profile | Maps: the browser location permission is fixed (2026-11-26) and the Maps script loads at startup with the key `BW_MAPS_ENV` selects (`docs/GOOGLE_MAPS_KEYS.md`); with no selection or no key, maps stay unavailable. Not yet verified with a real key |
 | Plans, card checkout, return, billing, renewal, card change, tax documents | Media upload, Quotation PDF, sharing: use device files, unverified |
 | | Realtime notifications on web: not tested |
 

@@ -9,6 +9,7 @@ signing is in `docs/ANDROID_RELEASE_SIGNING.md`, and authentication email and br
 - Version 1.1, 2026-12-10: sections 9-20, ownership, environments, domains, transactional email, public brand assets,
   configuration, security review, testing, deployment, monitoring. Extended here rather than started as a second
   master document.
+- Version 1.2, 2026-12-11: section 21, client API keys (Google Maps and similar).
 
 It describes rules, not any secret: this file is safe to commit and to share inside the company. The filename is kept
 from version 1.0 so that existing references keep working.
@@ -377,3 +378,37 @@ A failed acceptance check during the window triggers the written rollback, not a
 7. Write the compatibility matrix and the staged rollout before switching what clients receive.
 8. Run the local real-backend tests, then the production acceptance, and record each result with the status
    vocabulary.
+
+## 21. Client API keys (Google Maps and similar)
+
+Version 1.2, 2026-12-11. Applies to every key that ships inside an app or a web page (Maps SDKs, Maps JavaScript and
+any similar browser or mobile key). Such a key is public by design; its protection is its restriction, its owner and
+its environment, never secrecy. Broker Wallet's implementation: `docs/GOOGLE_MAPS_KEYS.md`.
+
+1. **Owner.** Keys live in the product's own Google Cloud project under the company organization. A personal key or a
+   key from an unidentified project is never shipped; one found in source is removed, its hash added to a retired
+   list the build refuses, and it is retired by the procedure in rule 9.
+2. **One key per platform and environment.** Android, iOS and web each have a development key and a production key.
+   No key serves two platforms or two environments.
+3. **Restriction.** Every key has an application restriction (Android package + certificate SHA-1s, iOS bundle ID,
+   web referrers) and an API restriction to exactly the APIs it serves. Production Android keys list the store's
+   signing certificates (section 6); development keys list the development certificates. Decide explicitly which key,
+   if any, trusts the upload key, and write the decision down.
+4. **Explicit selection.** A build names its environment with one setting (Broker Wallet: `BW_MAPS_ENV`). The build
+   type never implies the environment, and there is no fallback to another environment's key, to an older key, or
+   to an older setting name.
+5. **One key per artifact.** An artifact contains only its selected key. Web builds select at compile time so the
+   other value is never compiled in; mobile builds inject one value through the build system.
+6. **Fail closed.** A distribution artifact (store bundle, archive, release APK) without a usable selection stops the
+   build. A development build without a selection runs with the feature off and a clear notice. Isolated and local
+   acceptance builds never initialise the provider or contact it.
+7. **Storage.** Values live in git-ignored local files or the build server's secret store; the repository holds only
+   empty templates, the variable names, and the hashes of retired keys. Values never appear in logs, diagnostics,
+   documents, tickets or AI conversations; code reports only whether a key is present.
+8. **Guards.** A test fails if a key-shaped string appears in a tracked file other than the platform's generated
+   Firebase configuration, if a retired key reappears, or if a platform file stops using the injection path.
+9. **Retirement.** Retire an old key only after the new keys are accepted on every platform: confirm traffic on the
+   new keys, restrict the old key first, watch, then delete, and record the date. Every build made with the old key
+   loses the feature at that moment; list those builds first.
+10. **Cost.** Each enabled API has a daily quota and the project a budget alert before public release. No tile or
+    content caching beyond what the provider's terms allow.

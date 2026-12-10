@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Updated 2026-12-10: consolidated branch `development/broker-wallet-unified-complete-ios` (section "Consolidated branch and open task register"). Before that, updated 2026-12-06 (H5d DONE, owner-approved: production Worker `r2-profile-upload` serves the 02D code to all traffic, version #14 `f8b7ecb3` at 100 % in deployment `4bfe6008`, credential-free probes PASS, rollback `b6389479` ready; H5e PASS (4 cron runs on f8b7ecb3 ok; owner device check 4/4 PASS on the Samsung with a production-configured APK; the first check failed because the Samsung ran the staging-configured APK, not an established H5d regression); production acceptance PENDING, needs the owner's approval. Before that H5c put `f8b7ecb3` at 0 % with override probes PASS. Earlier: task 02D staging acceptance COMPLETE on `feature/auth-account-security`: Delete Account with server-verified recent reauthentication PASS on real devices through the staging Worker for email, Google (Android and iOS), email + Google, Apple-linked and Apple-only (Apple revocation owner-verified) and phone-only accounts, each with Supabase, R2 and finalizer clean-up; the phone sign-up name fixes `a8e8113` and `a1299ef` PASS on the Samsung and in the hosted logs; UI tasks 03A–03C integrated into the 02D branch; hosted so far: H1 validation, H2 migration `20261202120000`, the staging Worker (H3b, H4); production Worker NOT deployed, H5 and the rest of `docs/ACCOUNT_DELETION_02D.md` section 8e need approval; the read-only H5 preflight (2026-12-04, section 8f) found production unchanged on the 2026-10-21 code (`75b3894`) and nothing that blocks H5; H5-S turned production Version URLs off (2026-12-04, owner-approved, nothing else changed); H5a set the two production Apple secrets (2026-12-04, owner-approved; same `75b3894` code, now version `b6389479`); H5b verified the `daee86d` deployment artifact locally (bundle byte-identical to staging's, 87/87 tests, nothing uploaded); task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up PASS on Android in task 02D (T6b), merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
+Updated 2026-12-11: Google Maps on company keys, one environment per build (`BW_MAPS_ENV`), CODE + LOCAL_TESTED on `development/broker-wallet-unified-complete-android`, live maps NOT VERIFIED (item "Google Maps" under "Feature status"; register rows MAPS-*). Before that, updated 2026-12-10: consolidated branch `development/broker-wallet-unified-complete-ios` (section "Consolidated branch and open task register"). Before that, updated 2026-12-06 (H5d DONE, owner-approved: production Worker `r2-profile-upload` serves the 02D code to all traffic, version #14 `f8b7ecb3` at 100 % in deployment `4bfe6008`, credential-free probes PASS, rollback `b6389479` ready; H5e PASS (4 cron runs on f8b7ecb3 ok; owner device check 4/4 PASS on the Samsung with a production-configured APK; the first check failed because the Samsung ran the staging-configured APK, not an established H5d regression); production acceptance PENDING, needs the owner's approval. Before that H5c put `f8b7ecb3` at 0 % with override probes PASS. Earlier: task 02D staging acceptance COMPLETE on `feature/auth-account-security`: Delete Account with server-verified recent reauthentication PASS on real devices through the staging Worker for email, Google (Android and iOS), email + Google, Apple-linked and Apple-only (Apple revocation owner-verified) and phone-only accounts, each with Supabase, R2 and finalizer clean-up; the phone sign-up name fixes `a8e8113` and `a1299ef` PASS on the Samsung and in the hosted logs; UI tasks 03A–03C integrated into the 02D branch; hosted so far: H1 validation, H2 migration `20261202120000`, the staging Worker (H3b, H4); production Worker NOT deployed, H5 and the rest of `docs/ACCOUNT_DELETION_02D.md` section 8e need approval; the read-only H5 preflight (2026-12-04, section 8f) found production unchanged on the 2026-10-21 code (`75b3894`) and nothing that blocks H5; H5-S turned production Version URLs off (2026-12-04, owner-approved, nothing else changed); H5a set the two production Apple secrets (2026-12-04, owner-approved; same `75b3894` code, now version `b6389479`); H5b verified the `daee86d` deployment artifact locally (bundle byte-identical to staging's, 87/87 tests, nothing uploaded); task 02C closed for owner-number phone login: codes through Meta WhatsApp by a Supabase Send SMS hook, live on the hosted project for one allowlisted number, phone login OWNER-VERIFIED on Android (Samsung, 6/6) and iPhone XS Max (iOS 18.7.9, 9/9), new-account phone sign-up PASS on Android in task 02D (T6b), merged locally into `integration/broker-wallet-development`, not pushed; task 02B closed: Sign in with Apple on iOS, DEVICE_VERIFIED for the tested scenarios on a real iPhone, off by default; not PRODUCTION_READY). This page is the one source of truth for **current status**. Keep it
 short: replace a status when it changes, and move long evidence into the topic document it belongs to.
 
 **Active development branch (2026-12-03):** `development/broker-wallet-unified`, created pointing exactly at
@@ -248,7 +248,7 @@ used. No real payment has been made.
 | `feature/flutter-web-foundation` (also merged into the Flutter subscription branch and the integration branch) | Boots, signs in, keeps its page on refresh and completes the billing journey in a local browser with fakes; release web build compiled 2026-11-24, and again from the integration branch 2026-11-28 | `app.brokerwallet.ae` serves an older build (1.0.0+1); its Cloudflare project was not inspected |
 
 Not web-ready: Scanner and Signature crash on open, Images to PDF and Combine PDFs are expected to, Maps need
-`GOOGLE_MAPS_WEB_API_KEY`, media upload, Quotation PDF, sharing and web realtime are unverified. The Toolkit web design
+`BW_MAPS_ENV` and the web key file on port 8080 (`docs/GOOGLE_MAPS_KEYS.md`; the old `GOOGLE_MAPS_WEB_API_KEY` now switches maps off), media upload, Quotation PDF, sharing and web realtime are unverified. The Toolkit web design
 waits for the owner. The base branch lacks the web startup fixes (the WIP recorded a white screen at startup before
 them).
 
@@ -307,14 +307,20 @@ them).
   the gate silent. `flutter analyze` 67 issues, all informational and all pre-existing, no error or warning;
   `test/auth` 829 tests pass. **Still no upload key and no release-signed artifact**, so no store build exists.
   `docs/ANDROID_RELEASE_SIGNING.md`, `docs/NMO_DIGITAL_SIGNING_STANDARD.md`.
-- **Google Maps (2026-12-09, read-only finding, no change made):** one **hardcoded** Maps key is shared by
-  `AndroidManifest.xml` and `ios/Runner/AppDelegate.swift` (identical literals); the web build injects its own key at
-  build time. That key is **not** in the production project `broker-wallet`, where Maps SDKs are not enabled and
-  billing is closed, so some other Google Cloud project serves the maps — **which one is UNVERIFIED** and is not
-  assumed to be external. Identifying it is the first step of the Maps task. Places API and
-  Geocoding API are neither used nor needed (`geocoding`/`geolocator` use the platform's own services). A
-  Play-distributed build will show blank maps unless the three Play SHA-1 values are added to the Android key's
-  restriction. Remediation is a separate task, blocked on billing: `docs/GOOGLE_MAPS_KEYS.md`.
+- **Google Maps (2026-12-11, company keys): CODE + LOCAL_TESTED, live maps NOT VERIFIED.** The hardcoded personal key
+  is gone from `AndroidManifest.xml` and `AppDelegate.swift` (still in Git history; hash in
+  `config/maps/retired_maps_keys.sha256`, refused by every build). Every build names one environment,
+  `--dart-define=BW_MAPS_ENV=development|production`, and receives only that environment's key: Android from
+  git-ignored `android/maps.properties` (or the environment) through `android/app/maps.gradle`, iOS from git-ignored
+  `ios/Flutter/MapsKeys.xcconfig` through the *Google Maps Key* build phase, web from git-ignored
+  `config/maps/web_keys.json` compiled in by selection. No selection → every map shows "Map not available" and Google
+  is never contacted; release artifacts without a selection, App Bundles and iOS archives without production, and
+  missing, malformed or retired keys stop the build. Isolated/local acceptance builds never initialise Maps. Map types
+  cycle Standard → Satellite → Hybrid. Verified on Windows: `test/maps` and the affected regressions (only the 8
+  historical failures remain), analyze 67 info, Gradle gate `--dry-run` cases, a debug APK and a web build checked
+  by key hash. The six key values are with the owner (entry: `docs/GOOGLE_MAPS_KEYS.md` §4); iOS is CODE only
+  (Mac handoff §9). Open decisions: upload-key APKs match no key; web Maps (8080) and web Google sign-in (5000) need
+  one hosted change. `docs/GOOGLE_MAPS_KEYS.md`, company rule `docs/NMO_DIGITAL_SIGNING_STANDARD.md` §21.
 - **Store gates open:** Apple has no identified basis for the no-IAP iPhone model (UAE); Google Play UAE billing choice
   for Tap; Sign in with Apple (DEVICE_VERIFIED for the tested scenarios but off by default; Apple-only deletion and
   token revocation pass staging acceptance, production Worker not deployed, task 02D); export-compliance answer; R8; App Links; store privacy answers; release signing. The
@@ -504,6 +510,13 @@ approval of that exact step:
 | STASH-3-REVIEW | Windows `stash@{3}` (2026-10-22 UI rollback backup, 30 files + 3 untracked) is potentially unique | Owner review |
 | UNIFIED-INTEGRATION | After the Mac acceptance, fast-forward or merge the consolidated branch into `development/broker-wallet-unified` | Not authorized yet |
 | DNS-MAIL-INVENTORY | Root SPF, `_dmarc` `p=none` without `rua=`, root MX. Needs an approved sending inventory first | Open |
+| MAPS-COMPANY-KEYS | Google Maps on the company keys, one environment per build, no hardcoded key (`docs/GOOGLE_MAPS_KEYS.md`) | CODE + LOCAL_TESTED (2026-12-11, Android branch, local commit); live maps NOT VERIFIED |
+| MAPS-KEY-ENTRY | The owner enters the key values locally (Android, web on Windows; iOS on the Mac) and confirms live maps on each platform | Open: owner |
+| MAC-MAPS-ACCEPTANCE | iOS build and simulator/device checks of the Maps key phase and screens (`docs/GOOGLE_MAPS_KEYS.md` §9) | Not started |
+| MAPS-UPLOAD-KEY | APKs signed with the upload key match neither Android key (Development = debug certificate, Production = Play certificates), so they show empty tiles | Open: owner decision (hosted) |
+| MAPS-WEB-PORT | Web Maps key allows port 8080; web Google sign-in uses port 5000 (the only Supabase redirect) | Open: owner decision (hosted) |
+| MAPS-OLD-KEY-RETIREMENT | Restrict, then delete, the retired personal key after acceptance on all platforms; every older build loses maps then | Open: owner, after acceptance |
+| MAPS-CLUSTER-NATIVE | Native marker clustering for very large portfolios (visible UX change) | Proposed; needs UX approval |
 
 ## NOW / NEXT
 

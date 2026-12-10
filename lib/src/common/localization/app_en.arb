@@ -1692,6 +1692,7 @@
   "all": "All",
   "normalView": "Normal View",
   "satelliteView": "Satellite View",
+  "hybridView": "Hybrid View",
   "retry": "Retry",
   "offers": "Offers",
   "owners": "Owners",

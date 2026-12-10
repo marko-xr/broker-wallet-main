@@ -262,8 +262,15 @@ void main() {
       expect(cover, greaterThan(screen.indexOf('GoogleMap(')));
       expect(cover, lessThan(screen.indexOf('child: _FloatingSearchBar(')));
       expect(cover, lessThan(screen.indexOf('child: MapFilterBar(')));
+      // Revealed once the map exists, when the places cannot be read, or when
+      // this build has no Maps at all (MapsGate then shows its notice and no
+      // map will ever be created to lift the cover).
       expect(
-          screen.contains('revealed: _mapCreated || vm.hasLoadError,'), isTrue);
+          screen.contains('revealed: _mapCreated ||\n'
+              '                          vm.hasLoadError ||\n'
+              '                          (widget.mapSurface == null && '
+              'maps.isUnavailable),'),
+          isTrue);
       expect(screen.contains('color: colors.surface,'), isTrue);
     });
 

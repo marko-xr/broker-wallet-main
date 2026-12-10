@@ -81,6 +81,9 @@ only; no secret can go in it, and `WORKER_STAGING_KEY` is deliberately absent.
 | Broker Wallet (all sign-in methods, profile) | the same, profile mode |
 | Broker Wallet (all sign-in methods, release) | the same, release mode. **On Android this configuration now stops at the signing gate** while no upload key exists, which is the intended fail-closed behaviour (`docs/ANDROID_RELEASE_SIGNING.md` §2); use the profile configuration to check release-like performance |
 | Broker Wallet (web, Google, localhost:5000) | `GOOGLE_SIGN_IN_WEB`, pinned to `localhost:5000` |
+| Broker Wallet (all sign-in methods, Maps development) | the sign-in settings plus `BW_MAPS_ENV=development` (needs the development key in git-ignored `android/maps.properties`, or `ios/Flutter/MapsKeys.xcconfig` on the Mac) |
+| Broker Wallet (all sign-in methods, Maps development, profile) | the same, profile mode |
+| Broker Wallet (web, Maps development, localhost:8080) | `BW_MAPS_ENV=development` and `--dart-define-from-file=config/maps/web_keys.json`, pinned to port 8080, the only port the Web Development key allows. No Google sign-in on this port (the Supabase redirect is registered for 5000 only) |
 
 One configuration can carry the iOS flags without affecting Android, because both token sources also check the
 platform (`PluginGoogleIdTokenSource.isConfigured` switches on `TargetPlatform`;
@@ -89,6 +92,10 @@ too). `GOOGLE_SIGN_IN_WEB` is read only under `kIsWeb`. Setting `GOOGLE_SIGN_IN_
 also satisfies App Store guideline 4.8, which the config comment in `supabase_config.dart` records.
 
 Notes that decide whether a run will work:
+
+- **Maps are off unless a configuration names `BW_MAPS_ENV`** (`docs/GOOGLE_MAPS_KEYS.md`). The configurations
+  without it run with every map showing "Map not available", and never contact Google. The release configuration
+  has no Maps selection, so it would stop at the Maps gate too, after the signing gate.
 
 - **The web configuration must stay on `localhost:5000`.** Supabase's Redirect URLs allow exactly
   `http://localhost:5000/auth/google-callback`; on any other port GoTrue silently sends the browser to the Site URL
@@ -105,7 +112,9 @@ Notes that decide whether a run will work:
 
 `pwsh -File tool/build_android_production_apk.ps1` builds a debug APK with `GOOGLE_WEB_CLIENT_ID` and
 `PHONE_AUTH_ENABLED=true`, against the production project and the production Worker. Pass `-NoPhoneAuth` to leave the
-phone tabs off.
+phone tabs off. Google Maps: `-MapsEnvironment development` by default here (debug certificate = the Development
+key), `production` by default in store mode, `none` for a build without Maps; an App Bundle requires production
+(`docs/GOOGLE_MAPS_KEYS.md` §2).
 
 Why a debug keystore is right here, not a compromise:
 

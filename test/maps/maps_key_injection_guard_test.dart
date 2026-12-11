@@ -57,6 +57,11 @@ void main() {
         'ios/Flutter/MapsKeys.xcconfig.example',
         'config/maps/web_keys.example.json',
         'tool/build_android_production_apk.ps1',
+        'tool/build_web_production.ps1',
+        'config/dart_defines/mobile_development.json',
+        'config/dart_defines/web_development.json',
+        'config/dart_defines/ios_production.json',
+        'config/dart_defines/web_production.json',
       ]) {
         final hits = _keyShape.allMatches(_read(path)).length;
         expect(hits, 0, reason: '$path contains a Google API key literal');
@@ -339,24 +344,28 @@ void main() {
       }
     });
 
-    test('the Maps web launch uses the authorised port 8080', () {
-      final launch =
-          jsonDecode(_read('.vscode/launch.json')) as Map<String, dynamic>;
-      final web = (launch['configurations'] as List)
-          .cast<Map<String, dynamic>>()
-          .singleWhere(
-              (c) => c['name'] == 'Broker Wallet (web, Maps development, localhost:8080)');
+    // 2026-12-11: one web development launch, on the one port both the Web
+    // Development Maps key and the Supabase Google return address allow.
+    test('the one web launch has Maps and Google sign-in on localhost:8080', () {
+      final webLaunches =
+          _launches().where((c) => c['deviceId'] == 'chrome').toList();
+      expect(webLaunches, hasLength(1));
+      final web = webLaunches.single;
+      expect(web['name'], 'Broker Wallet (web, localhost:8080)');
       expect(web['toolArgs'], containsAll([
+        '--web-hostname=localhost',
         '--web-port=8080',
-        '--dart-define=BW_MAPS_ENV=development',
         '--dart-define-from-file=config/maps/web_keys.json',
       ]));
-      // The existing Google sign-in web launch keeps its own port and no Maps.
-      final google = (launch['configurations'] as List)
-          .cast<Map<String, dynamic>>()
-          .singleWhere((c) => c['name'] == 'Broker Wallet (web, Google, localhost:5000)');
-      expect(google['toolArgs'], contains('--web-port=5000'));
-      expect((google['toolArgs'] as List).join(' '), isNot(contains('BW_MAPS')));
+      final defines = _effectiveDefines(web);
+      expect(defines['BW_MAPS_ENV'], 'development');
+      expect(defines['GOOGLE_SIGN_IN_WEB'], 'true');
+      // The phone tabs stayed off on the web before; they still do.
+      expect(defines.containsKey('PHONE_AUTH_ENABLED'), isFalse);
+      for (final c in _launches()) {
+        expect(_args(c), isNot(contains('--web-port=5000')),
+            reason: c['name'] as String);
+      }
     });
 
     // 2026-12-11: a daily phone launch without the selection showed "Map not
@@ -365,30 +374,24 @@ void main() {
     // no selection); "email only" stays the unconfigured build; no launch
     // selects production, which belongs to store builds only.
     test('the daily phone launches select Maps development', () {
-      final launch =
-          jsonDecode(_read('.vscode/launch.json')) as Map<String, dynamic>;
-      final configs = (launch['configurations'] as List)
-          .cast<Map<String, dynamic>>();
-      String args(Map<String, dynamic> c) =>
-          ((c['toolArgs'] as List?) ?? const []).join(' ');
-
-      final daily = configs
+      final daily = _launches()
           .where((c) => (c['name'] as String)
               .startsWith('Broker Wallet (all sign-in methods'))
           .toList();
       expect(daily.map((c) => c['flutterMode']),
           containsAll(['debug', 'profile', 'release']));
       for (final c in daily) {
-        expect(args(c), contains('--dart-define=BW_MAPS_ENV=development'),
+        expect(_effectiveDefines(c)['BW_MAPS_ENV'], 'development',
             reason: c['name'] as String);
       }
-      final emailOnly = configs
+      final emailOnly = _launches()
           .singleWhere((c) => c['name'] == 'Broker Wallet (email only)');
-      expect(args(emailOnly), isNot(contains('BW_MAPS')));
-      for (final c in configs) {
-        expect(args(c), isNot(contains('BW_MAPS_ENV=production')),
+      expect(_effectiveDefines(emailOnly), isEmpty);
+      for (final c in _launches()) {
+        final defines = _effectiveDefines(c);
+        expect(defines['BW_MAPS_ENV'], isNot('production'),
             reason: c['name'] as String);
-        expect(args(c), isNot(contains('BW_ACCEPTANCE_ISOLATED')),
+        expect(defines.containsKey('BW_ACCEPTANCE_ISOLATED'), isFalse,
             reason: c['name'] as String);
       }
     });
@@ -428,4 +431,35 @@ void main() {
       expect(main, isNot(contains('loadGoogleMapsForWeb()')));
     });
   });
+}
+
+List<Map<String, dynamic>> _launches() =>
+    ((jsonDecode(_read('.vscode/launch.json')) as Map<String, dynamic>)[
+            'configurations'] as List)
+        .cast<Map<String, dynamic>>();
+
+List<String> _args(Map<String, dynamic> launch) =>
+    ((launch['toolArgs'] as List?) ?? const []).cast<String>();
+
+/// What a launch really passes: its define files (the git-ignored key file
+/// excluded, it is checked elsewhere), then its --dart-define entries, which
+/// win over the files as they do in Flutter.
+Map<String, String> _effectiveDefines(Map<String, dynamic> launch) {
+  final defines = <String, String>{};
+  for (final arg in _args(launch)) {
+    const fromFile = '--dart-define-from-file=';
+    if (!arg.startsWith(fromFile)) continue;
+    final file = arg.substring(fromFile.length);
+    if (file == 'config/maps/web_keys.json') continue;
+    final json = jsonDecode(_read(file)) as Map<String, dynamic>;
+    json.forEach((key, value) => defines[key] = '$value');
+  }
+  for (final arg in _args(launch)) {
+    const define = '--dart-define=';
+    if (!arg.startsWith(define)) continue;
+    final pair = arg.substring(define.length);
+    final eq = pair.indexOf('=');
+    defines[pair.substring(0, eq)] = pair.substring(eq + 1);
+  }
+  return defines;
 }

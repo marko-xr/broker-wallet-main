@@ -1,8 +1,10 @@
 # SEC-RECOVERY-CLAIM: a password-recovery session can become the application session
 
-Status (2026-12-11): **OPEN.** Fix R1 is CODE + LOCAL_TESTED on `fix/security-recovery-session-guard`. It is not
-committed, not applied hosted, and it covers only sessions labelled `amr=recovery`. Recovery sessions labelled
-`amr=otp` (a recovery code, or a recovery link opened without PKCE) are **not** fixed by R1.
+Status (2026-12-11): **OPEN.** Fix R1 is CODE + LOCAL_INTEGRATION_TESTED on `fix/security-recovery-session-guard`,
+committed as `c112c08` (on origin), not applied hosted, not PRODUCTION_READY. The real Supabase Auth local acceptance
+passed 82 of 83 assertions; the one failure is a test expectation, explained in section 5a. R1 covers only sessions
+labelled `amr=recovery`. Recovery sessions labelled `amr=otp` (a recovery code, or a recovery link opened without
+PKCE) are **not** fixed by R1.
 
 ## 1. The finding
 
@@ -34,6 +36,9 @@ Source: `supabase/auth` master, read on 2026-12-11. The hosted Auth version was 
 | Phone sign-in code, emailed sign-up code, email change | `otp` |
 | Password | `password` |
 | Google or Apple | not `recovery` (OAuth / ID token) |
+
+The PKCE row is now observed, not only read from source: a real local Supabase Auth issued `amr=recovery` for a PKCE
+recovery link, and kept it after a refresh (section 5a). The `otp` rows are still from source.
 
 - **Refresh** keeps the same session id. Every token's `amr` is built from all the claims stored for the session,
   and a refresh adds no new claim, so `recovery` stays for the session's whole life.
@@ -108,8 +113,39 @@ Not run here:
 
 - Flutter and Worker tests: no Dart or Worker file changed. The client already never claims during recovery
   (`test/auth/email_otp_test.dart`, `test/auth/password_recovery_quarantine_test.dart`).
-- A real Supabase Auth: the `amr` values in section 3 come from source and were not observed for the PKCE link.
+- A real Supabase Auth: done afterwards on a local stack, section 5a.
 - Any hosted step.
+
+Together, the PGlite runs above are 827 of 827 pgTAP assertions: the 784 existing ones and the 43 new ones.
+
+## 5a. Real Supabase local acceptance (2026-12-11)
+
+Source: the owner's acceptance summary of this run. The detailed run log is not in the repository and was not re-read
+for this record.
+
+The run used an isolated local Supabase stack: a real Supabase Auth, database and API, not the hosted project. Nothing
+hosted was touched. After the run the stack was stopped and its data volume kept, so it can be run again on the same
+data.
+
+| Check | Result |
+|---|---|
+| Real Supabase Auth acceptance | **82 of 83 assertions pass, 1 fails** (below). Not 83 of 83 |
+| PKCE recovery link | The real JWT carries `amr=recovery` |
+| R1 on that session | Refused: the claim is refused, and the RLS-gated reads give it no data |
+| After a token refresh | Still `amr=recovery`, still refused |
+| Ordinary sign-in | Unchanged: a normal session claims the app session and reads data as before |
+| Rollback | Verified on the local stack |
+
+The one failing assertion:
+
+- It expected `session_superseded` for the old session after a password change, and received `session_missing`.
+- The password change had already revoked the old session, so it no longer exists and the server reports it as missing
+  rather than superseded. The old session is refused either way.
+- This is the assertion's expectation, not an R1 defect: R1 changes only the two session functions and does not touch
+  password changes or session revocation. The assertion was not changed.
+
+Status: CODE + LOCAL_INTEGRATION_TESTED. Not HOSTED_VERIFIED, not DEVICE_VERIFIED, not PRODUCTION_READY. Not covered:
+`amr=otp` recovery (section 6), any hosted step, and the device checks of section 9.
 
 ## 6. What R1 does not fix
 
@@ -172,9 +208,9 @@ review of `REQUIRE_CURRENT_PASSWORD`.
 
 ## 9. Hosted steps
 
-None are done. Each needs the owner's explicit approval of that exact step.
+No hosted step is done. Each needs the owner's explicit approval of that exact step.
 
-1. Commit, and push if the owner wants.
+1. Commit and push: done. `c112c08` was committed on 2026-12-11 and is on origin.
 2. Run the rollback-only validation hosted, with a single-request builder like the 02D one if psql is not used.
    Snapshot before and after.
 3. Apply the migration.
@@ -184,5 +220,5 @@ None are done. Each needs the owner's explicit approval of that exact step.
    - Single Active Device both ways;
    - a full password reset by link on a test account the owner approves (expected: reset works, then sign-in with the
      new password).
-6. On the Mac's local stack, observe `amr=recovery` for a real PKCE recovery link, which section 3 states from source,
-   and the claim refusal it then gets.
+6. Observe `amr=recovery` for a real PKCE recovery link and the claim refusal it then gets: done on an isolated local
+   stack, not hosted (section 5a).

@@ -6,6 +6,10 @@ passed 82 of 83 assertions; the one failure is a test expectation, explained in 
 labelled `amr=recovery`. Recovery sessions labelled `amr=otp` (a recovery code, or a recovery link opened without
 PKCE) are **not** fixed by R1.
 
+Section 10 records the related read-only review SEC-RATE-LIMIT-ENUMERATION (2026-12-11). It covers how hard the
+recovery code is to guess with the hosted settings, the account-existence signals and email-quota abuse. That finding
+is **OPEN** too.
+
 ## 1. The finding
 
 The Email OTP acceptance on the Mac (2026-12-10, `docs/INTEGRATION_COMPLETE_IOS_2026-12-10.md` section 12) showed a
@@ -180,13 +184,15 @@ because Supabase's `IsRecovery()` counts `otp`. What the residual adds is:
      - It must be re-proven on every Auth upgrade.
 2. **Alternative: the owner explicitly accepts the residual**, with the justification in section 6.
 3. **Hardening that helps either way.** These belong to SEC-RATE-LIMIT-ENUMERATION and the Email OTP hosted review
-   (H1–H10). Read the hosted values first; each change needs approval.
-   - A shorter email-code expiry and a longer code where supported.
-   - A stricter token-verification rate limit, because there is no per-code attempt limit.
-   - CAPTCHA on recovery requests.
+   (H1–H10). The hosted values were read on 2026-12-11 (section 10). Each change needs approval.
+   - A shorter email-code expiry and a longer code where supported. **Hosted already: 8 digits, 3600 s.** No change
+     is needed at present.
+   - A stricter token-verification rate limit, because there is no per-code attempt limit. **Hosted: the default, 30
+     per 5 minutes per IP.** Not lowered: phone sign-in codes share this limiter. No change is needed at present.
+   - CAPTCHA on recovery requests. **Hosted: off.** Turning it on today would break installed builds (section 10.5).
    - The password-changed notification (`supabase/templates/password_changed_notification.html`), so that a takeover
-     by reset is visible.
-   - The account-existence signal of the 429 response lets an attacker aim these attempts.
+     by reset is visible. **Hosted: off.** Owner decision.
+   - The account-existence signals let an attacker aim these attempts. They are open (section 10.3).
 4. **Not recommended:**
    - Inferring recovery from `recovery_sent_at` with a time window: forbidden by the owner's deterministic-ownership
      rule.
@@ -222,3 +228,118 @@ No hosted step is done. Each needs the owner's explicit approval of that exact s
      new password).
 6. Observe `amr=recovery` for a real PKCE recovery link and the claim refusal it then gets: done on an isolated local
    stack, not hosted (section 5a).
+
+## 10. SEC-RATE-LIMIT-ENUMERATION: read-only review (2026-12-11)
+
+Status: **OPEN.** Nothing was changed, hosted or in code. The hosted settings reduce the risks below. They are not
+eliminated, and none of them has been formally accepted.
+
+### 10.1 Sources
+
+- **Hosted Auth settings:** the Supabase Dashboard, read in the owner's signed-in browser session, nothing saved. The
+  values are in `docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md` section 4.1.
+- **Hosted Auth version:** GoTrue v2.199.0, from one `GET /auth/v1/health` with the public key. One
+  `GET /auth/v1/settings` showed the email, phone, Google and Apple providers, and confirm email on.
+- **Read-only SQL** (SELECT only):
+  - 8 accounts and 0 MFA factors;
+  - no recovery code sent in the past hour, so none was live;
+  - only the project's own 3 triggers on `auth.users`.
+- **Edge logs**, for the 24 hours before the query (2026-12-11, about 16:00 UTC): no `/verify`, `/recover`, `/otp`,
+  `/signup` or `/resend` request. Earlier windows were not checked.
+- **GoTrue v2.199.0 source:** `internal/api/api.go`, `internal/api/apilimiter/`, `internal/api/middleware.go`,
+  `internal/sbff/`, `internal/api/verify.go`, `recover.go`, `mail.go`, `otp.go`, `signup.go` and `magic_link.go`.
+- **Earlier evidence:** the local probe `tool/acceptance/email_otp/enumeration_probe.py` (2026-12-10, GoTrue v2.196.0).
+- No recovery email was sent, no code was tried, and no repeated request was made against hosted Auth.
+
+### 10.2 Guessing a recovery code
+
+From source:
+
+- `/verify` is limited only by a token bucket keyed by client IP: `rate_limit_verify` requests per 5 minutes, with a
+  burst of 30. The key is the whole IP address; GoTrue does not group IPv6 addresses.
+- There is no attempt counter per code or per account, and no lockout.
+  - A wrong code changes no state.
+  - It gets the same `403 otp_expired` as an unknown address.
+- CAPTCHA never applies to `/verify`.
+- A PKCE recovery still accepts the emailed code through `POST /verify`, because `isOtpValid` also matches the `pkce_`
+  prefix. The session is then `amr=otp`, which R1 does not refuse (section 6).
+- A code is valid for `mailer_otp_exp` after it is sent. A new `/recover` replaces it.
+
+With the hosted values (8 digits, 3600 s, 30 per 5 minutes per IP, which is 360 an hour after a burst of 30):
+
+- One IP gets about 390 guesses per code.
+- On average a success needs about 10^8 / 390 ≈ 250,000 IP-hours.
+- The attacker needs a new code every hour, so the victim receives a recovery email every hour.
+- With the default 6 digits it would be about 2,600 IP-hours. The 8-digit length is the main protection.
+
+Not verified:
+
+- whether Supabase's edge groups IPv6 addresses;
+- whether more than one Auth instance serves the project (either would multiply the effective limit);
+- any platform abuse protection in front of Auth.
+
+A successful guess gives an `amr=otp` session. That session can set a new password without the current one: the
+hosted "require current password" setting is off, and `IsRecovery()` counts `otp`. That is an account takeover, not
+only the silent access of section 6.
+
+### 10.3 Account-existence signals (open)
+
+| Request | Existing account | Unknown address | Evidence |
+|---|---|---|---|
+| `/recover` twice inside the 60 s per-user gap | 200, then 429 `over_email_send_rate_limit` | 200, 200 | Local probe 2026-12-10; source |
+| `/signup` for a confirmed address (confirm email on) | 200 with an obfuscated user whose `identities` is empty; the app then reports `emailAlreadyInUse` (`supabase_auth_repository.dart`) | 200 with a new user and one identity | Source (`obfuscatedSignupUser`); app code |
+| `/otp` with `create_user: false` (email or phone) | 200, and a sign-in email or code is sent | 422 `otp_disabled` | Source (`shouldCreateUser`) |
+| `/resend` type `signup` inside the gap | 429 for an unconfirmed account | 200 | Local probe |
+
+- **Timing:** an existing address does more work, database writes and an email send, than an unknown one. This was
+  not measured.
+- **What does not help:**
+  - Tuning rate limits cannot remove these signals: they come from GoTrue's own responses.
+  - CAPTCHA only raises the cost of each probe.
+  - Changing the app's sign-up wording would not help while the API answers this way.
+  - Switching off "magic links and email OTP" does not close the `/otp` signal. `shouldCreateUser` runs first, and a
+    known address would then get a different 422, `email_provider_disabled`.
+
+### 10.4 Email-quota abuse (open)
+
+- The whole project may send 30 emails an hour (hosted).
+- `/recover` is limited to 30 per 5 minutes per IP and one email a minute per account.
+- One IP that sends `/recover` for 30 existing addresses could therefore use up the hour's quota. Legitimate recovery,
+  sign-up and email-change emails would then get 429 until the hour ends.
+- This comes from the documented limits and the source. It was not tested, because no hosted request was made.
+
+### 10.5 CAPTCHA
+
+- Hosted: **off**.
+- When it is on, GoTrue requires a CAPTCHA token on `/signup`, `/recover`, `/resend`, `/otp`, `/magiclink` and the
+  password grant of `/token`. Only the `pkce`, `refresh_token` and `id_token` grants are exempt, so native Google and
+  Apple sign-in would keep working.
+- The app sends no CAPTCHA token anywhere. Turning CAPTCHA on today would break, in every installed build:
+  - password sign-in;
+  - phone sign-in;
+  - sign-up, recovery and resend.
+- It needs its own checkpoint: client support, the installed-build inventory and the compatibility matrix.
+
+### 10.6 Assessment and what stays open
+
+| Item | Rating | Status |
+|---|---|---|
+| Guessing a recovery code, then taking over the account | LOW with the hosted 8-digit code (source and hosted settings). The questions in section 10.2 remain | **Open**: no per-code attempt limit exists |
+| Account-existence signals | LOW | **Open** |
+| Email-quota abuse | LOW (availability) | **Open** |
+| `amr=otp` recovery session (section 6) | LOW | **Open**; R1 not deployed |
+
+- **No hosted OTP-length or rate-limit change is needed at present.** Do not lower the token-verification or
+  sign-up/sign-in limits: phone codes share them, and mobile users often share IP addresses.
+- **Release blocker for Email OTP:** the server uses 8 digits and the client default `BW_EMAIL_OTP_LENGTH` is 6. This
+  is BLK-OTP-LENGTH, in `docs/CORPORATE_EMAIL_OTP_IMPLEMENTATION.md` section 4.1.
+- **R1 and R2:**
+  - R1 is independent and still needed for PKCE recovery links.
+  - R2 would stop the silent claim of section 6, but not a takeover by reset (set a new password, then sign in with
+    it). It does not address section 10.2.
+- **Owner decisions still open:**
+  - the password-changed notification;
+  - whether a CAPTCHA checkpoint comes before a public release;
+  - how each open finding is handled.
+
+  None is accepted here.

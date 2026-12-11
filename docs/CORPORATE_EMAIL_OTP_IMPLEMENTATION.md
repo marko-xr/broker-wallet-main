@@ -174,6 +174,9 @@ not assumed.
   itself answers `403 otp_expired` for both a missing user and a wrong code.
 - **The reset request** uses identical copy for registered and unregistered addresses. GoTrue answers `/resend` for
   an unknown or already-confirmed address with an empty 200.
+  - The server still tells them apart in other ways: a second `/recover` inside the per-user gap gets 429 only for an
+    existing address, and `/signup` and `/otp` reveal existence too. This is the open finding
+    SEC-RATE-LIMIT-ENUMERATION (`docs/SEC_RECOVERY_CLAIM.md` section 10).
 - **Server limits are the boundary**: the per-user resend gap (`max_frequency`, 429 `over_email_send_rate_limit`), the
   `/verify` and `/resend` limiters, single use, and expiry.
   - The client's countdown, attempt counter and expiry display are **UX only**.
@@ -189,14 +192,15 @@ not assumed.
 | Build constant | `--dart-define` | Default | Mirrors |
 |---|---|---|---|
 | `emailOtpEnabled` | `EMAIL_OTP_ENABLED` | **false** | whether the hosted templates carry a code (stage 1 or 2, section 7) |
-| `emailOtpLength` | `BW_EMAIL_OTP_LENGTH` | 6 | Email OTP length, **unverified** |
-| `emailOtpExpirySeconds` | `BW_EMAIL_OTP_EXPIRY_SECONDS` | 3600 | Email OTP expiration, **unverified** |
-| `emailOtpResendCooldownSeconds` | `BW_EMAIL_OTP_RESEND_SECONDS` | 60 | minimum interval between emails per user, **unverified** |
-| `requireCurrentPasswordOnChange` | `REQUIRE_CURRENT_PASSWORD` | false | the require-current-password policy, **unverified** |
+| `emailOtpLength` | `BW_EMAIL_OTP_LENGTH` | 6 | Email OTP length. **Hosted value is 8 (read 2026-12-11): the default does not match. Release blocker for Email OTP** (section 4.1) |
+| `emailOtpExpirySeconds` | `BW_EMAIL_OTP_EXPIRY_SECONDS` | 3600 | Email OTP expiration. Hosted 3600, matches (read 2026-12-11) |
+| `emailOtpResendCooldownSeconds` | `BW_EMAIL_OTP_RESEND_SECONDS` | 60 | minimum interval between emails per user. Hosted 60, matches (read 2026-12-11) |
+| `requireCurrentPasswordOnChange` | `REQUIRE_CURRENT_PASSWORD` | false | the require-current-password policy. Hosted off, matches (read 2026-12-11) |
 
 `EmailOtpSettings.assertMirrorsHostedSettings` rejects values GoTrue could not have: a length outside 6 to 10, an
-expiry that is not positive or is over a day, or a resend gap longer than the expiry. The defaults stay until the
-owner reads the hosted values (section 4).
+expiry that is not positive or is over a day, or a resend gap longer than the expiry. The hosted values were read on
+2026-12-11 (section 4.1). No default was changed then: that was a documentation-only task. No file in
+`config/dart_defines/` sets `EMAIL_OTP_ENABLED` or `BW_EMAIL_OTP_LENGTH`.
 
 **The local test profile** in `supabase/config.toml` (labelled there) has confirmations on, secure email change on,
 secure password change on, a 60 s gap, 6 digits and 3600 s. It drives `supabase start` only. It is not a record of
@@ -207,8 +211,9 @@ warning in the file.
 
 ## 4. Hosted settings to read (owner, read-only)
 
-Nothing below has been read. Each value stays **unverified** until the owner reads it; then it is recorded here with
-the date, and the app's constants are corrected to match. Dashboard names are as shown on 2026-12-10 and may move.
+H2, H4 and H6, and parts of H3, H5 and H8, were read on 2026-12-11 (section 4.1). H1, H7, H9 and H10, the rest of
+H3 and H5, and H8's MFA settings are still **unverified**. Each value is recorded with its date when it is read, and
+the app's constants are then corrected to match. Dashboard names are as shown on 2026-12-10 and may move.
 
 | # | Where | What to record | Why |
 |---|---|---|---|
@@ -222,6 +227,62 @@ the date, and the app's constants are corrected to match. Dashboard names are as
 | H8 | Authentication → Multi-Factor | Is MFA enabled for any account? | GoTrue requires AAL2 for a password change when MFA is on |
 | H9 | Resend → Domains → `brokerwallet.ae` | Click tracking, open tracking | Must be off for authentication mail |
 | H10 | Resend / DNS | Can `verify@brokerwallet.ae` receive mail? Is a Reply-To set? | Replies to authentication mail currently go nowhere |
+
+### 4.1 Hosted values read on 2026-12-11
+
+**Source:**
+- The Supabase Dashboard of project `broker-wallet`, in the owner's signed-in browser session. The agent read the
+  form values. Nothing was edited or saved.
+- No access token was used and no Management API request was made.
+- The Auth version comes from `GET /auth/v1/health` with the public key: GoTrue v2.199.0.
+
+| # | Dashboard page | Setting | Hosted value |
+|---|---|---|---|
+| H2 | Authentication → Sign In / Providers → Email | Email OTP length | **8 digits** |
+| H2 | same | Email OTP expiration | 3600 s |
+| H3 | same | Confirm email | on (`mailer_autoconfirm` false in `/auth/v1/settings`) |
+| H3 | same | Secure email change | on |
+| H3 | same | Secure password change | off |
+| H3 | same | Require current password when updating | off |
+| H3 | same | Minimum password length | 8 |
+| H3 | same | Password requirements | not read |
+| H3 | same | Enable magic links and email OTP | on |
+| H4 | Authentication → Rate Limits | Rate limit for sending emails | 30 per hour, whole project |
+| H4 | same | Rate limit for token verifications (OTP and link verifications) | 30 per 5 minutes per IP |
+| H4 | same | Rate limit for sign-ups and sign-ins (GoTrue applies it to `/signup`, `/recover`, `/resend`, `/otp`) | 30 per 5 minutes per IP |
+| H4 | same | Rate limit for sending SMS messages | 10 per hour |
+| H4 | same | Rate limit for token refreshes | 150 per 5 minutes per IP |
+| H4 | same | Enable IP address forwarding | off |
+| H5 | Authentication → Rate Limits | Minimum interval per user (custom SMTP only) | 60 s |
+| H6 | Authentication → Attack Protection | Enable Captcha protection | **off** |
+| H6 | Authentication → Sign In / Providers → Email | Prevent use of leaked passwords | off (a Pro plan feature) |
+| §11 | Authentication → Emails → Templates → Security | Password changed notification | **off**. Every other security notification is off too |
+| H8 | (read-only SQL, not the dashboard) | MFA factors enrolled | 0 |
+
+**Compared with Supabase's documented defaults:**
+- These match the documented defaults: the email limit (30 an hour with custom SMTP), the token-verification,
+  sign-up/sign-in and token-refresh limits, and the 60 s per-user gap.
+- The SMS limit (10 an hour) is below the default of 30. Task 02C set it low on purpose for WhatsApp phone codes
+  (`docs/PHONE_AUTH_WHATSAPP.md`, step S6).
+- The 3600 s expiry is the longest Supabase recommends.
+- The OTP length was raised from the default 6 to 8. The change is not recorded in this repository; when and by whom
+  it was made is unknown.
+
+**No hosted OTP-length or rate-limit change is needed at present.**
+- The 8-digit code already gives the main protection against guessing, which has no per-code attempt limit in GoTrue
+  (`docs/SEC_RECOVERY_CLAIM.md` section 10).
+- The token-verification limit is shared with phone sign-in codes and should not be lowered. Mobile users often share
+  IP addresses.
+
+**Release compatibility blocker for Email OTP (BLK-OTP-LENGTH):**
+- The server sends **8-digit** codes. The app's `BW_EMAIL_OTP_LENGTH` defaults to **6**.
+- `normalizeEmailOtpCode` refuses any code whose length differs. A build with `EMAIL_OTP_ENABLED` on and the
+  default length would therefore reject every real code on the device as "invalid or expired", before any request.
+- No production build turns codes on today, so production is unaffected: the link flows do not depend on the length.
+- Before any build enables Email OTP, `BW_EMAIL_OTP_LENGTH` must equal the hosted length, and the code screens must be
+  checked with 8 boxes. The configuration change itself needs the owner's approval and is not made here.
+- The local stack (`supabase/config.toml`) and the 2026-12-10 Mac acceptance used 6 digits. A hosted acceptance must
+  use 8.
 
 ---
 
@@ -319,6 +380,10 @@ of this branch with `EMAIL_OTP_ENABLED` off. "New app" means a build of this bra
 
 **Rule:** stage 2 only when no existing-app build is still in use. Until then stage 1 stays.
 
+**A "new app" must also match the hosted code length.** The server sends 8-digit codes (section 4.1). A build with the
+flag on and the default `BW_EMAIL_OTP_LENGTH` of 6 refuses every real code in every row above. This is blocker
+BLK-OTP-LENGTH, open.
+
 Reauthentication is unaffected in every row. Its template is a code in all stages, and it is only reached from a
 password change Supabase asks to confirm.
 
@@ -348,7 +413,7 @@ The matrix covers every one of these, not only the owner's phones:
 | # | Step | Owner approval | State |
 |---|---|---|---|
 | 1 | Local verification: mock, widget and guard tests; then the real local stack (Supabase and Mailpit) | download permission for the stack | **mock/widget/guards: done. Local stack: blocked** (no container engine) |
-| 2 | Confirm hosted settings H1–H10; correct the app constants | read-only | not started |
+| 2 | Confirm hosted settings H1–H10; correct the app constants | read-only | **partly done** (2026-12-11, section 4.1): H2, H4 and H6 read, H3 and H5 partly. H1, H7, H9 and H10 open. The length constant is not corrected: BLK-OTP-LENGTH, hosted 8 against the client default 6 |
 | 3 | Back up every hosted template (H1) | read-only | not started |
 | 4 | Approve infrastructure: the Pages project and the `assets` DNS record | yes | not started |
 | 5 | Deploy and validate the logo (`brand-assets/README.md` checks, including the 404 check) | yes | not started |
@@ -417,8 +482,11 @@ fails if it is enabled in the repository.
 Activating it needs, in order:
 
 1. owner approval;
-2. a check of the project's hourly email allowance (H4);
+2. a check of the project's hourly email allowance (H4). Read on 2026-12-11: 30 emails per hour for the whole
+   project. Each password change would use one;
 3. enabling it in the dashboard.
+
+Hosted state on 2026-12-11: **off**, like every other security notification (section 4.1).
 
 A "new sign-in" notice is not prepared: GoTrue has no such template.
 

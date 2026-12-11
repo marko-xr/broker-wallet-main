@@ -11,6 +11,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/constants/constants.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/services/clean_location_service.dart';
@@ -223,7 +224,15 @@ class _MapPickerViewState extends State<MapPickerView> {
       if (placemarks.isNotEmpty) {
         Placemark place = placemarks[0];
         setState(() {
-          _selectedAddress = _formatAddress(place);
+          _selectedAddress = PlaceLabel.compose(
+            <String?>[
+              place.street,
+              place.subLocality,
+              place.locality,
+              place.administrativeArea,
+            ],
+            country: place.country,
+          );
         });
       }
     } catch (e) {
@@ -262,20 +271,6 @@ class _MapPickerViewState extends State<MapPickerView> {
     } catch (e) {
       // Show error to user if needed
     }
-  }
-
-  String _formatAddress(Placemark place) {
-    List<String> addressParts = [];
-
-    if (place.street?.isNotEmpty == true) addressParts.add(place.street!);
-    if (place.subLocality?.isNotEmpty == true)
-      addressParts.add(place.subLocality!);
-    if (place.locality?.isNotEmpty == true) addressParts.add(place.locality!);
-    if (place.administrativeArea?.isNotEmpty == true)
-      addressParts.add(place.administrativeArea!);
-    if (place.country?.isNotEmpty == true) addressParts.add(place.country!);
-
-    return addressParts.join(', ');
   }
 
   Future<void> _searchLocation(String query) async {

@@ -2,6 +2,7 @@ import 'package:broker_wallet/src/constants/map_style.dart';
 import 'package:broker_wallet/src/views/Widgets/favorite_button.dart';
 import 'package:broker_wallet/src/services/optimistic_favorites_service.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/common/utils/map_coordinates.dart';
 import 'package:broker_wallet/src/data/models/ScreensModel/offices_model.dart';
 import 'package:broker_wallet/src/services/ScreenServices/office_service.dart';
@@ -283,7 +284,7 @@ class _OfficesDetailsViewState extends State<OfficesDetailsView>
             : null);
     return DetailsMap(
       title: loc.translate(hasMap ? 'officeLocationOnMap' : 'officeLocation'),
-      address: address,
+      address: address == null ? null : PlaceLabel.clean(address),
       onOpen: hasMap ? _openInMaps : null,
       preview: hasMap ? _buildCachedMiniMap(context) : null,
     );
@@ -335,7 +336,7 @@ class _OfficesDetailsViewState extends State<OfficesDetailsView>
                         _currentOffice.pickUpLongitude!,
                       ),
                       infoWindow: InfoWindow(
-                        title: _currentOffice.pickUpLocation,
+                        title: PlaceLabel.clean(_currentOffice.pickUpLocation),
                       ),
                       onTap: () => _openInMaps(),
                     ),

@@ -2,6 +2,7 @@ import 'package:broker_wallet/src/constants/map_style.dart';
 import 'package:broker_wallet/src/views/Widgets/favorite_button.dart';
 import 'package:broker_wallet/src/services/optimistic_favorites_service.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/common/utils/map_coordinates.dart';
 import 'package:broker_wallet/src/data/models/ScreensModel/watchmen_model.dart';
 import 'package:broker_wallet/src/services/ScreenServices/watchmen_service.dart';
@@ -284,7 +285,7 @@ class _WatchmenDetailsViewState extends State<WatchmenDetailsView>
     return DetailsMap(
       title:
           loc.translate(hasMap ? 'buildingLocationOnMap' : 'buildingLocation'),
-      address: address,
+      address: address == null ? null : PlaceLabel.clean(address),
       onOpen: hasMap ? _openInMaps : null,
       preview: hasMap ? _buildCachedMiniMap(context) : null,
     );
@@ -336,7 +337,8 @@ class _WatchmenDetailsViewState extends State<WatchmenDetailsView>
                         _currentWatchmen.pickUpLongitude!,
                       ),
                       infoWindow: InfoWindow(
-                        title: _currentWatchmen.pickUpLocation,
+                        title: PlaceLabel.clean(
+                            _currentWatchmen.pickUpLocation),
                       ),
                       onTap: () => _openInMaps(),
                     ),

@@ -8,6 +8,7 @@ import '../../common/localization/localization_delegate.dart';
 import '../../common/enums/add_watchmen_mode.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:broker_wallet/src/common/data/place_label.dart';
 
 import '../../data/models/ScreensModel/watchmen_model.dart';
 import '../../services/ScreenServices/watchmen_service.dart';
@@ -243,7 +244,17 @@ class AddWatchmenViewModel extends ChangeNotifier
 
       if (placemarks.isNotEmpty) {
         final placemark = placemarks.first;
-        final address = _formatAddress(placemark);
+        final address = PlaceLabel.compose(
+          <String?>[
+            placemark.street,
+            placemark.subLocality,
+            placemark.locality,
+            placemark.administrativeArea,
+          ],
+          country: placemark.country,
+          fallback: PlaceLabel.coordinates(
+              location.latitude, location.longitude),
+        );
         _pickUpAddress = address;
         _pickUpLocation = address;
         setBuildingLocation(address); // Also update the building location field
@@ -269,26 +280,6 @@ class AddWatchmenViewModel extends ChangeNotifier
   }
 
   // Format address from placemark
-  String _formatAddress(Placemark placemark) {
-    List<String> addressParts = [];
-
-    if (placemark.street != null && placemark.street!.isNotEmpty) {
-      addressParts.add(placemark.street!);
-    }
-    if (placemark.subLocality != null && placemark.subLocality!.isNotEmpty) {
-      addressParts.add(placemark.subLocality!);
-    }
-    if (placemark.locality != null && placemark.locality!.isNotEmpty) {
-      addressParts.add(placemark.locality!);
-    }
-    if (placemark.administrativeArea != null &&
-        placemark.administrativeArea!.isNotEmpty) {
-      addressParts.add(placemark.administrativeArea!);
-    }
-
-    return addressParts.join(', ');
-  }
-
   // ========================= Form Fields =========================
 
   String name = '';

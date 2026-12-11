@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../common/utils/core_entity_error_message.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
@@ -908,7 +909,17 @@ class AddOffersViewModel extends ChangeNotifier
 
       if (placemarks.isNotEmpty) {
         Placemark place = placemarks.first;
-        _pickUpAddress = _formatAddress(place);
+        _pickUpAddress = PlaceLabel.compose(
+          <String?>[
+            place.street,
+            place.subLocality,
+            place.locality,
+            place.administrativeArea,
+          ],
+          country: place.country,
+          fallback: PlaceLabel.coordinates(
+              location.latitude, location.longitude),
+        );
         _pickUpLocation = _pickUpAddress;
       } else {
         _pickUpAddress =
@@ -927,26 +938,6 @@ class AddOffersViewModel extends ChangeNotifier
   void setPickUpLocation(String v) {
     _pickUpLocation = v;
     notifyListeners();
-  }
-
-  /// Format address from placemark
-  String _formatAddress(Placemark placemark) {
-    List<String> addressParts = [];
-
-    if (placemark.name != null && placemark.name!.isNotEmpty) {
-      addressParts.add(placemark.name!);
-    }
-    if (placemark.street != null && placemark.street!.isNotEmpty) {
-      addressParts.add(placemark.street!);
-    }
-    if (placemark.subLocality != null && placemark.subLocality!.isNotEmpty) {
-      addressParts.add(placemark.subLocality!);
-    }
-    if (placemark.locality != null && placemark.locality!.isNotEmpty) {
-      addressParts.add(placemark.locality!);
-    }
-
-    return addressParts.take(3).join(', '); // Limit to first 3 parts
   }
 
   /// Get current location

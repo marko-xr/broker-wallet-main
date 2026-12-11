@@ -2,6 +2,7 @@ import 'package:broker_wallet/src/constants/map_style.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:broker_wallet/src/common/data/room_count.dart';
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/common/utils/map_coordinates.dart';
 import 'package:broker_wallet/src/common/utils/property_display_title.dart';
 import 'package:broker_wallet/src/views/Screens/ViewDetails/offer_details_load_coordinator.dart';
@@ -1189,7 +1190,7 @@ class _OffersDetailsViewState extends State<OffersDetailsView>
                     _currentOffer.pickUpLongitude!,
                   ),
                   infoWindow: InfoWindow(
-                    title: _currentOffer.pickUpLocation,
+                    title: PlaceLabel.clean(_currentOffer.pickUpLocation),
                   ),
                   onTap: () => _openInMaps(),
                 ),

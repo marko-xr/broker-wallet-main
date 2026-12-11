@@ -4,6 +4,7 @@ import '../../common/utils/core_entity_error_message.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/services/phone_input_service.dart';
 import 'package:broker_wallet/src/services/core_entity_quota_bridge.dart';
 import 'package:broker_wallet/src/views/Widgets/pickup_location_widget.dart';
@@ -271,7 +272,17 @@ class AddOfficesViewModel extends ChangeNotifier
 
       if (placemarks.isNotEmpty) {
         Placemark place = placemarks.first;
-        _pickUpAddress = _formatAddress(place);
+        _pickUpAddress = PlaceLabel.compose(
+          <String?>[
+            place.street,
+            place.subLocality,
+            place.locality,
+            place.administrativeArea,
+          ],
+          country: place.country,
+          fallback: PlaceLabel.coordinates(
+              location.latitude, location.longitude),
+        );
         _pickUpLocation = _pickUpAddress;
       } else {
         _pickUpAddress =
@@ -285,20 +296,6 @@ class AddOfficesViewModel extends ChangeNotifier
     }
 
     notifyListeners();
-  }
-
-  String _formatAddress(Placemark place) {
-    List<String> addressParts = [];
-
-    if (place.street?.isNotEmpty == true) addressParts.add(place.street!);
-    if (place.subLocality?.isNotEmpty == true)
-      addressParts.add(place.subLocality!);
-    if (place.locality?.isNotEmpty == true) addressParts.add(place.locality!);
-    if (place.administrativeArea?.isNotEmpty == true)
-      addressParts.add(place.administrativeArea!);
-    if (place.country?.isNotEmpty == true) addressParts.add(place.country!);
-
-    return addressParts.join(', ');
   }
 
   // Clear error

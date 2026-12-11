@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/views/Widgets/avatar_colors.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:broker_wallet/src/common/utils/list_week_keys.dart';
@@ -707,7 +708,8 @@ class _EnhancedWatchmenTile extends StatelessWidget {
                                       Expanded(
                                         child: Text(
                                           watchmen.buildingLocation.isNotEmpty
-                                              ? watchmen.buildingLocation
+                                              ? PlaceLabel.clean(
+                                                  watchmen.buildingLocation)
                                               : loc.translate('noLocation'),
                                           style: texts.bodyMedium?.copyWith(
                                             color: colors.onSurface

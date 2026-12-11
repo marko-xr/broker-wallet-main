@@ -346,6 +346,13 @@ void main() {
       expect(MapLocationMapper.areaAndCity('UAE'), 'UAE');
     });
 
+    test('a short Arabic label keeps its area and city', () {
+      expect(
+        MapLocationMapper.areaAndCity('شارع الشيخ عمار، الحميدية 1، عجمان'),
+        'الحميدية 1، عجمان',
+      );
+    });
+
     test('empty is empty', () {
       expect(MapLocationMapper.areaAndCity(''), '');
       expect(MapLocationMapper.areaAndCity(' , , '), ' , , ');

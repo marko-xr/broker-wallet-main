@@ -432,8 +432,9 @@ abstract final class MapLocationMapper {
   static String areaAndCity(String fullAddress) {
     if (fullAddress.isEmpty) return '';
 
+    final separator = fullAddress.contains('،') ? '، ' : ', ';
     final parts = fullAddress
-        .split(',')
+        .split(RegExp('[,،]'))
         .map((part) => part.trim())
         .where((part) => part.isNotEmpty)
         .toList();
@@ -441,10 +442,12 @@ abstract final class MapLocationMapper {
 
     final meaningful = parts.where(_isMeaningfulPart).toList();
     if (meaningful.length >= 2) {
-      return meaningful.skip(meaningful.length - 2).join(', ');
+      return meaningful.skip(meaningful.length - 2).join(separator);
     }
     if (meaningful.length == 1) return meaningful.first;
-    if (parts.length >= 2) return parts.skip(parts.length - 2).join(', ');
+    if (parts.length >= 2) {
+      return parts.skip(parts.length - 2).join(separator);
+    }
     return parts.last;
   }
 

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/views/Screens/home/quotation/quotation_model.dart';
 import 'package:broker_wallet/src/common/data/owner_location_codec.dart';
 import 'package:broker_wallet/src/common/data/room_count.dart';
@@ -76,8 +77,8 @@ class PropertyShareSource extends ShareSource {
         bathrooms: offer.bathrooms,
         latitude: offer.pickUpLatitude,
         longitude: offer.pickUpLongitude,
-        address: ShareFormat.clean(offer.pickUpAddress) ??
-            ShareFormat.clean(offer.pickUpLocation) ??
+        address: ShareFormat.clean(PlaceLabel.clean(offer.pickUpAddress)) ??
+            ShareFormat.clean(PlaceLabel.clean(offer.pickUpLocation)) ??
             '',
         media: media,
       );
@@ -353,8 +354,8 @@ class OwnerShareSource extends ShareSource {
   String get subjectKey => 'propertyOwner';
 
   String get _address =>
-      ShareFormat.clean(owner.pickUpAddress) ??
-      ShareFormat.clean(owner.pickUpLocation) ??
+      ShareFormat.clean(PlaceLabel.clean(owner.pickUpAddress)) ??
+      ShareFormat.clean(PlaceLabel.clean(owner.pickUpLocation)) ??
       '';
 
   @override
@@ -534,8 +535,8 @@ class WatchmanShareSource extends ShareSource {
   String get subjectKey => 'watchmenDetails';
 
   String get _address =>
-      ShareFormat.clean(watchman.pickUpAddress) ??
-      ShareFormat.clean(watchman.pickUpLocation) ??
+      ShareFormat.clean(PlaceLabel.clean(watchman.pickUpAddress)) ??
+      ShareFormat.clean(PlaceLabel.clean(watchman.pickUpLocation)) ??
       '';
 
   @override
@@ -564,7 +565,8 @@ class WatchmanShareSource extends ShareSource {
   String? sectionDetail(ShareSection section, ShareLabels labels) {
     switch (section) {
       case ShareSection.locationDetails:
-        return ShareFormat.clean(watchman.buildingLocation);
+        return ShareFormat.clean(
+            PlaceLabel.clean(watchman.buildingLocation));
       case ShareSection.contact:
         return ShareFormat.phone(watchman.phoneNumber, labels);
       default:
@@ -589,7 +591,10 @@ class WatchmanShareSource extends ShareSource {
       labels,
       includeLocation: selected.contains(ShareSection.locationDetails),
       includeMap: selected.contains(ShareSection.map),
-      locationLines: [b.line('buildingLocation', watchman.buildingLocation)],
+      locationLines: [
+        b.line('buildingLocation',
+            PlaceLabel.clean(watchman.buildingLocation))
+      ],
       address: _address,
       latitude: watchman.pickUpLatitude,
       longitude: watchman.pickUpLongitude,
@@ -625,8 +630,8 @@ class OfficeShareSource extends ShareSource {
   String get subjectKey => 'officeDetails';
 
   String get _address =>
-      ShareFormat.clean(office.pickUpAddress) ??
-      ShareFormat.clean(office.pickUpLocation) ??
+      ShareFormat.clean(PlaceLabel.clean(office.pickUpAddress)) ??
+      ShareFormat.clean(PlaceLabel.clean(office.pickUpLocation)) ??
       '';
 
   @override

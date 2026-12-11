@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/views/Screens/home/search/search_card_media.dart';
 import 'package:broker_wallet/src/views/Screens/home/search/search_card_media_source.dart';
 import 'package:broker_wallet/src/views/Widgets/custom_map_pin.dart';
@@ -549,7 +550,7 @@ class MapViewViewModel extends ChangeNotifier {
           infoWindow: cluster.hasMultipleItems
               ? InfoWindow(
                   title: _markerTitle(cluster),
-                  snippet: activeItem.address,
+                  snippet: PlaceLabel.clean(activeItem.address),
                 )
               : InfoWindow.noText,
         ),
@@ -569,7 +570,7 @@ class MapViewViewModel extends ChangeNotifier {
           infoWindow: cluster.hasMultipleItems
               ? InfoWindow(
                   title: _markerTitle(cluster),
-                  snippet: activeItem.address,
+                  snippet: PlaceLabel.clean(activeItem.address),
                 )
               : InfoWindow.noText,
         ),
@@ -607,7 +608,7 @@ class MapViewViewModel extends ChangeNotifier {
           infoWindow: cluster.hasMultipleItems
               ? InfoWindow(
                   title: _markerTitle(cluster),
-                  snippet: activeItem.address,
+                  snippet: PlaceLabel.clean(activeItem.address),
                 )
               : InfoWindow.noText,
         ),

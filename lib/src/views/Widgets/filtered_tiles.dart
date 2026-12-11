@@ -1,4 +1,5 @@
 ﻿import 'package:broker_wallet/src/common/utils/images.dart';
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
@@ -1977,7 +1978,8 @@ class FilteredWatchmenTile extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         watchmen.buildingLocation.isNotEmpty
-                                            ? watchmen.buildingLocation
+                                            ? PlaceLabel.clean(
+                                                watchmen.buildingLocation)
                                             : localization
                                                 .translate('noLocation'),
                                         style: texts.bodyMedium?.copyWith(

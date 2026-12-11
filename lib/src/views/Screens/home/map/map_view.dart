@@ -1,3 +1,4 @@
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/constants/map_style.dart';
 import 'package:broker_wallet/src/constants/map_type_cycle.dart';
 import 'package:broker_wallet/src/config/maps_config.dart';
@@ -1026,7 +1027,8 @@ class _LocationCarouselCard extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     MapLocationMapper.areaAndCity(
-                                        locationInfo.address),
+                                        PlaceLabel.clean(
+                                            locationInfo.address)),
                                     style: AppTextStyles.hintText.copyWith(
                                       color: colors.onSurface.withValues(alpha: 0.6),
                                       fontSize: 11, // Reduced from 12

@@ -14,6 +14,7 @@ import 'package:broker_wallet/src/views/Screens/ViewDetails/private_media_galler
 import 'dart:async';
 import 'package:broker_wallet/src/common/localization/localization_delegate.dart';
 import 'package:broker_wallet/src/common/utils/svg_icon.dart';
+import 'package:broker_wallet/src/common/data/place_label.dart';
 import 'package:broker_wallet/src/common/utils/map_coordinates.dart';
 import 'package:broker_wallet/src/data/models/ScreensModel/owners_model.dart';
 import 'package:broker_wallet/src/services/ScreenServices/owner_service.dart';
@@ -571,7 +572,7 @@ class _OwnersDetailsViewState extends State<OwnersDetailsView>
     return DetailsMap(
       title:
           loc.translate(hasMap ? 'propertyLocationOnMap' : 'propertyLocation'),
-      address: address,
+      address: address == null ? null : PlaceLabel.clean(address),
       onOpen: hasMap ? _openInMaps : null,
       preview: hasMap ? _buildCachedMiniMap(context) : null,
     );
@@ -622,7 +623,7 @@ class _OwnersDetailsViewState extends State<OwnersDetailsView>
                     _currentOwner.pickUpLongitude!,
                   ),
                   infoWindow: InfoWindow(
-                    title: _currentOwner.pickUpLocation,
+                    title: PlaceLabel.clean(_currentOwner.pickUpLocation),
                   ),
                   onTap: () => _openInMaps(),
                 ),

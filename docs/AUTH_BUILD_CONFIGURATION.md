@@ -69,19 +69,54 @@ staging *Worker*, which has its own script and its own gate key
 (`cloudflare/workers/r2-profile-upload/staging-acceptance/build_android_staging_acceptance_apk.ps1`); nothing in this
 document changes it.
 
-## 3. A. One-click development (`.vscode/launch.json`)
+## 3. Commands, and A. one-click development
+
+Every switch a build needs lives in one of four committed files under `config/dart_defines/`, read with
+`--dart-define-from-file` by the VS Code configurations and by the commands below alike, so a terminal run and a
+VS Code run of the same purpose get the same settings. The files hold public switches and the public Google client
+identifier only; `test/app/dart_define_profiles_test.dart` keeps secrets, release gates
+(`BW_PUBLIC_RELEASE`, `SUBSCRIPTION_BACKEND`), staging/backend overrides and `BW_ACCEPTANCE_ISOLATED` out of them.
+Maps keys stay in their git-ignored files (`docs/GOOGLE_MAPS_KEYS.md` §4).
+
+| File | Holds | Used by |
+|---|---|---|
+| `mobile_development.json` | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_SIGN_IN_IOS`, `APPLE_SIGN_IN_IOS`, `PHONE_AUTH_ENABLED`, `BW_MAPS_ENV=development` | daily Android and iOS runs |
+| `web_development.json` | `GOOGLE_SIGN_IN_WEB`, `BW_MAPS_ENV=development` | the web on `localhost:8080` |
+| `ios_production.json` | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_SIGN_IN_IOS`, `APPLE_SIGN_IN_IOS`, `BW_MAPS_ENV=production` (phone tabs off, as in Android store mode) | every `flutter build ipa` |
+| `web_production.json` | `BW_MAPS_ENV=production` | `tool/build_web_production.ps1` |
+
+**Why a plain command has neither Maps nor Google sign-in:** every switch is a compile-time constant that defaults
+to off (§1), and `flutter run` / `flutter build` in a terminal do not read `.vscode/launch.json`. Without
+`BW_MAPS_ENV`, Gradle and Xcode put no Maps key in the app and every map shows "Map not available"; a release
+artifact or an archive without it stops at the Maps gate, and `flutter build apk --release` also stops at the signing
+gate while there is no upload key. Pass the file, or use the script, for that purpose.
+
+| Purpose | Command (repository root) |
+|---|---|
+| Daily run, Android or iOS (emulator, simulator, Mac-attached iPhone) | VS Code *Broker Wallet (all sign-in methods)*, or `flutter run --dart-define-from-file=config/dart_defines/mobile_development.json` |
+| Daily run, web (Maps and Google sign-in together) | VS Code *Broker Wallet (web, localhost:8080)*, or `flutter run -d chrome --web-hostname=localhost --web-port=8080 --dart-define-from-file=config/dart_defines/web_development.json --dart-define-from-file=config/maps/web_keys.json` |
+| Debug APK for the Samsung or a tester (production backend, Maps development, keeps data with `adb install -r`) | `pwsh -File tool/build_android_production_apk.ps1` (add `-NoPhoneAuth` for anyone but the owner) |
+| Local release APK (upload key) | `pwsh -File tool/build_android_production_apk.ps1 -Mode store` |
+| Play App Bundle | `pwsh -File tool/build_android_production_apk.ps1 -Mode store -AppBundle` |
+| iOS archive: TestFlight / App Store, or an IPA for an iPhone (Mac) | `flutter build ipa --release --dart-define-from-file=config/dart_defines/ios_production.json` |
+| Production web build (built only, never deployed) | `pwsh -File tool/build_web_production.ps1` (`-GoogleSignIn` once the production return address is registered) |
+
+Notes on the table: the Android script keeps its own explicit defines (`test/android/release_signing_guards_test.dart`
+pins them) with the same client identifier as the files, which a test checks. Every `flutter build ipa` is an Xcode
+*archive*, so the Maps phase accepts only `production` there, whatever the Flutter mode (`--profile` included);
+the iOS production key is restricted to the bundle ID, so it works on any signed copy. The Android development key
+trusts only this PC's debug certificate: an Android build from another computer shows empty maps.
 
 `.vscode/launch.json` is tracked (the `.gitignore` entry excludes the rest of `.vscode/`). It holds public settings
 only; no secret can go in it, and `WORKER_STAGING_KEY` is deliberately absent.
 
 | Configuration | What it turns on |
 |---|---|
-| Broker Wallet (email only) | Nothing. The repository default, for checking what an unconfigured build does |
-| Broker Wallet (all sign-in methods) | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_SIGN_IN_IOS`, `APPLE_SIGN_IN_IOS`, `PHONE_AUTH_ENABLED`, and `BW_MAPS_ENV=development` (needs the development key in git-ignored `android/maps.properties`, or `ios/Flutter/MapsKeys.xcconfig` on the Mac; without it the native build stops with a Maps message: use *email only* there) |
+| Broker Wallet (email only) | Nothing. The repository default, for checking what an unconfigured build does, and the one to use on a machine without the Maps key files (a Maps selection without its key stops the native build) |
+| Broker Wallet (all sign-in methods) | `config/dart_defines/mobile_development.json` (needs the development key in git-ignored `android/maps.properties`, or `ios/Flutter/MapsKeys.xcconfig` on the Mac) |
 | Broker Wallet (all sign-in methods, profile) | the same, profile mode |
-| Broker Wallet (all sign-in methods, release) | the same, release mode. **On Android this configuration now stops at the signing gate** while no upload key exists, which is the intended fail-closed behaviour (`docs/ANDROID_RELEASE_SIGNING.md` §2); use the profile configuration to check release-like performance |
-| Broker Wallet (web, Google, localhost:5000) | `GOOGLE_SIGN_IN_WEB`, pinned to `localhost:5000` |
-| Broker Wallet (web, Maps development, localhost:8080) | `BW_MAPS_ENV=development` and `--dart-define-from-file=config/maps/web_keys.json`, pinned to port 8080, the only port the Web Development key allows. No Google sign-in on this port (the Supabase redirect is registered for 5000 only) |
+| Broker Wallet (all sign-in methods, release) | the same, release mode. **On Android this configuration stops at the signing gate** while no upload key exists, which is the intended fail-closed behaviour (`docs/ANDROID_RELEASE_SIGNING.md` §2); use the profile configuration to check release-like performance. On iOS it runs (a run is not an archive) |
+| Broker Wallet (web, localhost:8080) | `config/dart_defines/web_development.json` and the git-ignored `config/maps/web_keys.json`, pinned to `localhost:8080`: the one origin both the Web Development Maps key and Supabase's Google return address allow (2026-12-11; port 5000 retired) |
 
 One configuration can carry the iOS flags without affecting Android, because both token sources also check the
 platform (`PluginGoogleIdTokenSource.isConfigured` switches on `TargetPlatform`;
@@ -91,14 +126,13 @@ also satisfies App Store guideline 4.8, which the config comment in `supabase_co
 
 Notes that decide whether a run will work:
 
-- **Maps are off unless a configuration names `BW_MAPS_ENV`** (`docs/GOOGLE_MAPS_KEYS.md`). The configurations
-  without it run with every map showing "Map not available", and never contact Google. The release configuration
-  has no Maps selection, so it would stop at the Maps gate too, after the signing gate.
-
-- **The web configuration must stay on `localhost:5000`.** Supabase's Redirect URLs allow exactly
-  `http://localhost:5000/auth/google-callback`; on any other port GoTrue silently sends the browser to the Site URL
-  instead, and the sign-in never completes. A debug `-d web-server` run waits for the Dart Debug extension, which is
-  why this configuration uses `chrome`.
+- **Maps are off unless a build names `BW_MAPS_ENV`** (`docs/GOOGLE_MAPS_KEYS.md`). *Email only* runs with every
+  map showing "Map not available" and never contacts Google; every other configuration names it through its file.
+- **The web runs on `localhost:8080` only** (not `127.0.0.1`). Supabase's Redirect URLs allow exactly
+  `http://localhost:8080/auth/google-callback` (added by the owner 2026-12-11; the older `localhost:5000` entry
+  is no longer used by any configuration), and the Web Development Maps key allows only port 8080. On any other
+  origin GoTrue silently sends the browser to the Site URL and the sign-in never completes. A debug `-d web-server`
+  run waits for the Dart Debug extension, which is why this configuration uses `chrome`.
 - **`flutter run` on the Samsung can wipe app data.** Flutter may uninstall before installing. For anything on the
   real test phone, build an artifact and use `adb install -r --user 0`; keep the VS Code configurations for emulators,
   simulators, the web and the Mac.
@@ -126,13 +160,16 @@ build must carry `GOOGLE_WEB_CLIENT_ID`** (and on an iPhone `APPLE_SIGN_IN_IOS=t
 deletion proofs report themselves unavailable, as §1 explains. Starting the acceptance itself needs the owner's
 separate approval and is not part of this task.
 
-On the Mac, the equivalent for an iPhone is a Profile build with the same flags:
+On the Mac, an iPhone attached to the Mac runs the VS Code *all sign-in methods* configuration (profile or release
+variant; Maps development). An IPA for an iPhone is an archive, so it carries the production settings and the
+production Maps key; add the phone tab only for the owner's own tests:
 
 ```
-flutter build ipa --profile --dart-define=GOOGLE_WEB_CLIENT_ID=<web client id> \
-  --dart-define=GOOGLE_SIGN_IN_IOS=true --dart-define=APPLE_SIGN_IN_IOS=true \
+flutter build ipa --profile --dart-define-from-file=config/dart_defines/ios_production.json \
   --dart-define=PHONE_AUTH_ENABLED=true
 ```
+
+(Before 2026-12-11 this command had no `BW_MAPS_ENV`; the Maps phase now refuses such an archive.)
 
 The store-compliance hook scans the main checkout and can block `flutter build apk` on git-ignored reports; the
 recipe that scopes the scan to the committed tree is in `docs/GOOGLE_SIGN_IN_ANDROID.md` ("Test build and install").
@@ -157,8 +194,11 @@ documented exception for those scopes removes the test-user limit, the warning a
 **iOS.** The repository side is already complete: `ios/Flutter/GoogleSignIn.xcconfig` carries the iOS client ID and is
 included by `Release.xcconfig` as well as `Debug.xcconfig` (Profile resolves through Release), `Info.plist` derives
 both `GIDClientID` and the Google URL scheme from that one value, and `Runner.entitlements` carries
-`com.apple.developer.applesignin`. A TestFlight or App Store archive therefore needs no repository change — only the
-two defines, distribution signing on the Mac, and the Apple console work in §6. `aps-environment` is `development` in
+`com.apple.developer.applesignin`. A TestFlight or App Store archive therefore needs no repository change — only
+`flutter build ipa --release --dart-define-from-file=config/dart_defines/ios_production.json` (the two sign-in
+switches plus `BW_MAPS_ENV=production`, without which the *Google Maps Key* phase refuses the archive), the
+git-ignored `ios/Flutter/MapsKeys.xcconfig` with the production value, distribution signing on the Mac, and the
+Apple console work in §6. `aps-environment` is `development` in
 the entitlements file; an App Store or TestFlight export with automatic signing re-signs it to `production`, which has
 never been verified on a real archive.
 
@@ -204,10 +244,10 @@ Staging and production are the same project, so everything here is a production 
 
 | | |
 |---|---|
-| **Verified** (owner-applied; mostly not read back by an agent) | Google provider on, Client IDs = Web then iOS, **"Skip nonce check" OFF**. Apple provider on, Client IDs = `com.nmodigital.brokerwallet`, no OAuth secret (native only). Phone provider on (confirmations required, 6 digits, 600 s, 60 s resend, 10 SMS/h) with the Send SMS hook pointing at `send-whatsapp-otp`. Redirect URLs: `brokerwallet://auth/callback`, `brokerwallet://auth/reset-password`, `http://localhost:5000/auth/google-callback`. Migrations `20261201120000` (OTP ledger) and `20261202120000` (deletion) applied |
+| **Verified** (owner-applied; mostly not read back by an agent) | Google provider on, Client IDs = Web then iOS, **"Skip nonce check" OFF**. Apple provider on, Client IDs = `com.nmodigital.brokerwallet`, no OAuth secret (native only). Phone provider on (confirmations required, 6 digits, 600 s, 60 s resend, 10 SMS/h) with the Send SMS hook pointing at `send-whatsapp-otp`. Redirect URLs: `brokerwallet://auth/callback`, `brokerwallet://auth/reset-password`, `http://localhost:5000/auth/google-callback`, and `http://localhost:8080/auth/google-callback` (owner-added 2026-12-11; the 5000 entry is no longer used and may be removed after the 8080 sign-in is confirmed). Migrations `20261201120000` (OTP ledger) and `20261202120000` (deletion) applied |
 | **Missing or unverified** | The **production web return address** (for example `https://app.brokerwallet.ae/auth/google-callback`) is not in Redirect URLs, so a deployed web build's Google sign-in would silently land on the Site URL. The Site URL itself is not recorded. Model X / B1 phone migrations are **not** applied. The subscription migration is not applied, which is what keeps `BW_PUBLIC_RELEASE` unusable |
 | **Manual work** | Add the production web return address when the web host is decided; leave "Skip nonce check" OFF; apply B1/Model X only as their own approved steps |
-| **When** | Now: nothing for Android or iOS development. The web entry already covers `localhost:5000`. Before a web release: the production address |
+| **When** | Now: nothing for Android or iOS development. The web entry covers `localhost:8080`. Before a web release: the production address |
 | **Separate approval** | Yes for every item: each is a hosted write on the production project |
 
 ### 6.5 WhatsApp OTP — Meta and the Edge Function

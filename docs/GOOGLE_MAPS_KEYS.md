@@ -67,10 +67,10 @@ Consequences to know before testing:
 - A debug build from **another** computer has another debug certificate, so the Development key refuses it.
 - A production-selected debug build is accepted by the build (the gate prints a note) but shows empty tiles: the
   Production key does not trust the debug certificate.
-- The Web Development key allows port **8080** only. The existing web Google sign-in launch uses port **5000**, the
-  only port registered as a Supabase redirect. So today a web session has **either** maps (8080) **or** Google
-  sign-in (5000). Resolving it needs one hosted change, the owner's choice: add `localhost:5000` to the Web
-  Development key's referrers, or register `http://localhost:8080/auth/google-callback` in Supabase.
+- The Web Development key allows port **8080** only, and since 2026-12-11 that is the one local web port: the owner
+  registered `http://localhost:8080/auth/google-callback` in Supabase's Redirect URLs (owner decision: 8080
+  canonical; the Maps key restriction stayed as it was), and the single web launch serves Maps and Google sign-in
+  there. Use `localhost`, not `127.0.0.1`: only the `localhost` return address is registered.
 
 ## 3. Where each platform reads its key
 
@@ -105,18 +105,22 @@ console (*APIs & Services → Credentials*, project `broker-wallet`) straight in
 
 1. Copy `android/maps.properties.example` to `android/maps.properties`.
 2. Fill `BW_MAPS_ANDROID_API_KEY_DEVELOPMENT=` (and `..._PRODUCTION=` only on a machine that builds store artifacts).
-3. Run the launch configuration *Broker Wallet (all sign-in methods)*: since 2026-12-11 it, and its profile and
-   release variants, select `BW_MAPS_ENV=development`. Or `flutter run --dart-define=BW_MAPS_ENV=development …`.
+3. Run the launch configuration *Broker Wallet (all sign-in methods)*: it, and its profile and release variants,
+   read `config/dart_defines/mobile_development.json`, which selects `BW_MAPS_ENV=development`. In a terminal:
+   `flutter run --dart-define-from-file=config/dart_defines/mobile_development.json`.
    The Gradle output names the environment in use. *Broker Wallet (email only)* stays the unconfigured build, without
    Maps: the one to use on a machine that has no key file yet (a selection without its key stops the build).
 
 **Web (Windows):**
 
 1. Copy `config/maps/web_keys.example.json` to `config/maps/web_keys.json`; fill the development value.
-2. Run the launch configuration *Broker Wallet (web, Maps development, localhost:8080)*
-   (`--web-port=8080 --dart-define=BW_MAPS_ENV=development --dart-define-from-file=config/maps/web_keys.json`).
-3. A hosted production web build uses `BW_MAPS_ENV=production` with the production value in that file on the build
-   machine; the development value is then not compiled in.
+2. Run the launch configuration *Broker Wallet (web, localhost:8080)* (Maps and Google sign-in;
+   `config/dart_defines/web_development.json` plus `--dart-define-from-file=config/maps/web_keys.json`).
+3. A production web build: `pwsh -File tool/build_web_production.ps1`. It checks the production value in that file
+   (present, well formed, not retired, not the development value; never shown), builds with
+   `config/dart_defines/web_production.json`, then checks that the built site holds the production key and not the
+   development one. It never deploys. `-GoogleSignIn` adds web Google sign-in, once the production return address
+   is in Supabase (`docs/GOOGLE_SIGN_IN_WEB.md`).
 
 **iOS (Mac):** see §9.
 
@@ -272,6 +276,24 @@ not install, observe or itemise it. Not verified by the agent: tilt, Arabic/RTL 
 the maps (the account ran in English, light), a signed archive (signing is a separate matter; the gate and the key
 are what this checks).
 
+## 8b. One web port and one set of build settings (Windows, 2026-12-11)
+
+The owner made `localhost:8080` the one local web port and registered
+`http://localhost:8080/auth/google-callback` in Supabase's Redirect URLs (the Maps key restriction stayed as it was).
+The build switches moved into `config/dart_defines/` (`docs/AUTH_BUILD_CONFIGURATION.md` §3).
+
+| Check | Result |
+|---|---|
+| Web release build from `web_development.json` + `web_keys.json`, served on `http://localhost:8080` (built-in browser) | Maps JavaScript API loaded once before sign-in |
+| Google sign-in from the app's Sign-in screen | Supabase sent the browser to Google with `flow_type=pkce` and `redirect_to=http://localhost:8080/auth/google-callback` (accepted, no fallback to the Site URL); the **owner** signed in on Google's page; the browser came back to `localhost:8080`, the code was consumed (not left in the address), the session was stored (`FlutterSecureStorage.supabase.auth.token`, `flutter.is_authenticated`; key names only were read) and the app opened Home |
+| Map in that signed-in session | Hybrid, 10 real tiles, no `gm_authFailure`, one Maps script. That account had no places, so no markers to check here (markers were checked in §8 with another account) |
+| Console | two 401 responses from the page load **before** sign-in (unauthenticated requests); none after |
+| Android debug APK built with `--dart-define-from-file=config/dart_defines/mobile_development.json` | Gradle: "Maps environment development"; merged manifest holds the development key (compared with the local file, not shown) |
+| `tool/build_web_production.ps1` (output in a scratch folder, then deleted) | key checks passed; built; production key in 1 file, development key in none; nothing deployed |
+
+Not verified: the VS Code debug launch itself (`flutter run -d chrome`, which the agent cannot drive; same files and
+port as the release build above), iOS with the define files (Mac; Xcode reads the same `DART_DEFINES`).
+
 ## 9. Device acceptance handoff
 
 Nothing here claims Android or iOS acceptance: Windows has no emulator and cannot build iOS. Record each result as
@@ -328,7 +350,7 @@ sandboxing is off in all three configurations. Not checked: an Xcode build, `GMS
 |---|---|---|
 | 1 | Android, web and iOS values entered (2026-12-11); web and iOS simulator live checks passed (§8, §8a); the Samsung "Map not available" cause found and fixed in code (§8). Samsung owner-reported working after that fix. Still: the Android compass position (Android keeps no map padding: rotate the Home map and the picker map and check that the top-left compass is visible and turns the map back to north), and on the iPhone, which the owner reports working in Release, tilt, Arabic and dark mode | owner |
 | 2 | Upload-key APKs have no matching key (§2) | owner decision (hosted) |
-| 3 | Web port 5000 (Google sign-in) vs 8080 (Maps) (§2) | owner decision (hosted) |
+| 3 | Web port: **decided 2026-12-11**, 8080 for Maps and Google sign-in (§2); the unused Supabase `localhost:5000` return address may be removed | owner (optional clean-up) |
 | 4 | Retire the old key after acceptance (§6) | owner |
 | 5 | Native marker clustering for very large portfolios | MAPS-CLUSTER-NATIVE, needs UX approval |
 | 6 | The staging acceptance script builds without Maps (deliberate; add `BW_MAPS_ENV` only if a staging map check is wanted) | owner decision |

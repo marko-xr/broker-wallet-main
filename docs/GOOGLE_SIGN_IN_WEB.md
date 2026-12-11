@@ -5,6 +5,10 @@ Task 02A.3, 2026-11-30, on **`feature/auth-google-web`**, cut from the developme
 commit (browser acceptance record, the corrected phone-track provider guard). Merged locally into
 `integration/broker-wallet-development` with an explicit merge commit (not pushed).
 
+Local origin since 2026-12-11: **`http://localhost:8080`** (one web launch with Maps; the owner registered
+`http://localhost:8080/auth/google-callback` in Supabase, and a Google sign-in there was checked live,
+`docs/GOOGLE_MAPS_KEYS.md` §8b). The 2026-11-30 acceptance below ran on `localhost:5000`, which no configuration uses now.
+
 Status (2026-11-30): **CODE + LOCAL_TESTED + OWNER-VERIFIED in a real browser for the tested scenarios** (Chrome and
 the desktop app's built-in browser, `http://localhost:5000`, release web build with `GOOGLE_SIGN_IN_WEB=true`; see
 "Browser acceptance" below). The hosted settings it needs for that local origin were completed by the owner (Owner

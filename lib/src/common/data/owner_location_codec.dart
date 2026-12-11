@@ -92,10 +92,10 @@ class OwnerLocationCodec {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return null;
     for (final language in _languages) {
-      final prefix = _strictEncoding(city, areaKey, language);
-      if (prefix == null) continue;
-      final rest = _detailAfter(trimmed, prefix.toLowerCase());
-      if (rest != null) return rest;
+      for (final prefix in _strictEncodings(city, areaKey, language)) {
+        final rest = _detailAfter(trimmed, prefix.toLowerCase());
+        if (rest != null) return rest;
+      }
     }
     return null;
   }
@@ -103,19 +103,32 @@ class OwnerLocationCodec {
   String _label(String key, String language) =>
       _lookup(language, key) ?? _lookup('en', key) ?? key;
 
-  /// `Area, City` / `City` using only [language]'s own labels; null when a
-  /// label is missing, so a language that is not loaded never matches.
-  String? _strictEncoding(String city, String? areaKey, String language) {
+  /// The names [areaKey] has in [language]: the current one first, then any
+  /// former one ([UaeAreaCatalog.formerAreaLabels]).
+  Iterable<String> _areaLabels(
+          String areaLabel, String areaKey, String language) =>
+      <String>{
+        areaLabel,
+        ...?UaeAreaCatalog.formerAreaLabels[language]?[areaKey],
+      };
+
+  /// `Area, City` / `City` using only [language]'s own labels (an area's
+  /// former names included); empty when a label is missing, so a language that
+  /// is not loaded never matches.
+  List<String> _strictEncodings(String city, String? areaKey, String language) {
     final cityLabel = _lookup(language, UaeAreaCatalog.cityKey(city));
-    if (cityLabel == null || cityLabel.isEmpty) return null;
-    if (areaKey == null || areaKey.isEmpty) return cityLabel;
+    if (cityLabel == null || cityLabel.isEmpty) return const <String>[];
+    if (areaKey == null || areaKey.isEmpty) return <String>[cityLabel];
     final areaLabel = _lookup(language, areaKey);
-    if (areaLabel == null || areaLabel.isEmpty) return null;
-    return '$areaLabel, $cityLabel';
+    if (areaLabel == null || areaLabel.isEmpty) return const <String>[];
+    return <String>[
+      for (final label in _areaLabels(areaLabel, areaKey, language))
+        '$label, $cityLabel',
+    ];
   }
 
-  /// Every `Area, City` and `City` text the app can write, in each language,
-  /// longest first so the most specific one wins.
+  /// Every `Area, City` and `City` text the app writes or once wrote, in each
+  /// language, longest first so the most specific one wins.
   List<_Encoding> _encodings() {
     final cached = _cache;
     if (cached != null) return cached;
@@ -136,9 +149,11 @@ class OwnerLocationCodec {
         for (final areaKey in areaKeys) {
           final areaLabel = _lookup(language, areaKey);
           if (areaLabel == null || areaLabel.isEmpty) continue;
-          all.add(
-            _Encoding('$areaLabel, $cityLabel'.toLowerCase(), city, areaKey),
-          );
+          for (final label in _areaLabels(areaLabel, areaKey, language)) {
+            all.add(
+              _Encoding('$label, $cityLabel'.toLowerCase(), city, areaKey),
+            );
+          }
         }
       }
       if (hasLabels) loadedLanguages++;

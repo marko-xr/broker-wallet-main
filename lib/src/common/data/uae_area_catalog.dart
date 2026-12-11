@@ -80,6 +80,42 @@ abstract final class UaeAreaCatalog {
     ],
   };
 
+  /// Area names, per language, that earlier versions of the app wrote into an
+  /// Owner's location before the name was corrected (2026-12-11: Arabic
+  /// transliterations, stretching tatweel and vowel marks replaced by the real
+  /// Arabic name). A saved location keeps the text it was written with, so
+  /// reading still recognises these as their area (see OwnerLocationCodec).
+  /// The app never writes them, and none is another area's name in its city.
+  static const Map<String, Map<String, List<String>>> formerAreaLabels = {
+    'ar': {
+      'alSufouh': ['السفوح'],
+      'arjan': ['الأرجان'],
+      'dubaiHarbour': ['ميناء دبي'],
+      'alMina': ['المينا'],
+      'mussafah': ['مصـفـح'],
+      'alMuroor': ['المُرور'],
+      'alMuroorUAQ': ['المُرور'],
+      'alNahdaSharjah': ['النهضة'],
+      'alGharayen': ['الغرايين'],
+      'sharjahIndustrialArea': ['المنطقة الصناعية الشارقة'],
+      'alSawan': ['السوان'],
+      'alZahra': ['الزهرة'],
+      'ajmanIndustrialArea': ['المنطقة الصناعية عجمان'],
+      'alDhait': ['الضـيـت', 'الضيت'],
+      'merashid': ['مراشد'],
+      'dadna': ['دادنا'],
+      'madhab': ['المضب'],
+      'alRaafa': ['الرفاعة'],
+      'alKhorUAQ': ['الخـور', 'الخَور'],
+      'ummaquwainIndustrialArea': ['المنطقة الصناعية أم القيوين'],
+      'alSarooj': ['السروج'],
+      'remah': ['الرمح'],
+      'neima': ['نعيمة'],
+      'alAinIndustrialArea': ['المنطقة الصناعية العين'],
+      'alLulayyah': ['اللولية'],
+    },
+  };
+
   static const Map<String, List<String>> _offered = {
     'Dubai': _dubai,
     'Abu Dhabi': _abuDhabi,

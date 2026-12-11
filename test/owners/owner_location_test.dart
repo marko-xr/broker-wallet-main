@@ -576,6 +576,72 @@ void main() {
       expect(codec.decode('Al Ain')?.areaKey, isNull);
     });
 
+    test('an area\'s former Arabic name still reads back as that area', () {
+      var checked = 0;
+      for (final city in UaeAreaCatalog.supportedCities) {
+        final cityLabel = ar[UaeAreaCatalog.cityKey(city)] as String;
+        for (final areaKey in <String>[
+          ...UaeAreaCatalog.areasFor(city),
+          ...?UaeAreaCatalog.legacyOnlyAreas[city],
+        ]) {
+          for (final former in UaeAreaCatalog.formerAreaLabels['ar']
+                  ?[areaKey] ??
+              const <String>[]) {
+            final saved = '$former, $cityLabel, villa 7';
+            final parts = codec.decode(saved);
+            expect(parts?.city, city, reason: saved);
+            expect(parts?.areaKey, areaKey, reason: saved);
+            expect(parts?.detail, 'villa 7', reason: saved);
+            expect(
+                codec.detailOf(saved, city: city, areaKey: areaKey), 'villa 7',
+                reason: saved);
+            checked++;
+          }
+        }
+      }
+      expect(checked, greaterThanOrEqualTo(27),
+          reason: 'every former name belongs to an area of a city');
+    });
+
+    test('a former name is never written and never another area\'s name', () {
+      for (final city in UaeAreaCatalog.supportedCities) {
+        final areaKeys = <String>[
+          ...UaeAreaCatalog.areasFor(city),
+          ...?UaeAreaCatalog.legacyOnlyAreas[city],
+        ];
+        final current = {for (final k in areaKeys) ar[k] as String: k};
+        final formerOwner = <String, String>{};
+        for (final areaKey in areaKeys) {
+          final formers =
+              UaeAreaCatalog.formerAreaLabels['ar']?[areaKey] ?? const [];
+          final written =
+              codec.encode(city: city, areaKey: areaKey, language: 'ar');
+          for (final former in formers) {
+            expect(written.startsWith('$former,'), isFalse,
+                reason: '$city/$areaKey writes "$written"');
+            expect(current[former], isNull,
+                reason: '"$former" is $city/${current[former]}\'s name');
+            expect(formerOwner[former], isNull,
+                reason: '"$former" is a former name of two areas');
+            formerOwner[former] = areaKey;
+          }
+        }
+      }
+    });
+
+    test('an Arabic area name carries no stretching or vowel marks', () {
+      final marks = RegExp('[ـً-ْ]');
+      for (final city in UaeAreaCatalog.supportedCities) {
+        for (final areaKey in <String>[
+          ...UaeAreaCatalog.areasFor(city),
+          ...?UaeAreaCatalog.legacyOnlyAreas[city],
+        ]) {
+          final label = ar[areaKey] as String;
+          expect(marks.hasMatch(label), isFalse, reason: '$areaKey: "$label"');
+        }
+      }
+    });
+
     test('a language that is not loaded never matches and never throws', () {
       final englishOnly = OwnerLocationCodec(
         lookup: (language, key) => language == 'en' ? en[key] as String? : null,
@@ -796,6 +862,14 @@ void main() {
       final vm = _vm(saved: 'Al Shabiya, Umm Al Quwain');
       expect(vm.locationCity, 'Umm Al Quwain');
       expect(vm.locationAreaKeys, ['alShabiya']);
+    });
+
+    test('a location saved under an area\'s former Arabic name restores', () {
+      final saved = 'السفوح, ${ar['dubai']}, villa 7';
+      final vm = _vm(saved: saved);
+      expect(vm.locationCity, 'Dubai');
+      expect(vm.locationAreaKeys, ['alSufouh']);
+      expect(vm.propertyLocation, saved, reason: 'the text is not rewritten');
     });
 
     test('a location the owner typed is kept exactly and shows no choice', () {

@@ -31,7 +31,9 @@ acceptance with a real provider.
 
 A run that shows the finding is not a pass. Likewise, `server_acceptance.py` prints `FINDING SEC-RECOVERY-CLAIM`
 apart from its pass count; that weakness needs a security review before production acceptance
-(`docs/CURRENT_CHECKPOINT.md`).
+(`docs/CURRENT_CHECKPOINT.md`). Fix R1 (migration `20261211120000`) does **not** change this probe's result. The
+probe uses a recovery CODE, which Supabase Auth labels `amr=otp`, and R1 refuses only `amr=recovery`
+(`docs/SEC_RECOVERY_CLAIM.md`).
 
 ## Privileged fixtures
 

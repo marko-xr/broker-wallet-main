@@ -1,12 +1,11 @@
 // The payload rule: what the native share sheet is handed for a prepared batch.
 //
 // Pure logic, no phone. The rule: no file is the message alone; one file is the
-// file with its message; two or more photos, or two or more videos, are ONE
-// homogeneous batch of exactly those files with NO message in the request (the
-// message is copied once by the flow instead); a mix of photos and videos is
-// never a batch; a platform that takes the whole selection in one system share
-// gets every file and the message. A batch is never declared to be anything it is
-// not. These tests do not exercise any receiving app.
+// file with its message; two or more photos and videos, in any mix, are ONE
+// batch of exactly those files with NO message in the request (the message is
+// copied once by the flow instead); a platform that takes the whole selection in
+// one system share gets every file and the message. These tests do not exercise
+// any receiving app.
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,7 +29,7 @@ PreparedShareFile _pdf(int n) => _file('Doc-0$n.pdf', 'application/pdf');
 
 SharePayload _plan(
   List<PreparedShareFile> files, {
-  ShareDelivery delivery = ShareDelivery.familyBatches,
+  ShareDelivery delivery = ShareDelivery.singleBatch,
   String? text = _message,
 }) =>
     SharePayload.plan(
@@ -46,7 +45,6 @@ void main() {
       final payload = _plan(const <PreparedShareFile>[]);
       expect(payload.kind, SharePayloadKind.textOnly);
       expect(payload.isMediaBatch, isFalse);
-      expect(payload.isLaunchable, isTrue);
       final request = payload.toRequest(null);
       expect(request.text, _message);
       expect(request.subject, _subject);
@@ -75,12 +73,11 @@ void main() {
     });
   });
 
-  group('several photos, or several videos: one homogeneous batch', () {
+  group('several photos and videos: one batch', () {
     test('several images are files only, in the order prepared', () {
       final payload = _plan(<PreparedShareFile>[_jpg(1), _png(2), _jpg(3)]);
       expect(payload.kind, SharePayloadKind.mediaBatch);
       expect(payload.isMediaBatch, isTrue);
-      expect(payload.isLaunchable, isTrue);
       final request = payload.toRequest(null);
       expect(request.mediaBatch, isTrue);
       expect(request.text, isNull,
@@ -127,8 +124,8 @@ void main() {
     });
   });
 
-  group('photos and videos in one batch are refused, never relabelled', () {
-    test('a mix is an inconsistent batch that is not launchable', () {
+  group('photos and videos together: one batch, never split', () {
+    test('a mix is one batch of every file, in order, with no message', () {
       for (final files in <List<PreparedShareFile>>[
         <PreparedShareFile>[_jpg(1), _mp4(2)],
         <PreparedShareFile>[_jpg(1), _jpg(2), _mp4(3)],
@@ -136,12 +133,19 @@ void main() {
         <PreparedShareFile>[_jpg(1), _mp4(2), _png(3), _mov(4)],
       ]) {
         final payload = _plan(files);
-        expect(payload.kind, SharePayloadKind.inconsistentBatch);
-        expect(payload.isLaunchable, isFalse);
-        expect(payload.isMediaBatch, isFalse,
-            reason: 'never handed to the batch transport');
-        expect(payload.toRequest(null).text, isNull);
-        expect(payload.toRequest(null).mediaBatch, isFalse);
+        expect(payload.kind, SharePayloadKind.mediaBatch);
+        expect(payload.isMediaBatch, isTrue);
+        final request = payload.toRequest(null);
+        expect(request.mediaBatch, isTrue,
+            reason: 'handed to the batch transport in one request');
+        expect(request.text, isNull,
+            reason: 'the message is copied, never sent beside the files');
+        expect(request.subject, isNull);
+        expect(request.files.map((f) => f.name).toList(),
+            files.map((f) => f.name).toList(),
+            reason: 'every file, each with its own type, in the order chosen');
+        expect(request.files.map((f) => f.mimeType).toList(),
+            files.map((f) => f.mimeType).toList());
       }
     });
   });
@@ -159,7 +163,6 @@ void main() {
       final payload = _plan(<PreparedShareFile>[_jpg(1), _pdf(2)]);
       expect(payload.kind, SharePayloadKind.filesWithText);
       expect(payload.toRequest(null).mediaBatch, isFalse);
-      expect(payload.isLaunchable, isTrue);
     });
   });
 
@@ -172,7 +175,6 @@ void main() {
       ]) {
         final payload = _plan(files, delivery: ShareDelivery.wholeSelection);
         expect(payload.kind, SharePayloadKind.filesWithText);
-        expect(payload.isLaunchable, isTrue);
         final request = payload.toRequest(null);
         expect(request.text, _message);
         expect(request.mediaBatch, isFalse,

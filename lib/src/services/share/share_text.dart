@@ -26,6 +26,17 @@ class ShareTextBuilder {
     return '• $label: $text';
   }
 
+  /// `• Label:` with [value] alone on the line below, for a value too long to
+  /// sit beside its label, such as a link: beside it, it would start on the
+  /// label's line and break onto the next. Null when the label or the value is
+  /// missing.
+  String? lineBelow(String labelKey, String? value) {
+    final text = ShareFormat.clean(value);
+    final label = labels.maybe(labelKey);
+    if (text == null || label == null) return null;
+    return '• $label:\n$text';
+  }
+
   /// A section: `🏡 Heading:` and its lines. Skipped when it has no lines.
   void section(String emoji, String headingKey, Iterable<String?> lines) {
     final body = <String>[

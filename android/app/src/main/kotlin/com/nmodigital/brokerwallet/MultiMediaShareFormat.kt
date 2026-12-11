@@ -15,12 +15,12 @@ internal object MultiMediaShareFormat {
      *
      * Every type identical gives that exact type. Different types of one family
      * (several image formats, or several video formats) give `family/slash-star`.
-     * Nothing else is a batch: files of two families, or a type that is not
-     * shaped like `type/subtype`, are refused with an [IllegalArgumentException].
-     * A batch is never declared as a family it is not, nor as all types: Flutter
-     * hands over photos and videos as separate homogeneous batches, so a mix
-     * reaching this point is a mistake, not something to be labelled to suit a
-     * receiver.
+     * Photos and videos together give the all-types wildcard, the honest type of
+     * a mix; the `ClipDescription` still lists every real type, and the request
+     * carries no message (a message beside an all-types batch makes WhatsApp take
+     * the share as text). Anything else, a type of another family or one that is
+     * not shaped like `type/subtype`, is refused with an [IllegalArgumentException].
+     * A batch is never declared as a family it is not.
      */
     fun commonMimeType(mimeTypes: List<String>): String {
         val types = normalized(mimeTypes)
@@ -28,11 +28,18 @@ internal object MultiMediaShareFormat {
         val first = types.first()
         if (types.all { it == first }) return first
         val families = types.map { family(it) }.toSet()
-        require(families.size == 1 && families.first() != "*") {
-            "a batch is one family"
+        if (families == MEDIA_FAMILIES) return ALL_TYPES
+        require(families.size == 1 && families.first() in MEDIA_FAMILIES) {
+            "a batch is photos and videos"
         }
         return "${families.first()}/*"
     }
+
+    /** The two families a batch is made of. */
+    private val MEDIA_FAMILIES = setOf("image", "video")
+
+    /** The declared type of a batch that mixes photos and videos. */
+    const val ALL_TYPES = "*/*"
 
     /** `image` for `image/jpeg`; `*` for anything that is not `type/subtype`. */
     fun family(mimeType: String): String {

@@ -13,7 +13,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -794,8 +793,6 @@ void main() {
     });
 
     const noteKey = ValueKey<String>('share-details-note');
-    const twoStepKey = ValueKey<String>('share-two-step-note');
-    const statusKey = ValueKey<String>('share-step-status');
 
     // Two videos and nothing else: a family of its own, so a share of them can be
     // held open at a download and observed phase by phase.
@@ -812,26 +809,29 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    group('photos and videos chosen together: two steps, one choice', () {
+    group('photos and videos chosen together: one share, one choice', () {
       testWidgets(
-          'the real breakdown and a note that it is two steps are shown before '
-          'sharing, and nothing is asked', (tester) async {
+          'the real breakdown and the copy notice are shown before sharing, '
+          'the button stays one short Share, and nothing is asked',
+          (tester) async {
         engine = newEngine(area, sink,
             client: net.client(), clipboard: FakeShareClipboard());
         await openDialog(tester, twoPhotosAndAVideo());
         expect(
             find.byKey(const ValueKey('share-media-breakdown')), findsNothing,
             reason: 'only photos are chosen at first');
-        expect(find.byKey(twoStepKey), findsNothing);
 
         await selectVideo(tester);
 
         expect(find.text('3 of 3 selected'), findsOneWidget);
         expect(find.text('Photos: 2 · Videos: 1'), findsOneWidget);
-        expect(find.byKey(twoStepKey), findsOneWidget);
-        expect(find.text(enArb['shareTwoStepNote'] as String), findsOneWidget);
         expect(find.byKey(noteKey), findsOneWidget);
-        // Nothing here is a question: no choice, no second selection.
+        expect(
+            find.text(enArb['shareDetailsCopyNote'] as String), findsOneWidget);
+        expect(find.text('Share'), findsOneWidget,
+            reason: 'one short verb; the notice says the rest');
+        // Nothing here is a question, and nothing is left for a second step.
+        expect(find.text('Continue'), findsNothing);
         expect(find.text('Share photos (2)'), findsNothing);
         expect(find.text('Share videos (1)'), findsNothing);
         expect(find.text('Back'), findsNothing);
@@ -840,9 +840,8 @@ void main() {
       });
 
       testWidgets(
-          'Share hands over the photos; the dialog stays, says the videos are '
-          'ready, and the next tap on Continue sends only them',
-          (tester) async {
+          'one Share hands over the photos and the video together, copies the '
+          'details once, and closes the dialog', (tester) async {
         net.bodies[_linkB] = mp4Bytes();
         final clipboard = FakeShareClipboard();
         engine =
@@ -850,9 +849,7 @@ void main() {
         final source = twoPhotosAndAVideo();
         await openDialog(tester, source);
         await selectVideo(tester);
-        expect(find.text('Share'), findsOneWidget);
 
-        // Step one.
         await tapAt(tester, find.byKey(_submit));
         await tester.pump();
         await realUntil(tester, () => sink.requests.isNotEmpty);
@@ -860,89 +857,49 @@ void main() {
 
         expect(sink.requests, hasLength(1), reason: 'one external share');
         expect(sink.nativeRequests, hasLength(1));
-        final photos = sink.requests.single;
-        expect(photos.files.map((f) => f.mimeType).toList(),
-            <String>['image/jpeg', 'image/jpeg']);
-        expect(photos.text, isNull);
-        expect(net.requested, isEmpty, reason: 'the video is not fetched yet');
+        final sent = sink.requests.single;
+        expect(sent.mediaBatch, isTrue);
+        expect(sent.files.map((f) => f.mimeType).toList(),
+            <String>['image/jpeg', 'image/jpeg', 'video/mp4']);
+        expect(sent.text, isNull);
+        expect(net.requested, <String>[_linkB]);
         expect(clipboard.copied, <String>[
           source.composeText(source.defaultSelection, labelsIn('en'))!,
         ]);
+        expect(find.byType(ShareOptionsDialog), findsNothing,
+            reason: 'nothing is left to share: the dialog closes');
 
-        // The dialog is still here: the choice is as it was, the status is
-        // said, and the button now continues.
-        expect(find.byType(ShareOptionsDialog), findsOneWidget);
-        expect(find.text('3 of 3 selected'), findsOneWidget,
-            reason: 'sharing does not change the master selection');
-        expect(find.byKey(statusKey), findsOneWidget);
-        expect(
-            find.text(enArb['shareStepVideosReady'] as String), findsOneWidget);
-        expect(find.byKey(twoStepKey), findsNothing);
-        expect(find.text('Continue'), findsOneWidget);
-        expect(find.text('Share'), findsNothing);
-        expect(submitAction(tester), isNotNull);
-
-        // Nothing starts the second step by itself.
+        // Nothing is sent afterwards.
         await realTime(tester, milliseconds: 600);
         await tester.pumpAndSettle();
         expect(sink.requests, hasLength(1));
-        expect(net.requested, isEmpty);
-
-        // Step two: a double tap on Continue still sends once.
-        await tester.tap(find.byKey(_submit));
-        await tester.tap(find.byKey(_submit), warnIfMissed: false);
-        await tester.pump();
-        await realUntil(tester, () => sink.requests.length == 2);
-        await tester.pumpAndSettle();
-
-        expect(sink.requests, hasLength(2));
-        final video = sink.requests.last;
-        expect(
-            video.files.map((f) => f.mimeType).toList(), <String>['video/mp4']);
-        expect(video.text, isNotNull,
-            reason: 'one video goes with its message');
-        expect(video.mediaBatch, isFalse);
-        expect(net.requested, <String>[_linkB], reason: 'only the video');
-        expect(clipboard.attempts, 1, reason: 'the details are copied once');
-        expect(find.byType(ShareOptionsDialog), findsNothing,
-            reason: 'the last step is the end of the share');
+        expect(clipboard.attempts, 1);
       });
 
-      testWidgets('the notes and the Continue button are Arabic in Arabic',
+      testWidgets('the notice and the button are Arabic in Arabic',
           (tester) async {
-        net.bodies[_linkB] = mp4Bytes();
         engine = newEngine(area, sink,
             client: net.client(), clipboard: FakeShareClipboard());
         await openDialog(tester, twoPhotosAndAVideo(),
             locale: const Locale('ar'));
         await selectVideo(tester);
-        expect(find.text(arArb['shareTwoStepNote'] as String), findsOneWidget);
-        expect(find.text('الصور: 2 · الفيديوهات: 1'), findsOneWidget);
-
-        await tapAt(tester, find.byKey(_submit));
-        await tester.pump();
-        await realUntil(tester, () => sink.requests.isNotEmpty);
-        await tester.pumpAndSettle();
 
         expect(
-            find.text(arArb['shareStepVideosReady'] as String), findsOneWidget);
-        expect(find.text('متابعة'), findsOneWidget);
-        expect(find.text('Continue'), findsNothing);
+            find.text(arArb['shareDetailsCopyNote'] as String), findsOneWidget);
+        expect(find.text('مشاركة'), findsOneWidget);
+        expect(find.text('الصور: 2 · الفيديوهات: 1'), findsOneWidget);
+        expect(find.text('Share'), findsNothing);
       });
 
       testWidgets(
-          'a second step that fails keeps the status, and Retry sends only the '
-          'videos', (tester) async {
+          'a failed preparation sends nothing and keeps the choice; Retry sends '
+          'everything in one share', (tester) async {
         net.failures[_linkB] = const SocketException('offline');
-        engine = newEngine(area, sink,
-            client: net.client(), clipboard: FakeShareClipboard());
+        final clipboard = FakeShareClipboard();
+        engine =
+            newEngine(area, sink, client: net.client(), clipboard: clipboard);
         await openDialog(tester, twoPhotosAndAVideo());
         await selectVideo(tester);
-        await tapAt(tester, find.byKey(_submit));
-        await tester.pump();
-        await realUntil(tester, () => sink.requests.isNotEmpty);
-        await tester.pumpAndSettle();
-        expect(sink.requests, hasLength(1));
 
         await tapAt(tester, find.byKey(_submit));
         await tester.pump();
@@ -953,24 +910,22 @@ void main() {
         expect(find.byKey(const ValueKey('share-error')), findsOneWidget);
         expect(
             find.text(arbLookup('en', 'shareErrorNetwork')!), findsOneWidget);
-        expect(sink.requests, hasLength(1), reason: 'nothing more was sent');
-        expect(find.byKey(statusKey), findsOneWidget,
-            reason: 'the photos are done; the videos are still ready');
-        expect(find.text('Continue'), findsOneWidget);
+        expect(sink.requests, isEmpty, reason: 'nothing was sent');
+        expect(clipboard.attempts, 0);
         expect(find.text('3 of 3 selected'), findsOneWidget);
+        expect(find.text('Continue'), findsNothing);
 
         net.failures.clear();
         net.bodies[_linkB] = mp4Bytes();
         net.requested.clear();
         await tapAt(tester, find.byKey(const ValueKey('share-retry')));
         await tester.pump();
-        await realUntil(tester, () => sink.requests.length == 2);
+        await realUntil(tester, () => sink.requests.isNotEmpty);
         await tester.pumpAndSettle();
 
-        expect(sink.requests.last.files.map((f) => f.mimeType).toList(),
-            <String>['video/mp4']);
-        expect(net.requested, <String>[_linkB],
-            reason: 'the photos are not sent or fetched again');
+        expect(sink.requests, hasLength(1));
+        expect(sink.requests.single.files.map((f) => f.mimeType).toList(),
+            <String>['image/jpeg', 'image/jpeg', 'video/mp4']);
         expect(find.byType(ShareOptionsDialog), findsNothing);
       });
 
@@ -986,7 +941,7 @@ void main() {
         expect(find.byType(ShareOptionsDialog), findsOneWidget);
       });
 
-      testWidgets('only photos, or only videos, need no breakdown or note',
+      testWidgets('only photos, or only videos, need no breakdown',
           (tester) async {
         await openDialog(tester, twoPhotosAndAVideo());
         expect(
@@ -1001,7 +956,6 @@ void main() {
         expect(find.text('1 of 3 selected'), findsOneWidget);
         expect(
             find.byKey(const ValueKey('share-media-breakdown')), findsNothing);
-        expect(find.byKey(twoStepKey), findsNothing);
       });
     });
 
@@ -1196,6 +1150,7 @@ void main() {
             find.text(enArb['shareDetailsCopyNote'] as String), findsOneWidget);
         expect(clipboard.attempts, 0,
             reason: 'nothing is copied by opening it');
+        expect(find.text('Share'), findsOneWidget);
 
         await tapAt(tester, find.byKey(_submit));
         await tester.pump();
@@ -1314,18 +1269,18 @@ void main() {
       });
     });
 
-    group('one loading indicator, and notes that begin at the reading edge',
+    group('one loading indicator, and a copy notice that is noticed',
         () {
       int spinners() =>
           find.byType(CircularProgressIndicator).evaluate().length;
 
       testWidgets(
-          'a mixed share shows one spinner for each preparation, none while a '
+          'a mixed share shows one spinner while it is prepared, none once the '
           'sheet is open, none after, and the button never changes size',
           (tester) async {
-        // Step one is held before any file work (a gate in the staging folder
-        // lookup), and step two at the video's download, so each preparation can
-        // be looked at while it is really under way.
+        // The preparation is held before any file work (a gate in the staging
+        // folder lookup), and again at the video's download, so it can be looked
+        // at while it is really under way.
         final preparing = Completer<void>();
         final download = Completer<List<int>>();
         net.bodies[_linkB] = mp4Bytes();
@@ -1339,8 +1294,8 @@ void main() {
         expect(spinners(), 0, reason: 'nothing is loading before Share');
         final idle = tester.getSize(find.byKey(_submit));
 
-        // Step one is being prepared: one spinner, the button locked, its label
-        // unchanged, and no second line of progress. A second tap changes nothing.
+        // Being prepared: one spinner, the button locked, its label unchanged,
+        // and no second line of progress. A second tap changes nothing.
         await tapAt(tester, find.byKey(_submit));
         await tester.tap(find.byKey(_submit), warnIfMissed: false);
         await tester.pump();
@@ -1359,34 +1314,21 @@ void main() {
             enArb['preparingFiles'],
             reason: 'a screen reader is told what is being waited for');
 
-        // The photos are handed over: nothing spins any more, and the button
-        // now continues, enabled, the same size.
+        // Still the one spinner while the video downloads.
         preparing.complete();
-        await realUntil(tester, () => sink.requests.isNotEmpty);
-        await tester.pumpAndSettle();
-        expect(sink.requests, hasLength(1));
-        expect(spinners(), 0, reason: 'nothing is left spinning');
-        expect(find.text('Continue'), findsOneWidget);
-        expect(submitAction(tester), isNotNull);
-        expect(tester.getSize(find.byKey(_submit)), idle);
-
-        // Continue prepares only the video: again exactly one spinner, under the
-        // label it already has, and the photos are not prepared again.
-        await tapAt(tester, find.byKey(_submit));
-        await tester.tap(find.byKey(_submit), warnIfMissed: false);
-        await tester.pump();
         await realUntil(tester, () => net.requested.isNotEmpty);
         await tester.pump();
         expect(spinners(), 1);
         expect(submitAction(tester), isNull);
-        expect(find.text('Continue'), findsOneWidget);
         expect(tester.getSize(find.byKey(_submit)), idle);
-        expect(net.requested, <String>[_linkB], reason: 'only the video');
+        expect(net.requested, <String>[_linkB]);
 
-        download.complete(<int>[1]);
-        await realUntil(tester, () => sink.requests.length == 2);
+        download.complete(mp4Bytes());
+        await realUntil(tester, () => sink.requests.isNotEmpty);
         await tester.pumpAndSettle();
-        expect(sink.requests, hasLength(2), reason: 'a double tap sent once');
+        expect(sink.requests, hasLength(1), reason: 'a double tap sent once');
+        expect(sink.requests.single.files, hasLength(3),
+            reason: 'the photos and the video together');
         expect(spinners(), 0);
         expect(find.byType(ShareOptionsDialog), findsNothing);
       });
@@ -1455,95 +1397,41 @@ void main() {
         await tester.pumpAndSettle();
       });
 
-      // The short status line and the long details note must begin from the
-      // same edge: the left in English, the right in Arabic.
-      RenderParagraph paragraphOf(WidgetTester tester, Key key) =>
-          tester.renderObject<RenderParagraph>(find.descendant(
-              of: find.byKey(key), matching: find.byType(RichText)));
-
-      double readingEdge(WidgetTester tester, Key key, TextDirection d) {
-        final paragraph = paragraphOf(tester, key);
-        final first = paragraph
-            .getBoxesForSelection(
-                const TextSelection(baseOffset: 0, extentOffset: 1))
-            .first;
-        final origin = paragraph.localToGlobal(Offset.zero);
-        return d == TextDirection.ltr
-            ? origin.dx + first.left
-            : origin.dx + first.right;
-      }
-
-      double wordsWidth(WidgetTester tester, Key key) {
-        final text = tester.widget<Text>(find.byKey(key)).data!;
-        final boxes = paragraphOf(tester, key).getBoxesForSelection(
-            TextSelection(baseOffset: 0, extentOffset: text.length));
-        final left = boxes.map((b) => b.left).reduce((a, b) => a < b ? a : b);
-        final right = boxes.map((b) => b.right).reduce((a, b) => a > b ? a : b);
-        return right - left;
-      }
-
-      void expectOneReadingEdge(
-        WidgetTester tester,
-        List<Key> keys,
-        TextDirection direction, {
-        Key? shortLine,
-      }) {
-        final edges = <double>[];
-        final widths = <double>[];
-        for (final key in keys) {
-          expect(find.byKey(key), findsOneWidget, reason: '$key is shown');
-          expect(
-              tester.widget<Text>(find.byKey(key)).textAlign, TextAlign.start,
-              reason: '$key follows the reading direction, not a side');
-          widths.add(tester.getSize(find.byKey(key)).width);
-          edges.add(readingEdge(tester, key, direction));
-        }
-        for (var i = 1; i < keys.length; i++) {
-          expect(edges[i], closeTo(edges.first, 0.5),
-              reason: '${keys[i]} begins where ${keys.first} does');
-          expect(widths[i], closeTo(widths.first, 0.5),
-              reason: 'every note takes the whole width of its row');
-        }
-        if (shortLine != null) {
-          // The line is shorter than its row, so where it begins is decided by
-          // alignment and not by filling the row: the case that looked centered.
-          expect(wordsWidth(tester, shortLine),
-              lessThan(widths[keys.indexOf(shortLine)] - 40),
-              reason: 'the premise: this line does not fill its row');
-        }
-      }
-
+      // The copy notice is a card at body size, not a small grey footnote, and
+      // its icon comes first on the reading side: the left in English, the right
+      // in Arabic.
       for (final language in <String>['en', 'ar']) {
         final direction =
             language == 'ar' ? TextDirection.rtl : TextDirection.ltr;
         testWidgets(
             language == 'ar'
-                ? 'Arabic: every note begins at the right'
-                : 'English: every note begins at the left', (tester) async {
+                ? 'Arabic: the copy notice is a card at body size, icon on the '
+                    'right'
+                : 'English: the copy notice is a card at body size, icon on the '
+                    'left', (tester) async {
           engine = newEngine(area, sink,
               client: net.client(), clipboard: FakeShareClipboard());
-          // Small text in a roomy dialog, so the status line is shorter than the
-          // row, the way a real font makes it.
           await openDialog(tester, twoPhotosAndAVideo(),
-              locale: Locale(language), width: 600, textScale: 0.5);
+              locale: Locale(language));
           await selectVideo(tester);
 
-          // Before sharing: what the dialog explains.
-          expectOneReadingEdge(tester, <Key>[twoStepKey, noteKey], direction);
-
-          // After the photos: the status line and the details note.
-          await tapAt(tester, find.byKey(_submit));
-          await tester.pump();
-          await realUntil(tester, () => sink.requests.isNotEmpty);
-          await tester.pumpAndSettle();
-          expectOneReadingEdge(tester, <Key>[statusKey, noteKey], direction,
-              shortLine: statusKey);
-          final row = tester.getRect(find.byKey(statusKey));
-          final edge = readingEdge(tester, statusKey, direction);
+          final card = find.byKey(const ValueKey('share-details-notice'));
+          expect(card, findsOneWidget);
+          final note = tester.widget<Text>(find.byKey(noteKey));
+          expect(note.textAlign, TextAlign.start);
+          final context = tester.element(find.byKey(noteKey));
+          expect(note.style?.fontSize,
+              Theme.of(context).textTheme.bodyMedium?.fontSize,
+              reason: 'body size, so it is noticed');
+          final icon = tester.getRect(find.descendant(
+              of: card, matching: find.byIcon(Icons.content_paste_rounded)));
+          final text = tester.getRect(find.byKey(noteKey));
           if (direction == TextDirection.ltr) {
-            expect(edge, closeTo(row.left, 0.5), reason: 'from the left');
+            expect(icon.right, lessThanOrEqualTo(text.left),
+                reason: 'the icon comes first, on the left');
           } else {
-            expect(edge, closeTo(row.right, 0.5), reason: 'from the right');
+            expect(icon.left, greaterThanOrEqualTo(text.right),
+                reason: 'the icon comes first, on the right');
           }
           expect(tester.takeException(), isNull);
         });

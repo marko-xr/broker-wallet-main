@@ -2,13 +2,12 @@ import 'package:broker_wallet/src/services/share/share_models.dart';
 
 /// How a chosen set of photos and videos is handed to the platform.
 enum ShareDelivery {
-  /// Android. Photos and videos are handed over as homogeneous batches: one file
-  /// goes with its message; several files of one family go as files only, with
-  /// the message copied for the person to paste once (real Samsung / WhatsApp
-  /// runs: a message sent with several files is repeated on each, and a batch
-  /// that mixes photos and videos is not reliably delivered); a choice of both
-  /// families is shared as its photos and then its videos, in two steps.
-  familyBatches,
+  /// Android. One file goes with its message. Two or more photos and videos, in
+  /// any mix, go as ONE batch of files only, and the message is copied for the
+  /// person to paste once. Real Samsung / WhatsApp runs: a message that travels
+  /// with several files is repeated on each of them, or makes WhatsApp take the
+  /// share as text and drop the files.
+  singleBatch,
 
   /// iOS and the rest: the whole choice and the message in one system share, as
   /// before, until a platform is verified separately.
@@ -23,34 +22,30 @@ enum SharePayloadKind {
   /// One file with its message.
   fileWithText,
 
-  /// Two or more photos, or two or more videos, never both: one homogeneous
-  /// batch, handed over as files only.
+  /// Two or more photos and videos, in any mix: one batch, handed over as files
+  /// only.
   mediaBatch,
 
   /// Two or more files with the message: a whole selection on a system share,
   /// or files that are not photos and videos.
   filesWithText,
-
-  /// Photos and videos in one batch where a homogeneous one was required. Never
-  /// launched.
-  inconsistentBatch,
 }
 
-/// What the native share sheet is handed for one prepared batch, decided in this
-/// one place.
+/// What the native share sheet is handed for one prepared share, decided in
+/// this one place.
 ///
 ///  * no file: the message alone;
 ///  * one file: the file with its message;
-///  * two or more photos, or two or more videos (on [ShareDelivery.familyBatches]):
-///    one batch of exactly those files, in the order they were prepared, and NO
+///  * two or more photos and videos (on [ShareDelivery.singleBatch]): one
+///    batch of exactly those files, in the order they were prepared, and NO
 ///    message in the request. The message is copied once by the flow instead, so
 ///    it never depends on a receiving app showing one caption once;
-///  * a [ShareDelivery.wholeSelection]: every file and the message together.
+///  * a [ShareDelivery.wholeSelection], or files that are not all photos and
+///    videos: every file and the message together.
 ///
-/// A batch is never declared to be anything it is not: its type is the common
-/// type its files proved, or the wildcard of their one family. A mix of photos
-/// and videos is never a batch; it is [SharePayloadKind.inconsistentBatch] and is
-/// refused.
+/// A batch is never declared to be anything it is not: the native side declares
+/// the common type its files proved, the wildcard of their one family, or all
+/// types for photos and videos together, and lists every real type.
 ///
 /// A [ShareRequest] for a record's media is made only here, so the rule cannot be
 /// bypassed from a widget or from the flow.
@@ -92,12 +87,6 @@ class SharePayload {
         !list.every((file) => file.isMedia)) {
       return withMessage(SharePayloadKind.filesWithText);
     }
-    if (list.map((file) => file.family).toSet().length > 1) {
-      return SharePayload._(
-        kind: SharePayloadKind.inconsistentBatch,
-        files: list,
-      );
-    }
     return SharePayload._(kind: SharePayloadKind.mediaBatch, files: list);
   }
 
@@ -111,12 +100,9 @@ class SharePayload {
 
   final String? subject;
 
-  /// Whether this is a homogeneous batch of photos or of videos, which the
-  /// Android transport hands over as one `ACTION_SEND_MULTIPLE` request.
+  /// Whether this is a batch of photos and videos, which the Android transport
+  /// hands over as one `ACTION_SEND_MULTIPLE` request with no message.
   bool get isMediaBatch => kind == SharePayloadKind.mediaBatch;
-
-  /// Whether the sheet may be opened for this payload.
-  bool get isLaunchable => kind != SharePayloadKind.inconsistentBatch;
 
   /// The one request handed to the native share sheet.
   ShareRequest toRequest(ShareOrigin? origin) => ShareRequest(

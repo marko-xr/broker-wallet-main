@@ -313,7 +313,8 @@ void main() {
             '• Areas: Dubai Marina\n'
             '• Location: Marina Gate, tower 2\n'
             '• Address: Marina Gate 2, Dubai\n'
-            '• Map Link: https://www.google.com/maps/search/?api=1&query=25.2,55.27'),
+            '• View on map:\n'
+            'https://www.google.com/maps/search/?api=1&query=25.2,55.27'),
       );
       expect(text.contains('maps.google.com'), isFalse);
     });
@@ -322,7 +323,8 @@ void main() {
       final source = PropertyShareSource.offer(home);
       final text = textOf(source, <ShareSection>{ShareSection.map}, 'en');
       expect(text, contains('$_pin Map Location:'));
-      expect(text, contains('• Map Link: https://'));
+      expect(text, contains('• View on map:\nhttps://'),
+          reason: 'the link starts on its own line, under its label');
       expect(text.contains('• City'), isFalse);
     });
 
@@ -331,9 +333,10 @@ void main() {
       final text = textOf(source, <ShareSection>{ShareSection.map}, 'ar');
       expect(
         text,
-        contains(
-            '${l('ar', 'mapLink')}: \u2066https://www.google.com/maps/search/?api=1&query=25.2,55.27\u2069'),
+        contains('• عرض على الخريطة:\n'
+            '\u2066https://www.google.com/maps/search/?api=1&query=25.2,55.27\u2069'),
       );
+      expect(l('ar', 'mapLink'), 'عرض على الخريطة');
     });
 
     test('shows a single price as one amount', () {
@@ -608,7 +611,8 @@ void main() {
       expect(
           text,
           contains(
-              '• Map Link: https://www.google.com/maps/search/?api=1&query=25.08,55.14'));
+              '• View on map:\n'
+              'https://www.google.com/maps/search/?api=1&query=25.08,55.14'));
       expect(text, contains('• Phone: +971 52 123 4567'));
       expect(text.contains('Night shift'), isFalse);
     });

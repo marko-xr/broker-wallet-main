@@ -1,20 +1,14 @@
 import 'package:broker_wallet/src/services/share/share_models.dart';
 import 'package:broker_wallet/src/services/share/share_payload.dart';
 
-/// One of the two kinds of media a record has.
-enum MediaFamily { images, videos }
-
 /// The photos and videos a person chose in the media picker, kept as chosen and
 /// told apart by kind.
 ///
 /// [master] is the choice itself, in the record's own (gallery) order, each item
 /// once, named by the stable identity of the item and never by its position. It
-/// is never changed by sharing. [images] and [videos] are derived from it, each
-/// keeping the relative order of [master]. A mixed choice is shared as its photos
-/// and then its videos ([steps]), because a receiving app (WhatsApp, in real
-/// Samsung runs) does not reliably take one batch that mixes the two; nothing is
-/// ever declared to be a family it is not, and the person is never asked which
-/// family goes first.
+/// is never changed by sharing, and it is what is shared: photos and videos
+/// together, in one share. [images] and [videos] are derived from it, each
+/// keeping the relative order of [master], for the dialog's summary.
 class MediaBatches {
   const MediaBatches._(this.master, this.images, this.videos);
 
@@ -50,20 +44,8 @@ class MediaBatches {
   /// Whether both photos and videos were chosen.
   bool get isMixed => images.isNotEmpty && videos.isNotEmpty;
 
-  /// The chosen items of [family].
-  List<ShareMediaItem> itemsOf(MediaFamily family) =>
-      family == MediaFamily.images ? images : videos;
-
-  /// The families to share, in the one fixed order (photos, then videos), only
-  /// those with something chosen. One or none for a choice of a single family.
-  List<MediaFamily> get steps => <MediaFamily>[
-        if (images.isNotEmpty) MediaFamily.images,
-        if (videos.isNotEmpty) MediaFamily.videos,
-      ];
-
-  /// Whether some family holds several files, which is when a batch carries no
-  /// message of its own and the message is copied for the person to paste once.
-  bool get hasSeveralInAFamily =>
-      images.length >= SharePayload.severalFiles ||
-      videos.length >= SharePayload.severalFiles;
+  /// Whether the choice holds several files, which is when it goes as one batch
+  /// with no message of its own and the message is copied for the person to
+  /// paste once.
+  bool get hasSeveral => master.length >= SharePayload.severalFiles;
 }

@@ -1,4 +1,4 @@
-// The Android transport for a homogeneous batch of photos, or of videos: what is
+// The Android transport for a batch of photos and videos, in any mix: what is
 // routed to the native adapter, exactly what it is sent over the method channel,
 // and what happens when it fails.
 //
@@ -65,7 +65,7 @@ class _SystemSink implements ShareSink {
 ShareRequest _request(List<PreparedShareFile> files,
         {String? text = _message}) =>
     SharePayload.plan(
-      delivery: ShareDelivery.familyBatches,
+      delivery: ShareDelivery.singleBatch,
       files: files,
       text: text,
       subject: 'Offer Details',
@@ -104,7 +104,7 @@ void main() {
       expect(AndroidMediaBatchSink.shareMethod, 'shareMultipleMedia');
     });
 
-    test('a homogeneous batch of photos, or of videos', () {
+    test('a batch of photos, of videos, or of both together', () {
       expect(
           AndroidMediaBatchSink.takes(
               _request(<PreparedShareFile>[_photo, _photo2, _photo3])),
@@ -113,11 +113,21 @@ void main() {
           AndroidMediaBatchSink.takes(
               _request(<PreparedShareFile>[_video, _video2])),
           isTrue);
+      // Photos and videos together are one batch, in one request.
+      expect(
+          AndroidMediaBatchSink.takes(
+              _request(<PreparedShareFile>[_photo, _video])),
+          isTrue);
+      expect(
+          AndroidMediaBatchSink.arguments(
+              _request(<PreparedShareFile>[_photo, _video, _photo2])),
+          <String, Object?>{
+            'paths': <String>[_photo.path, _video.path, _photo2.path],
+            'mimeTypes': <String>['image/jpeg', 'video/mp4', 'image/png'],
+          });
     });
 
-    test(
-        'nothing else: no file, one file, documents, a mix, or an unmarked one',
-        () {
+    test('nothing else: no file, one file, documents, or an unmarked one', () {
       expect(AndroidMediaBatchSink.takes(_request(const <PreparedShareFile>[])),
           isFalse);
       expect(AndroidMediaBatchSink.takes(_request(<PreparedShareFile>[_photo])),
@@ -125,11 +135,6 @@ void main() {
       expect(
           AndroidMediaBatchSink.takes(
               _request(<PreparedShareFile>[_pdf, _pdf])),
-          isFalse);
-      // A mix is never a batch, so it is never handed to the native adapter.
-      expect(
-          AndroidMediaBatchSink.takes(
-              _request(<PreparedShareFile>[_photo, _video])),
           isFalse);
       // Two files nobody marked as a media batch (the Toolkit's own files) keep
       // the system share.

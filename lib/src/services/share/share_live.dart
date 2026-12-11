@@ -65,10 +65,11 @@ abstract final class ShareLive {
         fetcher: _fetcher,
         launcher: launcher,
         clipboard: const SystemShareClipboard(),
-        // Android hands media over in homogeneous batches; the other platforms
-        // keep the whole choice and its message in one system share.
+        // Android hands several photos and videos over as one batch of files
+        // only; the other platforms keep the whole choice and its message in one
+        // system share.
         delivery: Platform.isAndroid
-            ? ShareDelivery.familyBatches
+            ? ShareDelivery.singleBatch
             : ShareDelivery.wholeSelection,
       );
 

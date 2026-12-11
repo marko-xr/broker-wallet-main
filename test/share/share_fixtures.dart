@@ -498,7 +498,7 @@ ShareEngine newEngine(
   String? Function(String key)? cachedLink,
   DateTime Function()? now,
   ShareClipboard? clipboard,
-  ShareDelivery delivery = ShareDelivery.familyBatches,
+  ShareDelivery delivery = ShareDelivery.singleBatch,
   Future<void>? hold,
 }) =>
     ShareEngine(

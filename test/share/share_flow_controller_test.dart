@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:broker_wallet/src/services/offer_media_cache_identity.dart';
 import 'package:broker_wallet/src/services/share/share_flow_controller.dart';
-import 'package:broker_wallet/src/services/share/share_media_batches.dart';
 import 'package:broker_wallet/src/services/share/share_media_fetcher.dart';
 import 'package:broker_wallet/src/services/share/share_models.dart';
 import 'package:broker_wallet/src/services/share/share_payload.dart';
@@ -412,7 +411,7 @@ void main() {
     });
   });
 
-  group('what reaches the native sheet: 0, 1, a family, or a mix', () {
+  group('what reaches the native sheet: 0, 1, or several files', () {
     const linkV1 = 'https://store.example/v1?sig=11';
     const linkV2 = 'https://store.example/v2?sig=12';
     const linkV3 = 'https://store.example/v3?sig=13';
@@ -460,7 +459,6 @@ void main() {
           () async {
         final controller = controllerFor(offerWith(localPhotos: 1));
         expect(controller.copiesDetails, isFalse);
-        expect(controller.twoStepShare, isFalse);
 
         expect(await controller.share(), ShareFlowResult.shared);
 
@@ -504,13 +502,12 @@ void main() {
 
     group('several photos', () {
       test(
-          'all of them go in one homogeneous batch, in the gallery\'s order, '
+          'all of them go in one batch, in the gallery\'s order, '
           'with no message in the request; the message is copied once',
           () async {
         final source = offerWith(localPhotos: 3);
         final controller = controllerFor(source);
         expect(controller.copiesDetails, isTrue);
-        expect(controller.twoStepShare, isFalse);
 
         expect(await controller.share(), ShareFlowResult.shared);
 
@@ -584,14 +581,13 @@ void main() {
     group('several videos', () {
       test(
           'all of them are prepared as real video files and go in one '
-          'homogeneous batch, with the message copied once', () async {
+          'batch, with the message copied once', () async {
         serveThreeVideos();
         final source = offerWith(extra: threeVideos());
         final controller = controllerFor(source);
         controller
             .replaceMediaSelection(<String>{'video-1', 'video-2', 'video-3'});
         expect(controller.copiesDetails, isTrue);
-        expect(controller.twoStepShare, isFalse);
 
         expect(await controller.share(), ShareFlowResult.shared);
 
@@ -628,7 +624,7 @@ void main() {
       });
     });
 
-    group('photos and videos chosen together: two steps, one choice', () {
+    group('photos and videos chosen together: one share, one choice', () {
       // Photo A, Video X, Photo B, Video Y: the order the person chose them in.
       PropertyShareSource master() => offerWith(extra: <OfferMediaRef>[
             mediaRef('photo-a', signedUrl: _linkA),
@@ -647,8 +643,7 @@ void main() {
       List<String> keys(Iterable<ShareMediaItem> items) =>
           <String>[for (final item in items) item.key];
 
-      test('the choice is kept as chosen and the batches are derived from it',
-          () {
+      test('the choice is kept as chosen, and the details will be copied', () {
         final controller = controllerFor(master());
         controller.selectAllMedia();
 
@@ -658,46 +653,45 @@ void main() {
             <String>['photo-a', 'photo-b']);
         expect(keys(controller.mediaBatches.videos),
             <String>['video-x', 'video-y']);
-        expect(controller.twoStepShare, isTrue);
-        expect(controller.hasPendingStep, isFalse);
-        expect(controller.pendingFamily, isNull);
         expect(controller.copiesDetails, isTrue);
       });
 
       test(
-          'Share hands over the photos only, as a homogeneous batch, and says '
-          'nothing else: no question, no videos fetched, the details copied '
-          'once', () async {
+          'one Share hands over every photo and video in one batch, in the '
+          'order chosen, with no message; the details are copied once',
+          () async {
         serve();
         final source = master();
         final controller = controllerFor(source);
         controller.selectAllMedia();
 
-        final result = await controller.share();
+        expect(await controller.share(), ShareFlowResult.shared);
 
-        expect(result, ShareFlowResult.stepShared);
         expect(sink.requests, hasLength(1), reason: 'one external share');
+        expect(sink.nativeRequests, hasLength(1));
         final sent = sink.requests.single;
         expect(sent.mediaBatch, isTrue);
+        expect(sent.text, isNull,
+            reason: 'no caption that a receiving app repeats or drops');
+        expect(sent.subject, isNull);
         expect(sent.files.map((f) => f.mimeType).toList(),
-            <String>['image/jpeg', 'image/jpeg'],
-            reason: 'the type the photos proved; nothing is relabelled');
+            <String>['image/jpeg', 'video/mp4', 'image/jpeg', 'video/mp4'],
+            reason: 'each file keeps the type its bytes proved');
         expect(sent.files.map((f) => f.name).toList(), <String>[
           'Offer-Dubai-Marina-01.jpg',
-          'Offer-Dubai-Marina-02.jpg',
+          'Offer-Dubai-Marina-02.mp4',
+          'Offer-Dubai-Marina-03.jpg',
+          'Offer-Dubai-Marina-04.mp4',
         ]);
-        expect(sent.text, isNull);
-        expect(net.requested, <String>[_linkA, _linkB],
-            reason: 'the videos are not fetched for the photo step');
-        expect(clipboard.copied, <String>[messageOf(source)]);
-        expect(controller.hasPendingStep, isTrue);
-        expect(controller.pendingFamily, MediaFamily.videos);
+        expect(net.requested, <String>[_linkA, linkV1, _linkB, linkV2],
+            reason: 'each file fetched once, in the order chosen');
+        expect(sink.filesExistedAtSend.single, <bool>[true, true, true, true]);
+        expect(clipboard.copied, <String>[messageOf(source)],
+            reason: 'the complete details, once');
         expect(controller.status, ShareFlowStatus.idle);
       });
 
-      test(
-          'the master selection is not changed by sharing: only the progress '
-          'is tracked', () async {
+      test('the master selection is not changed by sharing', () async {
         serve();
         final controller = controllerFor(master());
         controller.selectAllMedia();
@@ -708,14 +702,11 @@ void main() {
         expect(controller.selectedMediaKeys, before);
         expect(keys(controller.mediaBatches.master),
             <String>['photo-a', 'video-x', 'photo-b', 'video-y']);
-        expect(controller.isMediaSelected('photo-a'), isTrue);
-        expect(controller.isMediaSelected('video-y'), isTrue);
         expect(controller.selectedMediaCount, 4);
       });
 
-      test(
-          'nothing starts the second step by itself: no timer, no second '
-          'sheet while the first receiving app may be open', () async {
+      test('nothing is sent after the share: no timer, no second sheet',
+          () async {
         serve();
         final controller = controllerFor(master());
         controller.selectAllMedia();
@@ -726,132 +717,62 @@ void main() {
         await pumpEventQueue();
 
         expect(sink.requests, hasLength(1));
-        expect(net.requested, <String>[_linkA, _linkB]);
-        expect(controller.hasPendingStep, isTrue);
+        expect(net.requested, <String>[_linkA, linkV1, _linkB, linkV2]);
+        expect(clipboard.attempts, 1);
         expect(controller.status, ShareFlowStatus.idle);
       });
 
-      test(
-          'the next Share hands over the videos only, in their order, with no '
-          're-selection, no second copy, and the photos are not sent again',
+      test('Share again is a new share of the whole choice, never a remainder',
           () async {
         serve();
         final controller = controllerFor(master());
         controller.selectAllMedia();
         await controller.share();
-        net.requested.clear();
 
-        final result = await controller.share();
+        expect(await controller.share(), ShareFlowResult.shared);
 
-        expect(result, ShareFlowResult.shared);
-        expect(sink.requests, hasLength(2), reason: 'one external share each');
-        final second = sink.requests.last;
-        expect(second.mediaBatch, isTrue);
-        expect(second.files.map((f) => f.mimeType).toList(),
-            <String>['video/mp4', 'video/mp4']);
-        expect(second.files.map((f) => f.name).toList(), <String>[
-          'Offer-Dubai-Marina-01.mp4',
-          'Offer-Dubai-Marina-02.mp4',
-        ]);
-        expect(second.text, isNull);
-        expect(net.requested, <String>[linkV1, linkV2],
-            reason: 'only the videos are fetched, and the photos are not');
-        expect(clipboard.attempts, 1, reason: 'the details are copied once');
-        expect(controller.hasPendingStep, isFalse);
-        expect(controller.selectedMediaCount, 4);
+        expect(sink.requests, hasLength(2));
+        expect(sink.requests.every((r) => r.files.length == 4), isTrue);
+        expect(clipboard.attempts, 2, reason: 'each share copies its details');
       });
 
-      test('a retry after a failed second step sends only the second step',
-          () async {
+      test(
+          'a failure sends nothing, copies nothing and leaves the choice '
+          'intact; the retry sends everything once', () async {
         serve();
+        net.failures[linkV1] = const SocketException('offline');
         final controller = controllerFor(master());
         controller.selectAllMedia();
-        await controller.share();
-        net.requested.clear();
-        net.failures[linkV1] = const SocketException('offline');
 
-        final failed = await controller.share();
-
-        expect(failed, ShareFlowResult.failed);
+        expect(await controller.share(), ShareFlowResult.failed);
         expect(controller.failure!.kind, ShareFailureKind.network);
-        expect(sink.requests, hasLength(1), reason: 'nothing more was sent');
-        expect(controller.hasPendingStep, isTrue,
-            reason: 'the photos are done; the videos are still pending');
-        expect(controller.pendingFamily, MediaFamily.videos);
+        expect(sink.requests, isEmpty);
+        expect(clipboard.attempts, 0);
         expect(controller.selectedMediaCount, 4);
 
         net.failures.clear();
         net.requested.clear();
-        final retried = await controller.share();
-
-        expect(retried, ShareFlowResult.shared);
-        expect(sink.requests, hasLength(2));
-        expect(sink.requests.last.files.map((f) => f.mimeType).toSet(),
-            <String>{'video/mp4'});
-        expect(net.requested, <String>[linkV1, linkV2],
-            reason: 'the photos are not fetched or sent again');
+        expect(await controller.share(), ShareFlowResult.shared);
+        expect(sink.requests.single.files, hasLength(4));
         expect(clipboard.attempts, 1);
       });
 
-      test('a second step that cannot be opened is retried alone', () async {
+      test('a sheet that cannot be opened is a failure; the retry sends all',
+          () async {
         serve();
         final controller = controllerFor(master());
         controller.selectAllMedia();
-        await controller.share();
         sink.error = StateError('no sheet');
 
         expect(await controller.share(), ShareFlowResult.failed);
-        expect(controller.hasPendingStep, isTrue);
-        expect(clipboard.attempts, 1, reason: 'not copied again');
 
         sink.error = null;
         expect(await controller.share(), ShareFlowResult.shared);
-        final videoRequests =
-            sink.requests.where((r) => r.files.any((f) => f.isVideo)).toList();
-        expect(videoRequests, hasLength(2),
-            reason: 'the failed attempt and the retry');
-        final photoRequests =
-            sink.requests.where((r) => r.files.any((f) => f.isImage)).toList();
-        expect(photoRequests, hasLength(1), reason: 'the photos went once');
+        expect(sink.requests.last.files, hasLength(4));
+        expect(sink.requests.last.mediaBatch, isTrue);
       });
 
-      test('a closed second sheet leaves the videos pending', () async {
-        serve();
-        final controller = controllerFor(master());
-        controller.selectAllMedia();
-        await controller.share();
-        sink.outcome = ShareOutcome.dismissed;
-
-        expect(await controller.share(), ShareFlowResult.dismissed);
-        expect(controller.hasPendingStep, isTrue);
-        expect(controller.failure, isNull);
-        expect(clipboard.attempts, 1);
-
-        sink.outcome = ShareOutcome.shared;
-        expect(await controller.share(), ShareFlowResult.shared);
-        expect(controller.hasPendingStep, isFalse);
-      });
-
-      test(
-          'a failure before the first step sends nothing, copies nothing and '
-          'leaves the choice intact', () async {
-        serve();
-        net.failures[_linkA] = const SocketException('offline');
-        final controller = controllerFor(master());
-        controller.selectAllMedia();
-
-        final result = await controller.share();
-
-        expect(result, ShareFlowResult.failed);
-        expect(sink.requests, isEmpty);
-        expect(clipboard.attempts, 0);
-        expect(controller.hasPendingStep, isFalse);
-        expect(controller.selectedMediaCount, 4);
-        expect(net.requested.contains(linkV1), isFalse,
-            reason: 'the videos were never reached');
-      });
-
-      test('a closed first sheet starts the share over from the photos',
+      test('a closed sheet is not an error, and Share again sends everything',
           () async {
         serve();
         sink.outcome = ShareOutcome.dismissed;
@@ -859,74 +780,37 @@ void main() {
         controller.selectAllMedia();
 
         expect(await controller.share(), ShareFlowResult.dismissed);
-        expect(controller.hasPendingStep, isFalse);
+        expect(controller.failure, isNull);
 
         sink.outcome = ShareOutcome.shared;
-        expect(await controller.share(), ShareFlowResult.stepShared);
-        expect(
-            sink.requests.every((r) => r.files.every((f) => f.isImage)), isTrue,
-            reason: 'both attempts were the photo step');
-      });
-
-      test('changing the media choice starts the share over', () async {
-        serve();
-        final controller = controllerFor(master());
-        controller.selectAllMedia();
-        await controller.share();
-        expect(controller.hasPendingStep, isTrue);
-
-        controller.toggleMedia('video-y');
-
-        expect(controller.hasPendingStep, isFalse);
-        expect(controller.pendingFamily, isNull);
-        expect(controller.selectedMediaCount, 3);
+        expect(await controller.share(), ShareFlowResult.shared);
+        expect(sink.requests, hasLength(2));
+        expect(sink.requests.every((r) => r.files.length == 4), isTrue);
       });
 
       test(
-          'one photo with several videos: the photo goes with its message, the '
-          'videos as a batch, and the details are copied once', () async {
+          'one photo and one video go together as one batch, and the details '
+          'are copied', () async {
         serve();
         final source = offerWith(extra: <OfferMediaRef>[
           mediaRef('photo-a', signedUrl: _linkA),
           mediaRef('video-x', video: true, signedUrl: linkV1),
-          mediaRef('video-y', video: true, signedUrl: linkV2),
         ]);
         final controller = controllerFor(source);
         controller.selectAllMedia();
-
-        expect(await controller.share(), ShareFlowResult.stepShared);
-        expect(sink.requests.single.files, hasLength(1));
-        expect(sink.requests.single.text, messageOf(source));
-        expect(sink.requests.single.mediaBatch, isFalse);
-        expect(clipboard.attempts, 1);
+        expect(controller.copiesDetails, isTrue);
 
         expect(await controller.share(), ShareFlowResult.shared);
-        expect(sink.requests.last.mediaBatch, isTrue);
-        expect(sink.requests.last.text, isNull);
-        expect(clipboard.attempts, 1, reason: 'once for the whole share');
+
+        final sent = sink.requests.single;
+        expect(sent.mediaBatch, isTrue);
+        expect(sent.text, isNull);
+        expect(sent.files.map((f) => f.mimeType).toList(),
+            <String>['image/jpeg', 'video/mp4']);
+        expect(clipboard.copied, <String>[messageOf(source)]);
       });
 
-      test(
-          'one photo and one video: each goes with its message, and nothing '
-          'is copied', () async {
-        serve();
-        final controller = controllerFor(offerWith(extra: <OfferMediaRef>[
-          mediaRef('photo-a', signedUrl: _linkA),
-          mediaRef('video-x', video: true, signedUrl: linkV1),
-        ]));
-        controller.selectAllMedia();
-        expect(controller.copiesDetails, isFalse);
-
-        expect(await controller.share(), ShareFlowResult.stepShared);
-        expect(await controller.share(), ShareFlowResult.shared);
-
-        expect(sink.requests, hasLength(2));
-        expect(sink.requests.every((r) => r.text != null), isTrue);
-        expect(sink.requests.every((r) => !r.mediaBatch), isTrue);
-        expect(clipboard.attempts, 0);
-      });
-
-      test('taps while a step is under way start nothing more', () async {
+      test('taps while the share is under way start nothing more', () async {
         serve();
         final gate = Completer<List<int>>();
         net.held[_linkA] = gate;
@@ -939,17 +823,11 @@ void main() {
         expect(await controller.share(), ShareFlowResult.busy);
         await until(() => net.requested.isNotEmpty);
         expect(clipboard.attempts, 0);
-        gate.complete(<int>[1, 2, 3]);
-        expect(await first, ShareFlowResult.stepShared);
+        gate.complete(jpegBytes(10));
+        expect(await first, ShareFlowResult.shared);
         expect(sink.requests, hasLength(1));
         expect(clipboard.attempts, 1);
-
-        final next = controller.share();
-        expect(await controller.share(), ShareFlowResult.busy);
-        expect(await next, ShareFlowResult.shared);
-        expect(sink.requests, hasLength(2), reason: 'one request per step');
-        expect(clipboard.attempts, 1);
-        expect(net.requested, <String>[_linkA, _linkB, linkV1, linkV2],
+        expect(net.requested, <String>[_linkA, linkV1, _linkB, linkV2],
             reason: 'one download of each file');
       });
 
@@ -964,7 +842,6 @@ void main() {
         final source = master();
         final controller = controllerFor(source);
         controller.selectAllMedia();
-        expect(controller.twoStepShare, isFalse);
         expect(controller.copiesDetails, isFalse);
 
         expect(await controller.share(), ShareFlowResult.shared);
@@ -974,12 +851,11 @@ void main() {
         expect(sent.text, messageOf(source));
         expect(sent.mediaBatch, isFalse);
         expect(clipboard.attempts, 0);
-        expect(controller.hasPendingStep, isFalse);
       });
 
       test(
-          'a batch that proves to mix photos and videos is never launched, '
-          'whatever the record said', () async {
+          'a record that calls a video a photo still shares every file, under '
+          'the type its bytes proved', () async {
         // The record calls both photos; the bytes of one are a video.
         net.bodies[_linkA] = jpegBytes(10);
         net.bodies[_linkB] = mp4Bytes();
@@ -988,12 +864,13 @@ void main() {
           mediaRef('photo-2', signedUrl: _linkB),
         ]));
 
-        expect(await controller.share(), ShareFlowResult.failed);
+        expect(await controller.share(), ShareFlowResult.shared);
 
-        expect(controller.failure!.kind, ShareFailureKind.generic);
-        expect(sink.requests, isEmpty);
-        expect(clipboard.attempts, 0);
-        expect(stagedFolders(), isEmpty);
+        final sent = sink.requests.single;
+        expect(sent.mediaBatch, isTrue);
+        expect(sent.files.map((f) => f.mimeType).toList(),
+            <String>['image/jpeg', 'video/mp4'],
+            reason: 'never relabelled to suit a receiver');
       });
     });
 
@@ -1009,7 +886,7 @@ void main() {
 
       test(
           'files held on the phone are found by lookup, never downloaded, and '
-          'Continue looks up only the pending family', () async {
+          'staged once, in one folder', () async {
         final held = <String, String>{
           keyOf('photo-a'): area.writeCacheFile('a.jpg', jpegBytes(10)).path,
           keyOf('video-x'): area.writeCacheFile('x.mp4', mp4Bytes(600)).path,
@@ -1030,27 +907,26 @@ void main() {
         ]));
         controller.selectAllMedia();
 
-        // Step one: the photos, each looked up once; the videos are not touched.
-        expect(await controller.share(), ShareFlowResult.stepShared);
-        expect(lookups, <String>[keyOf('photo-a'), keyOf('photo-b')]);
-        expect(net.requested, isEmpty, reason: 'nothing is downloaded');
-        final photoFolder = stagedFolders().single as Directory;
-        final photoFiles = namesIn(photoFolder);
-        expect(photoFiles, hasLength(2),
-            reason: 'one staged copy of each photo and nothing else');
-        expect(sink.requests.single.files.map((f) => bytesOf(f).length),
-            <int>[jpegBytes(10).length, jpegBytes(20).length]);
-
-        // Step two: only the videos are looked up; the photos' folder is left
-        // exactly as it was, so nothing is prepared or staged a second time.
-        lookups.clear();
         expect(await controller.share(), ShareFlowResult.shared);
-        expect(lookups, <String>[keyOf('video-x'), keyOf('video-y')]);
-        expect(net.requested, isEmpty, reason: 'still nothing downloaded');
-        expect(stagedFolders(), hasLength(2), reason: 'one folder per step');
-        expect(namesIn(photoFolder), photoFiles);
-        expect(sink.requests, hasLength(2));
-        expect(sink.requests.last.files.every((f) => f.isVideo), isTrue);
+
+        expect(lookups, <String>[
+          keyOf('photo-a'),
+          keyOf('video-x'),
+          keyOf('photo-b'),
+          keyOf('video-y'),
+        ]);
+        expect(net.requested, isEmpty, reason: 'nothing is downloaded');
+        final folder = stagedFolders().single as Directory;
+        expect(namesIn(folder), hasLength(4),
+            reason: 'one staged copy of each file and nothing else');
+        expect(sink.requests, hasLength(1));
+        expect(sink.requests.single.files.map((f) => bytesOf(f).length),
+            <int>[
+              jpegBytes(10).length,
+              mp4Bytes(600).length,
+              jpegBytes(20).length,
+              mp4Bytes(700).length,
+            ]);
         expect(clipboard.attempts, 1);
       });
 

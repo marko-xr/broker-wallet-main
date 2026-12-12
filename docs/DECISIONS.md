@@ -136,6 +136,12 @@ section of `docs/archive/CURRENT_CHECKPOINT_HISTORY_TO_2026-11-27.md`.
   Search, Favorites and every other route redirect to it. This is a regression
   invariant, covered by `test/auth/password_recovery_quarantine_test.dart`, and
   it must not be weakened to make any future feature route more simply.
+- Server side of the same invariant (owner-approved R1, 2026-12-11; `docs/SEC_RECOVERY_CLAIM.md`):
+  `claim_current_app_session()` refuses, and `is_current_app_session()` answers false for, any JWT whose `amr`
+  names `recovery`. This covers the app's own PKCE recovery link. A recovery code, or a link opened without PKCE,
+  is labelled `amr=otp` like a phone sign-in, so the database cannot refuse it. That residual is SEC-RECOVERY-CLAIM,
+  still open. Never "close" it by refusing every `otp` session, which would break phone sign-in and sign-up codes,
+  or by a time window on `recovery_sent_at`.
 - Recovery ownership is resolved by the repository *before* it publishes the
   session identity, and `AuthViewModel` re-reads it in the same turn it applies
   that identity, so `status` and `isPasswordRecoveryActive` are always one

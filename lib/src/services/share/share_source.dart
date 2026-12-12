@@ -138,8 +138,9 @@ abstract class ShareSource {
   }
 
   /// The location section: the lines of the chosen location text and, when the
-  /// map is chosen too, the address and the map link — one section, headed
-  /// `Location Details` or, with only the map chosen, `Map Location`.
+  /// map is chosen too, the address and the map link, alone on the line under
+  /// `View on map` — one section, headed `Location Details` or, with only the
+  /// map chosen, `Map Location`.
   static void writeLocation(
     ShareTextBuilder builder,
     ShareLabels labels, {
@@ -157,7 +158,7 @@ abstract class ShareSource {
     if (hasMap) {
       lines
         ..add(builder.line('address', address))
-        ..add(builder.line(
+        ..add(builder.lineBelow(
           'mapLink',
           ShareFormat.ltr(ShareFormat.mapLink(latitude!, longitude!), labels),
         ));

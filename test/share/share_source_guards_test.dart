@@ -92,9 +92,6 @@ Set<String> quotedKeys(String text) => RegExp(r"'([A-Za-z][A-Za-z0-9]*)'")
 Set<String> literalKeys(String source) => <String>{
       for (final argument in translateArguments(source))
         ...quotedKeys(argument),
-      for (final match in RegExp(r"_buildNote\(\s*context,\s*'([A-Za-z0-9]+)'")
-          .allMatches(source))
-        match.group(1)!,
     };
 
 /// The keys the Share screens ask for through a value instead of a literal,
@@ -513,10 +510,10 @@ void main() {
       expect(controller.contains('ShareRequest('), isFalse);
       expect(controller, contains('SharePayload.plan('));
       expect(controller, contains('payload.toRequest(origin)'));
-      expect(controller, contains('if (!payload.isLaunchable) {'));
 
       // The rule depends on how many files there are and on whether they are
-      // all of one family; it never relabels a family or looks at the platform.
+      // all photos and videos; it never relabels a file or looks at the
+      // platform.
       final payload = read('$shareFolder/share_payload.dart');
       expect(payload, contains('static const int severalFiles = 2;'));
       expect(payload, contains('list.every((file) => file.isMedia)'));
@@ -533,64 +530,59 @@ void main() {
     });
 
     test(
-        'photos and videos together are never one batch: refused where the '
-        'batch is made, before anything is copied or opened, and again where '
-        'Android is handed it', () {
-      // Dart. The family of a file is read in exactly one place, and that place
-      // is the check that a batch is of one family. It comes after the cases
-      // that are not batches and before the only way to a media batch.
+        'photos and videos together are one batch with no message: no family '
+        'is compared in Dart, and only Kotlin declares the mix as all types, '
+        'with every real type listed', () {
+      // Dart. A batch is decided by its count and by every file being a photo
+      // or a video. No family is compared and nothing is refused for a mix.
       final payload = read('$shareFolder/share_payload.dart');
-      const mixed = 'if (list.map((file) => file.family).toSet().length > 1) {';
       final familyReads = <String>[
         for (final line in payload.split('\n'))
           if (!line.trimLeft().startsWith('//') && line.contains('.family'))
             line.trim(),
       ];
-      expect(familyReads, <String>[mixed],
-          reason: 'the family is only compared, to refuse a mix');
-      final refusal = payload.indexOf(mixed);
-      final refused =
-          payload.indexOf('kind: SharePayloadKind.inconsistentBatch,');
+      expect(familyReads, isEmpty, reason: 'no family is compared');
+      for (final word in <String>['inconsistentBatch', 'isLaunchable']) {
+        expect(payload.contains(word), isFalse, reason: word);
+      }
+      final plan = payload.indexOf('factory SharePayload.plan(');
+      final whole = payload.indexOf(
+          'return withMessage(SharePayloadKind.filesWithText);', plan);
       final batch = payload.indexOf(
-          'return SharePayload._(kind: SharePayloadKind.mediaBatch, files: list);');
-      expect(
-          refusal, greaterThan(payload.indexOf('factory SharePayload.plan(')));
-      expect(refused, greaterThan(refusal));
-      expect(batch, greaterThan(refused));
-      expect(
-          payload.indexOf('SharePayloadKind.filesWithText'), lessThan(refusal),
-          reason: 'a whole selection is not a batch and is not refused');
-      // A refused mix carries no message and no subject: it goes nowhere.
+          'return SharePayload._(kind: SharePayloadKind.mediaBatch, files: list);',
+          plan);
+      expect(plan, greaterThan(0));
+      expect(whole, greaterThan(plan),
+          reason: 'a whole selection, or other files, go with the message');
+      expect(batch, greaterThan(whole),
+          reason: 'what is left is a batch of photos and videos');
+      // The batch carries no message and no subject.
       expect(
           payload
-              .substring(refused, payload.indexOf(');', refused))
+              .substring(batch, payload.indexOf(');', batch))
               .contains('text:'),
           isFalse);
-      expect(
-          payload,
-          contains('bool get isLaunchable => '
-              'kind != SharePayloadKind.inconsistentBatch;'));
+      expect(read('$shareFolder/share_flow_controller.dart')
+          .contains('isLaunchable'), isFalse);
 
-      // The flow: a payload that cannot be launched ends the step as a failure
-      // before the busy check, the copy and the launch.
-      final controller = read('$shareFolder/share_flow_controller.dart');
-      final check = controller.indexOf('if (!payload.isLaunchable) {');
-      final step = controller.substring(
-          check, controller.indexOf('if (engine.launcher.isOpen) {'));
-      expect(check, greaterThan(0));
-      expect(step,
-          contains('throw const ShareFailure(ShareFailureKind.generic);'));
-      expect(step.contains('_copy('), isFalse);
-      expect(step.contains('launch('), isFalse);
-
-      // Kotlin. The adapter declares the type of its files and refuses a mix
-      // while it builds the intent, which happens before the sheet is started.
+      // Kotlin. The adapter declares the type of its files while it builds the
+      // intent, before the sheet is started: the one exact type, the wildcard
+      // of one family, or all types for photos and videos together, in that
+      // order. Anything else is refused.
       const kotlinFolder =
           'android/app/src/main/kotlin/com/nmodigital/brokerwallet';
       final format = read('$kotlinFolder/MultiMediaShareFormat.kt');
       final plugin = read('$kotlinFolder/MultiMediaSharePlugin.kt');
+      final same = format.indexOf('if (types.all { it == first }) return first');
+      final mixed =
+          format.indexOf('if (families == MEDIA_FAMILIES) return ALL_TYPES');
+      final oneFamily = format.indexOf(
+          'require(families.size == 1 && families.first() in MEDIA_FAMILIES) {');
+      expect(same, greaterThan(0));
+      expect(mixed, greaterThan(same));
+      expect(oneFamily, greaterThan(mixed));
       expect(format,
-          contains('require(families.size == 1 && families.first() != "*") {'));
+          contains('private val MEDIA_FAMILIES = setOf("image", "video")'));
       expect(plugin, contains('buildSendIntent(uris: List<Uri>'));
       final build = plugin.substring(plugin.indexOf('fun buildSendIntent('));
       expect(
@@ -602,15 +594,15 @@ void main() {
                   r'activity\.startActivity\(')
               .hasMatch(plugin),
           isTrue,
-          reason:
-              'the intent is built, and so a mix refused, before the sheet');
+          reason: 'the intent is built, and its type decided, before the sheet');
       expect(plugin.indexOf('catch (e: IllegalArgumentException) {'),
           lessThan(plugin.indexOf('catch (e: Exception) {')));
     });
 
     test(
         'one decision order: prepare, plan from the prepared files, refuse a '
-        'busy sheet, then copy once, then one native call', () {
+        'busy sheet, then copy once (for a batch only), then one native call',
+        () {
       final controller = read('$shareFolder/share_flow_controller.dart');
       int at(String text) {
         final index = controller.indexOf(text);
@@ -622,31 +614,29 @@ void main() {
       final prepare = at('await engine.preparer.prepare(');
       final cancelled = at('if (token.isCancelled || _disposed) {');
       final plan = at('SharePayload.plan(');
-      final launchable = at('if (!payload.isLaunchable) {');
       final open = at('if (engine.launcher.isOpen) {');
       final sharing = at('_setStatus(ShareFlowStatus.sharing);');
-      final copy = at('await _copy(copyText)');
+      final onlyBatch = at(
+          'if (payload.isMediaBatch && text != null && text.trim().isNotEmpty) {');
+      final copy = at('await _copy(text);');
       final launch = at('await engine.launcher.launch(');
       final order = <int>[
         preparing,
         prepare,
         cancelled,
         plan,
-        launchable,
         open,
         sharing,
+        onlyBatch,
         copy,
         launch,
       ];
       expect(order, orderedEquals(<int>[...order]..sort()));
       expect('engine.launcher.launch('.allMatches(controller).length, 1);
       expect('await _copy('.allMatches(controller).length, 1);
-      // Only the step's own files are turned into attachments.
+      // Everything chosen is turned into attachments, in the order chosen.
       expect(controller, contains('for (final item in media) {'));
-      expect(
-          controller,
-          contains(
-              'final media = family == null ? batches.master : batches.itemsOf(family);'));
+      expect(controller, contains('final media = mediaBatches.master;'));
     });
 
     test(
@@ -699,30 +689,41 @@ void main() {
       expect(live,
           contains('AndroidMediaBatchSink(system: const SharePlusSink())'));
       expect('AndroidMediaBatchSink('.allMatches(live).length, 1);
-      expect(live, contains('? ShareDelivery.familyBatches'));
+      expect(live, contains('? ShareDelivery.singleBatch'));
       expect(live, contains(': ShareDelivery.wholeSelection'));
     });
 
     test(
         'the dialog says what will happen before anything is shared, where the '
-        'person is already reading, and asks nothing', () {
+        'person is already reading, keeps the button one short Share, and '
+        'asks nothing', () {
       final dialog = read('lib/src/views/Widgets/share_options_dialog.dart');
-      expect(dialog, contains('controller.copiesDetails'));
-      expect(dialog, contains('controller.twoStepShare'));
-      expect(dialog, contains('controller.hasPendingStep'));
+      // The notice under the Media row says the details will be copied and
+      // what to do with them; the button stays one short verb, never scaled
+      // down to fit a longer label.
+      expect('controller.copiesDetails'.allMatches(dialog).length, 1);
+      expect(dialog, contains("loc.translate('share'),"));
+      expect(dialog.contains('FittedBox'), isFalse);
       for (final key in <String>[
         'shareDetailsCopyNote',
-        'shareTwoStepNote',
-        'shareStepVideosReady',
         'share-details-note',
-        'share-two-step-note',
-        'share-step-status',
+        'share-details-notice',
       ]) {
         expect(dialog, contains("'$key'"), reason: key);
       }
-      expect(dialog, contains("'continueLabel'"));
+      // Nothing is left for a second step: no Continue and no step status.
+      for (final word in <String>[
+        'shareAndCopyDetails',
+        'twoStepShare',
+        'hasPendingStep',
+        'continueLabel',
+        'share-two-step-note',
+        'share-step-status',
+      ]) {
+        expect(dialog.contains(word), isFalse, reason: word);
+      }
       // Not a SnackBar or toast raised as the native sheet opens, and no
-      // dialog, sheet or modal of its own: the notes are lines in the dialog.
+      // dialog, sheet or modal of its own: the notice is part of the dialog.
       for (final word in <String>[
         'AppNotifier',
         'showSnackBar',
@@ -740,18 +741,22 @@ void main() {
     });
 
     test(
-        'a mixed choice is shared in explicit steps: one call per tap, the '
-        'dialog only continues, and nothing is timed', () {
+        'one Share is the whole share: one call per tap, the dialog closes '
+        'when it is done, and nothing is timed', () {
       final dialog = read('lib/src/views/Widgets/share_options_dialog.dart');
       expect('controller.share('.allMatches(dialog).length, 1,
-          reason: 'one call per tap; the dialog never starts a second step');
+          reason: 'one call per tap');
       expect(dialog, contains('if (result == ShareFlowResult.shared)'));
-      expect(dialog.contains('ShareFlowResult.stepShared'), isFalse,
-          reason: 'a step leaves the dialog open without special handling');
       final controller = read('$shareFolder/share_flow_controller.dart');
-      expect(controller, contains('return ShareFlowResult.stepShared;'));
-      expect(controller, contains('final Set<MediaFamily> _completed'));
-      // No timer sequences the steps: not in the flow, the dialog, the picker or
+      for (final word in <String>[
+        'stepShared',
+        '_completed',
+        'MediaFamily',
+        'pendingFamily',
+      ]) {
+        expect(controller.contains(word), isFalse, reason: word);
+      }
+      // No timer starts a second share: not in the flow, the dialog, the picker or
       // the native transport. Only code that really waits is refused; a plain
       // handler or a method-call handler is not that.
       for (final path in <String>[
@@ -839,23 +844,32 @@ void main() {
       ]) {
         expect(dialog.contains(word), isFalse, reason: 'the dialog has $word');
       }
+      // The copy notice is a tinted card at body size with an icon, not a small
+      // grey footnote.
+      final notice = dialog.substring(
+          dialog.indexOf('Widget _buildCopyNotice('),
+          dialog.indexOf('Widget _buildMediaSummary('));
+      expect(notice, contains('texts.bodyMedium'));
+      expect(notice.contains('bodySmall'), isFalse);
+      expect(notice, contains('Icons.content_paste_rounded'));
+      expect(notice, contains('color: colors.primary.withValues(alpha: 0.1),'));
     });
 
     test(
-        'the master selection is never changed by sharing, and progress is '
-        'tracked by family, never by position', () {
+        'the master selection is never changed by sharing, and items are told '
+        'apart by identity, never by position', () {
       final controller = read('$shareFolder/share_flow_controller.dart');
       final start = controller.indexOf('Future<ShareFlowResult> share(');
-      final end = controller.indexOf('/// The first family of [batches]');
+      final end = controller.indexOf('/// Puts [text] on the clipboard.');
       expect(start, greaterThan(0));
       expect(end, greaterThan(start));
       final shareBody = controller.substring(start, end);
       // Sharing reads the choice; it never writes it.
       expect(shareBody.contains('_mediaKeys'), isFalse);
       expect(shareBody.contains('_selected.'), isFalse);
-      // Only a change of the media choice resets the progress.
-      expect(controller, contains('void _mediaChanged() {'));
-      expect(controller, contains('_completed.add(family);'));
+      // A change of the media choice is only announced: there is no progress
+      // to reset.
+      expect(controller, contains('void _mediaChanged() => _changed();'));
       // Stable identity: items are kept and told apart by their key.
       final batches = read('$shareFolder/share_media_batches.dart');
       expect(batches, contains('seen.add(item.key)'));
@@ -868,8 +882,9 @@ void main() {
     });
 
     test(
-        'the batches are derived from the choice and never decided by '
-        'majority, count or a label the files do not have', () {
+        'the batch is never decided by majority, count or a label the files do '
+        'not have, and all types is declared in one Kotlin place, for a mix '
+        'only', () {
       final sources = <String, String>{
         for (final file in dartFilesUnder(shareFolder))
           relative(file): read(file.path),
@@ -892,20 +907,18 @@ void main() {
           expect(source.contains(word), isFalse, reason: '$path has $word');
         }
       });
-      // The steps are the fixed order photos then videos.
-      final batches = read('$shareFolder/share_media_batches.dart');
-      expect(batches, contains('if (images.isNotEmpty) MediaFamily.images,'));
-      expect(batches, contains('if (videos.isNotEmpty) MediaFamily.videos,'));
-      expect(
-          batches.indexOf('if (images.isNotEmpty) MediaFamily.images,'),
-          lessThan(
-              batches.indexOf('if (videos.isNotEmpty) MediaFamily.videos,')));
-      // Nothing declares a batch as all types, in Dart or in Kotlin: a receiver
-      // reads such a share as text only and drops the files.
+      // All types is named once, by the Kotlin constant the mix returns, and
+      // nowhere in Dart: Dart never decides a declared type.
       sources.forEach((path, source) {
-        expect(source.contains("'*/*'") || source.contains('"*/*"'), isFalse,
+        final count = "'*/*'".allMatches(source).length +
+            '"*/*"'.allMatches(source).length;
+        expect(count, path == 'android/MultiMediaShareFormat.kt' ? 1 : 0,
             reason: '$path declares all types');
       });
+      final format = sources['android/MultiMediaShareFormat.kt']!;
+      expect(format, contains('const val ALL_TYPES = "*/*"'));
+      expect('ALL_TYPES'.allMatches(format).length, 2,
+          reason: 'declared once, and returned once: for the mix only');
       // A mixed set is never relabelled as one family anywhere in Dart.
       final payload = read('$shareFolder/share_payload.dart');
       expect(payload.contains("'image/*'"), isFalse);
@@ -914,20 +927,31 @@ void main() {
       expect(payload.contains('"video/*"'), isFalse);
     });
 
-    test('the copy is written once for the whole share, from the message only',
-        () {
+    test(
+        'the copy is written once for the whole share, from the message only, '
+        'and only when the files go without it', () {
       final controller = read('$shareFolder/share_flow_controller.dart');
-      expect(controller, contains('String? _detailsToCopy('));
+      expect('await _copy('.allMatches(controller).length, 1);
       expect(
           controller,
-          contains(
-              'if (engine.clipboard == null || _clipboardWritten) return null;'));
-      expect(controller,
-          contains('if (!batches.hasSeveralInAFamily) return null;'));
-      expect(controller, contains('    return text;\n  }'));
-      expect('_clipboardWritten = true;'.allMatches(controller).length, 1);
-      expect(controller,
-          contains('final copyText = _detailsToCopy(batches, text);'));
+          contains('if (payload.isMediaBatch && text != null && '
+              'text.trim().isNotEmpty) {\n        await _copy(text);\n      }'));
+      // The dialog's promise is the same rule, read from the choice.
+      final from = controller.indexOf('bool get copiesDetails =>');
+      expect(from, greaterThan(0));
+      final promise = controller.substring(from, controller.indexOf(';', from));
+      for (final part in <String>[
+        'engine.delivery == ShareDelivery.singleBatch',
+        'engine.clipboard != null',
+        '!_clipboardFailed',
+        'mediaBatches.hasSeveral',
+        '!isSelected(ShareSection.document)',
+      ]) {
+        expect(promise, contains(part), reason: part);
+      }
+      for (final word in <String>['_clipboardWritten', '_detailsToCopy']) {
+        expect(controller.contains(word), isFalse, reason: word);
+      }
       // What is copied is the composed message and nothing else: no link, id or
       // key is ever put into it.
       expect(controller.contains('signedUrl'), isFalse);
@@ -961,6 +985,17 @@ void main() {
         RegExp('filesOnly'),
         RegExp('buildCaptionList'),
         RegExp('putCharSequenceArrayListExtra'),
+        RegExp(r'\bMediaFamily\b'),
+        RegExp('stepShared'),
+        RegExp('twoStepShare'),
+        RegExp('hasPendingStep'),
+        RegExp('pendingFamily'),
+        RegExp('inconsistentBatch'),
+        RegExp('isLaunchable'),
+        RegExp('hasSeveralInAFamily'),
+        RegExp('familyBatches'),
+        RegExp('share-two-step-note'),
+        RegExp('share-step-status'),
       ];
       for (final file in <File>[
         ...dartFilesUnder('lib'),
@@ -980,6 +1015,8 @@ void main() {
         'shareBatchVideos',
         'shareBatchRemainingVideos',
         'shareBatchRemainingPhotos',
+        'shareTwoStepNote',
+        'shareStepVideosReady',
       ]) {
         expect(en.containsKey(key), isFalse, reason: key);
         expect(ar.containsKey(key), isFalse, reason: key);
@@ -1094,17 +1131,23 @@ void main() {
     });
 
     test(
-        'the declared type is the one the files proved, or the wildcard of '
-        'their one family; a mix is refused, never labelled', () {
+        'the declared type is the one the files proved, the wildcard of their '
+        'one family, or all types for photos and videos together; anything else '
+        'is refused, never labelled', () {
       expect(format,
           contains('fun commonMimeType(mimeTypes: List<String>): String'));
       expect(format, contains('if (types.all { it == first }) return first'));
       expect(format,
-          contains('require(families.size == 1 && families.first() != "*") {'));
+          contains('if (families == MEDIA_FAMILIES) return ALL_TYPES'));
+      expect(
+          format,
+          contains('require(families.size == 1 && '
+              'families.first() in MEDIA_FAMILIES) {'));
       expect(format, contains(r'return "${families.first()}/*"'));
       expect(format, contains('require(types.isNotEmpty())'));
-      // Nothing is declared as all types, and nothing is chosen by majority.
-      expect(format.contains('"*/*"'), isFalse);
+      // All types is one constant, and nothing is chosen by majority.
+      expect(format, contains('const val ALL_TYPES = "*/*"'));
+      expect('"*/*"'.allMatches(format).length, 1);
       expect(format.contains('ANY'), isFalse);
       for (final word in <String>[
         'dominantFamily',
@@ -1121,7 +1164,8 @@ void main() {
       // Nothing here names a type to suit a receiver: only the ones it is given.
       expect(RegExp(r'"(image|video|audio|application)/').hasMatch(format),
           isFalse);
-      // A mix reaching the plugin is refused before any sheet opens.
+      // A file that is not a photo or a video reaching the plugin is refused
+      // before any sheet opens.
       expect(plugin, contains('catch (e: IllegalArgumentException) {'));
     });
 
@@ -1203,13 +1247,10 @@ void main() {
     });
   });
 
-  group('the media notes and breakdown exist in both languages', () {
+  group('the copy notice and the breakdown exist in both languages', () {
     const keys = <String>[
       'shareDetailsCopyNote',
       'shareBreakdown',
-      'shareTwoStepNote',
-      'shareStepVideosReady',
-      'continueLabel',
     ];
 
     test('present and not empty', () {
@@ -1229,49 +1270,38 @@ void main() {
       }
       expect(en['shareBreakdown'], contains('{photos}'));
       expect(en['shareBreakdown'], contains('{videos}'));
-      for (final key in <String>[
-        'shareDetailsCopyNote',
-        'shareTwoStepNote',
-        'shareStepVideosReady',
-        'continueLabel',
-      ]) {
-        expect(names(en[key] as String), isEmpty, reason: key);
-      }
+      expect(names(en['shareDetailsCopyNote'] as String), isEmpty);
     });
 
-    test('the notes say what the contract says, and claim nothing early', () {
-      expect(en['shareTwoStepNote'],
-          'Photos and videos will be shared in two steps to ensure all selected media are sent.');
-      expect(ar['shareTwoStepNote'],
-          'سيتم إرسال الصور ومقاطع الفيديو على خطوتين لضمان مشاركة جميع الوسائط.');
-      expect(en['shareStepVideosReady'],
-          'Photos shared. Videos are ready to share.');
-      expect(ar['shareStepVideosReady'],
-          'تمت مشاركة الصور. مقاطع الفيديو جاهزة للمشاركة.');
-      // The details note is read before the copy happens, so it says what will
-      // happen; it names no app and no link.
-      for (final key in <String>[
-        'shareDetailsCopyNote',
-        'shareTwoStepNote',
-        'shareStepVideosReady',
+    test('the notice says what will happen, and claims nothing early', () {
+      // The notice is read before the copy happens, so it says what will
+      // happen and what to do; it names no app and no link, and asks nothing.
+      for (final text in <String>[
+        en['shareDetailsCopyNote'] as String,
+        ar['shareDetailsCopyNote'] as String,
       ]) {
-        for (final text in <String>[en[key] as String, ar[key] as String]) {
-          expect(text.contains('http'), isFalse, reason: key);
-          expect(text.toLowerCase().contains('whatsapp'), isFalse, reason: key);
-          expect(text.contains('{'), isFalse, reason: key);
-        }
+        expect(text.contains('http'), isFalse);
+        expect(text.toLowerCase().contains('whatsapp'), isFalse);
+        expect(text.contains('{'), isFalse);
+        expect(text.contains('?') || text.contains('؟'), isFalse);
       }
       expect(
           en['shareDetailsCopyNote'],
-          'When you share several photos or videos, the details are copied. '
-          'Paste them into the chat once, after the media.');
+          'The details will be copied automatically. '
+          'After the media is sent, paste them into the chat.');
       expect(
           ar['shareDetailsCopyNote'],
-          'عند مشاركة عدة صور أو مقاطع فيديو، يتم نسخ التفاصيل. '
-          'الصقها في المحادثة مرة واحدة بعد إرسال الوسائط.');
-      // The two-step note is informational: it asks nothing.
-      expect((en['shareTwoStepNote'] as String).contains('?'), isFalse);
-      expect((ar['shareTwoStepNote'] as String).contains('؟'), isFalse);
+          'سيتم نسخ التفاصيل تلقائياً. '
+          'بعد إرسال الوسائط، الصقها في المحادثة.');
+      // Nothing is left of the two steps or of the long button label.
+      for (final key in <String>[
+        'shareTwoStepNote',
+        'shareStepVideosReady',
+        'shareAndCopyDetails',
+      ]) {
+        expect(en.containsKey(key), isFalse, reason: key);
+        expect(ar.containsKey(key), isFalse, reason: key);
+      }
     });
   });
 
@@ -1343,16 +1373,13 @@ void main() {
     test('the keys the dialog and media picker ask for', () {
       final keys = shownKeys();
       // The scan finds what the screens really use, so it cannot pass on an
-      // empty set: the key of the Share button (one branch of a conditional),
-      // of the Continue button, of the notes, and of the dynamic titles.
+      // empty set: the key of the Share button, of the copy notice, and of the
+      // dynamic titles.
       expect(
           keys,
           containsAll(<String>[
             'share',
-            'continueLabel',
             'shareDetailsCopyNote',
-            'shareTwoStepNote',
-            'shareStepVideosReady',
             'shareBreakdown',
             'shareMediaCount',
             'shareItemUnavailable',
@@ -1382,7 +1409,6 @@ void main() {
         'controller.source.titleKey',
         'failure.kind.messageKey',
         'source.sectionTitleKey(section)',
-        'textKey',
       });
       final sources = dynamicShareKeys();
       expect(
@@ -1468,8 +1494,6 @@ void main() {
         'shareErrorGeneric',
         'shareDetailsCopyNote',
         'shareBreakdown',
-        'shareTwoStepNote',
-        'shareStepVideosReady',
         'saleRequest',
         'failedToShareDocuments',
       ];

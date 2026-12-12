@@ -364,7 +364,7 @@ class _ShareOptionsDialogState extends State<ShareOptionsDialog> {
                       ),
                     ),
                     // One presentation for every state: the label is always
-                    // Share (or Continue), and the one loading indicator takes
+                    // Share, and the one loading indicator takes
                     // the place of the icon, the same size, only while files are
                     // really being prepared. Nothing changes width, and nothing
                     // spins once the share sheet is open.
@@ -388,11 +388,12 @@ class _ShareOptionsDialogState extends State<ShareOptionsDialog> {
                               : const Icon(Icons.share_rounded, size: 18),
                         ),
                         const SizedBox(width: 8),
+                        // One short verb, at the size of Cancel. What else
+                        // happens (the details are copied) is said by the
+                        // notice above, not squeezed into the button.
                         Flexible(
                           child: Text(
-                            loc.translate(controller.hasPendingStep
-                                ? 'continueLabel'
-                                : 'share'),
+                            loc.translate('share'),
                             style: texts.bodyLarge,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -504,51 +505,56 @@ class _ShareOptionsDialogState extends State<ShareOptionsDialog> {
         ),
         if (section == ShareSection.media)
           _buildMediaSummary(context, controller),
-        if (section == ShareSection.media && controller.hasPendingStep)
-          _buildNote(context, 'shareStepVideosReady', 'share-step-status',
-              live: true)
-        else if (section == ShareSection.media && controller.twoStepShare)
-          _buildNote(context, 'shareTwoStepNote', 'share-two-step-note'),
         if (section == ShareSection.media && controller.copiesDetails)
-          _buildNote(context, 'shareDetailsCopyNote', 'share-details-note'),
+          _buildCopyNotice(context),
       ],
     );
   }
 
-  /// A short line under the Media row, in the dialog the person is already
-  /// reading. Said before anything is shared, because the native sheet covers
-  /// the screen the moment Share is pressed, so nothing shown after that can be
-  /// counted on to be seen. Informational only: none of these lines asks
-  /// anything or changes what is shared.
+  /// The notice under the Media row that the details will be copied, in the
+  /// dialog the person is already reading. Said before anything is shared,
+  /// because the native sheet covers the screen the moment Share is pressed, and
+  /// the phone's own "copied" toast that follows is small and brief. A tinted
+  /// card at body size, not a grey footnote, so it is noticed. Informational
+  /// only: it asks nothing and changes nothing about what is shared.
   ///
-  /// The details note appears only while a share really would copy the message
-  /// and goes if the clipboard ever refuses it; the two-step note appears when
-  /// photos and videos are both chosen; the status appears once the photos were
-  /// handed over and the videos are ready.
-  Widget _buildNote(
-    BuildContext context,
-    String textKey,
-    String valueKey, {
-    bool live = false,
-  }) {
+  /// It appears only while a share really would copy the message, and goes if
+  /// the clipboard ever refuses it.
+  Widget _buildCopyNotice(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final texts = Theme.of(context).textTheme;
-    final text = Text(
-      AppLocalizations.of(context).translate(textKey),
-      key: ValueKey(valueKey),
-      textAlign: TextAlign.start,
-      style: texts.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-    );
-    // The row this sits in centers whatever is narrower than itself, so a short
-    // line would shrink to its words and look centered while a long one, which
-    // fills the row, begins at the reading edge. Taking the whole width makes
-    // every note begin at the same edge: the left in English, the right in
-    // Arabic, from the one Directionality.
+    // The row this sits in centers whatever is narrower than itself; taking the
+    // whole width makes the card begin at the reading edge: the left in English,
+    // the right in Arabic, from the one Directionality.
     return SizedBox(
       width: double.infinity,
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 12, bottom: 8),
-        child: live ? Semantics(liveRegion: true, child: text) : text,
+        padding: const EdgeInsetsDirectional.only(start: 12, top: 4, bottom: 8),
+        child: Container(
+          key: const ValueKey('share-details-notice'),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: colors.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.content_paste_rounded,
+                  color: colors.primary, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context)
+                      .translate('shareDetailsCopyNote'),
+                  key: const ValueKey('share-details-note'),
+                  textAlign: TextAlign.start,
+                  style: texts.bodyMedium?.copyWith(color: colors.onSurface),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -521,6 +521,7 @@ approval of that exact step:
 | MAPS-WEB-PORT | Web Maps key allows port 8080; web Google sign-in used port 5000 (the only Supabase redirect) | **Done (2026-12-11):** owner chose 8080 and registered `http://localhost:8080/auth/google-callback`; one web launch; live on 8080: Google sign-in (owner signed in on Google's page) and the map in that session PASS (`docs/GOOGLE_MAPS_KEYS.md` §8b). Optional: remove the unused `localhost:5000` return address |
 | MAPS-OLD-KEY-RETIREMENT | Restrict, then delete, the retired personal key after acceptance on all platforms; every older build loses maps then | Open: owner, after acceptance |
 | MAPS-CLUSTER-NATIVE | Native marker clustering for very large portfolios (visible UX change) | Proposed; needs UX approval |
+| SHARE-MEDIA-ONE-STEP | Android: two or more photos and videos, in any mix, go in ONE share (one `ACTION_SEND_MULTIPLE`, files only, declared `*/*` with every real type in the ClipDescription); the details are copied once; a tinted notice card says so before the sheet opens and the button stays a short "Share"; the two-step split and Continue are removed; in the message the map line reads "View on map" / "عرض على الخريطة" with the link alone on the next line; iOS unchanged | CODE + LOCAL_TESTED (2026-12-11, branch `fix/share-media-one-step`, uncommitted): `flutter test test/share` and a scoped `flutter analyze` pass. Owner build: the mixed share works on the Samsung with WhatsApp (2026-12-11); the label and map-line follow-up is not yet seen on the phone |
 
 ## NOW / NEXT
 

@@ -12,16 +12,15 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 /**
- * Hands a homogeneous batch of two or more photos, or of two or more videos, to
- * the Android share sheet as ONE `ACTION_SEND_MULTIPLE` request.
+ * Hands a batch of two or more photos and videos, in any mix, to the Android
+ * share sheet as ONE `ACTION_SEND_MULTIPLE` request.
  *
  * This is only the last step of a share. Flutter has already chosen the files,
  * fetched the private ones through the authenticated path, written them as local
- * files with their real names and proven types, split a mixed choice into its
- * photos and its videos, and put the message on the clipboard. What arrives here
- * is those local paths and one type per path, in the order the person chose
- * them. It never gets a link, an identifier or a key, a message, or a mix of
- * photos and videos, and it decides nothing about what is shared.
+ * files with their real names and proven types, and put the message on the
+ * clipboard. What arrives here is those local paths and one type per path, in
+ * the order the person chose them. It never gets a link, an identifier or a
+ * key, or a message, and it decides nothing about what is shared.
  *
  * The request carries:
  *  - every file as a `content://` URI from [BrokerWalletShareFileProvider], in
@@ -31,8 +30,8 @@ import java.io.File
  *    `FLAG_GRANT_READ_URI_PERMISSION`, so the receiving app is granted every
  *    attachment (a chooser copies both onto the intent it launches);
  *  - the declared type from [MultiMediaShareFormat.commonMimeType]: the exact type
- *    when all are the same, the wildcard of their one family otherwise. Never a
- *    mix, never a family the files are not;
+ *    when all are the same, the wildcard of their one family, or all types for
+ *    photos and videos together. Never a family the files are not;
  *  - no message. A receiving app may repeat a message that travels with several
  *    files, drop it, or refuse the share; the details are on the clipboard.
  *
